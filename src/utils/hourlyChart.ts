@@ -374,43 +374,45 @@ interface ChartRideWindow {
   tomorrow?: boolean;
 }
 
+/** Past hours charted for curve continuity; full pastHourly still feeds wet-road detection. */
+export const CHART_PAST_HOURS = 4;
+/** Future hours charted: 36 covers tomorrow's afternoon window even after an early winter sunset. */
+export const CHART_FUTURE_HOURS = 36;
+
 /**
  * The first and last chart indexes of the verdict's ride window
  * ([startHour, endHour)), or null when none of its hours are charted. Only
- * future hours on the target day (today before midnight rollover, or tomorrow
- * after it) count: the chart spans 24 hours ahead, so the same hour of day can
- * repeat across the rollover.
+ * future hours on the target day (today = dayOffset 0, tomorrow = dayOffset 1)
+ * count: the chart spans 36 hours ahead, so the same clock hour can repeat
+ * across two midnights.
  */
 export function chartWindowIndexes(
   data: readonly ChartWindowHour[],
   window: ChartRideWindow | null,
 ): { first: number; last: number } | null {
   if (!window) return null;
-  const future: { idx: number; hour: number; afterMidnight: boolean }[] = [];
-  let afterMidnight = false;
+  const future: { idx: number; hour: number; dayOffset: number }[] = [];
+  let dayOffset = 0;
   let prevHour: number | null = null;
   for (const d of data) {
     if (d.isPast) continue;
-    if (prevHour != null && d.hour < prevHour) afterMidnight = true;
+    if (prevHour != null && d.hour < prevHour) dayOffset += 1;
     prevHour = d.hour;
-    future.push({ idx: d.idx, hour: d.hour, afterMidnight });
+    future.push({ idx: d.idx, hour: d.hour, dayOffset });
   }
-  const matchesTargetDay = (targetAfterMidnight: boolean) =>
+  const matchesTargetDay = (targetDay: number) =>
     future
       .filter(
-        (d) =>
-          d.afterMidnight === targetAfterMidnight &&
-          d.hour >= window.startHour &&
-          d.hour < window.endHour,
+        (d) => d.dayOffset === targetDay && d.hour >= window.startHour && d.hour < window.endHour,
       )
       .map((d) => d.idx);
 
   let idxs: number[];
   if (window.tomorrow) {
-    idxs = matchesTargetDay(true);
+    idxs = matchesTargetDay(1);
   } else {
-    const todayMatches = matchesTargetDay(false);
-    idxs = todayMatches.length > 0 ? todayMatches : matchesTargetDay(true);
+    const todayMatches = matchesTargetDay(0);
+    idxs = todayMatches.length > 0 ? todayMatches : matchesTargetDay(1);
   }
   if (idxs.length === 0) return null;
   return { first: Math.min(...idxs), last: Math.max(...idxs) };
@@ -447,12 +449,15 @@ export function buildHourlyChart(
   pastHourly: HourlyWeather[],
   rideWindow: ChartRideWindow | null,
 ) {
-  const nowIdx = pastHourly.length;
-  const data: ChartHour[] = [...pastHourly, ...hourly.slice(0, 24)].map((hour, idx) => ({
-    ...hour,
-    idx,
-    isPast: idx < nowIdx,
-  }));
+  const recentPast = pastHourly.slice(-CHART_PAST_HOURS);
+  const nowIdx = recentPast.length;
+  const data: ChartHour[] = [...recentPast, ...hourly.slice(0, CHART_FUTURE_HOURS)].map(
+    (hour, idx) => ({
+      ...hour,
+      idx,
+      isPast: idx < nowIdx,
+    }),
+  );
   const windowIndexes = chartWindowIndexes(data, rideWindow);
   return {
     data,

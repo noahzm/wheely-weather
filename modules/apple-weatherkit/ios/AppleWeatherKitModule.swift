@@ -158,6 +158,7 @@ public class AppleWeatherKitModule: Module {
           var hourlyApparent: [Double] = []
           var hourlyWind: [Double] = []
           var hourlyGust: [Double?] = []
+          var hourlyWindDirection: [Double] = []
           var hourlyPrecip: [Int] = []
           var hourlyPrecipAmount: [Double] = []
           var hourlyCondition: [String] = []
@@ -171,6 +172,7 @@ public class AppleWeatherKitModule: Module {
             hourlyApparent.append(Self.fahrenheit(hour.apparentTemperature))
             hourlyWind.append(Self.mph(hour.wind.speed))
             hourlyGust.append(hour.wind.gust.map(Self.mph))
+            hourlyWindDirection.append(hour.wind.direction.converted(to: .degrees).value)
             hourlyPrecip.append(Self.percent(hour.precipitationChance))
             // Liquid-equivalent amount, mm, like Open-Meteo's `precipitation`:
             // lets a likely trace shower rate milder than a likely soaking.
@@ -225,6 +227,7 @@ public class AppleWeatherKitModule: Module {
               "apparent_temperature": hourlyApparent,
               "wind_speed_10m": hourlyWind,
               "wind_gusts_10m": hourlyGust,
+              "wind_direction_10m": hourlyWindDirection,
               "precipitation_probability": hourlyPrecip,
               "precipitation": hourlyPrecipAmount,
               "condition": hourlyCondition,

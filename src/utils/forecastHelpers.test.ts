@@ -84,6 +84,26 @@ describe('getBestDayInfo', () => {
     expect(getBestDayInfo(daily).index).toBe(1);
   });
 
+  it('caps the best-day search to the next 5 rideable days', () => {
+    const fair = day({ condition: 'fair', windSpeed: 12, rainChance: 15 });
+    const ideal = day({ condition: 'good', windSpeed: 3, rainChance: 0 });
+    // Day 6 (index 5) is ideal, but beyond the 5-day horizon when Today is rideable.
+    const todayOpen = [fair, fair, fair, fair, fair, ideal, ideal, ideal];
+    expect(getBestDayInfo(todayOpen).index).toBe(0);
+
+    // When Today is done, the 5-day horizon covers Tomorrow through index 5 (not 6+).
+    const todayDone = [
+      day({ condition: 'good', rideWindowUnavailable: true }),
+      fair,
+      fair,
+      fair,
+      fair,
+      ideal,
+      day({ condition: 'good', windSpeed: 0, rainChance: 0 }),
+    ];
+    expect(getBestDayInfo(todayDone).index).toBe(5);
+  });
+
   // Each row isolates one rationale branch for the single (best) day.
   it.each([
     ['Low wind and dry roads', { rainChance: 5, windSpeed: 6 }],

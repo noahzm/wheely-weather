@@ -83,7 +83,12 @@ function bestDayRationale(
   return 'Solid riding weather';
 }
 
-/** Finds the index and rationale of the single best day for cycling in the 8-day forecast. */
+// Cap the "Best bet" highlight to the next 5 rideable days: far-out model
+// runs smooth wind gusts and rain peaks, so days 6–8 can look artificially
+// calm and steal the pick from a higher-confidence near-term day.
+const BEST_DAY_MAX_DAYS = 5;
+
+/** Finds the index and rationale of the single best day for cycling in the near-term forecast. */
 export function getBestDayInfo(
   daily: DailyWeather[] | null | undefined,
   tempUnit: TempUnit = 'fahrenheit',
@@ -94,10 +99,14 @@ export function getBestDayInfo(
 } {
   if (!daily || daily.length === 0) return { index: -1, rationale: '' };
 
+  const start = daily[0]?.rideWindowUnavailable ? 1 : 0;
+  const end = Math.min(daily.length, start + BEST_DAY_MAX_DAYS);
   let bestIdx = -1;
   let bestScore = -Infinity;
 
-  for (const [i, day] of daily.entries()) {
+  for (let i = start; i < end; i++) {
+    const day = daily[i];
+    if (!day) continue;
     const s = scoreDay(day);
     if (s > bestScore) {
       bestScore = s;

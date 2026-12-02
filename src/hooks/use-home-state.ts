@@ -87,7 +87,7 @@ export function weatherAtHour(
     feelsLike: hour.feelsLike,
     windSpeed: hour.windSpeed,
     windGust: hour.windGust,
-    windDirection: undefined,
+    windDirection: hour.windDirection ?? null,
     rainChance: hour.rainChance,
     precipitation: hour.precipitation,
     dewpoint: hour.dewpoint ?? weather.dewpoint,

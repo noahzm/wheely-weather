@@ -425,6 +425,7 @@ export function buildMockWeather(
       feelsLike: t.feelsLike,
       windSpeed: t.windSpeed,
       windGust: t.windGust,
+      windDirection: spec.current.windDirection,
       rainChance: t.rainChance,
       dewpoint: t.dewpoint,
       weatherCode: t.weatherCode,
@@ -440,7 +441,7 @@ export function buildMockWeather(
     };
   };
 
-  const hourly = Array.from({ length: 24 }, (_, i) => buildHour(nowHour + i));
+  const hourly = Array.from({ length: 36 }, (_, i) => buildHour(nowHour + i));
   const pastHourly = Array.from({ length: 12 }, (_, i) => buildHour(nowHour - 12 + i));
 
   const today = new Date();

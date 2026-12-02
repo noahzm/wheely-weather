@@ -33,7 +33,7 @@ describe('mockWeather', () => {
     const weather = buildMockWeather('heat');
     expect(weather?.weatherCode).toBe(0);
     expect(weather?.temperature).toBe(93);
-    expect(weather?.hourly).toHaveLength(24);
+    expect(weather?.hourly).toHaveLength(36);
     if (!weather) throw new Error('Missing heat fixture');
     expect(getRideVerdict(weather).status).toBe('no');
     expect(getMockLocationLabel('heat')).toBe('Mock: Hot Day');
@@ -42,7 +42,8 @@ describe('mockWeather', () => {
   it('buildMockWeather builds weather object for all scenarios', () => {
     const ride = buildMockWeather('ride');
     expect(ride).not.toBeNull();
-    expect(ride?.hourly.length).toBe(24);
+    expect(ride?.hourly.length).toBe(36);
+    expect(ride?.hourly[0]?.windDirection).toBe(220);
     expect(ride?.daily.length).toBe(8);
 
     const maybe = buildMockWeather('maybe');

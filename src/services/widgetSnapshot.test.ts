@@ -193,7 +193,7 @@ describe('upcoming verdicts', () => {
     const widget = buildWidgetSnapshot(snapshotFromForecast(makeForecastData()), 'fahrenheit');
     expect(widget?.upcoming).toHaveLength(WIDGET_HOURS_AHEAD);
     expect(widget?.upcoming[0]?.at).toBe('2026-09-23T15:00:00.000Z');
-    expect(widget?.upcoming.at(-1)?.at).toBe('2026-09-24T02:00:00.000Z');
+    expect(widget?.upcoming.at(-1)?.at).toBe('2026-09-24T08:00:00.000Z');
   });
 
   it('switches from waiting to go once the dry window opens', () => {
@@ -250,6 +250,35 @@ describe('upcoming verdicts', () => {
   it('stops where the hourly data ends', () => {
     const upcoming = upcomingForecasts(snapshotFromForecast(makeForecastData(5)));
     expect(upcoming).toHaveLength(4);
+  });
+
+  it('trims projected daily forecasts to today and tomorrow', () => {
+    const base = makeForecastData();
+    const eightDays = {
+      ...base,
+      daily: {
+        time: Array.from({ length: 8 }, (_, i) => `2026-09-${String(23 + i).padStart(2, '0')}`),
+        sunrise: Array.from(
+          { length: 8 },
+          (_, i) => `2026-09-${String(23 + i).padStart(2, '0')}T07:00`,
+        ),
+        sunset: Array.from(
+          { length: 8 },
+          (_, i) => `2026-09-${String(23 + i).padStart(2, '0')}T19:00`,
+        ),
+        apparent_temperature_max: Array.from({ length: 8 }, () => 70),
+        temperature_2m_max: Array.from({ length: 8 }, () => 70),
+        temperature_2m_min: Array.from({ length: 8 }, () => 55),
+        wind_speed_10m_max: Array.from({ length: 8 }, () => 8),
+        wind_gusts_10m_max: Array.from({ length: 8 }, () => 12),
+        precipitation_probability_max: Array.from({ length: 8 }, () => 0),
+        weather_code: Array.from({ length: 8 }, () => 1),
+        uv_index_max: Array.from({ length: 8 }, () => 5),
+      },
+    };
+    const upcoming = upcomingForecasts(snapshotFromForecast(eightDays));
+    expect(upcoming[0]?.weather.daily).toHaveLength(2);
+    expect(upcoming.at(-1)?.weather.daily).toHaveLength(2);
   });
 
   it('honors snapshot.rideDuration when rating future windows', () => {

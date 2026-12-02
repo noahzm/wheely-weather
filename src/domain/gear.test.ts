@@ -731,4 +731,16 @@ describe('rideHoursFromIndex and explicit startIndex selection', () => {
     expect(before.hoursUntilRide).toBe(2);
     expect(before.hours.map((h) => h.hour)).toEqual([20, 21, 22]);
   });
+
+  it('picks tomorrow hours cleanly across a 36-hour array without matching day+2', () => {
+    // 11 PM today through 10 AM day+2 (36 hours): tomorrow 8–11 AM is indices 9..11,
+    // not day+2 8–10 AM at indices 33..35.
+    const hourly = Array.from({ length: 36 }, (_, i) =>
+      makeHour({ hour: (23 + i) % 24, temperature: i < 25 ? 60 : 40 }),
+    );
+    const weather = makeWeather({ hourly });
+    const picked = selectRideHours(weather, { startHour: 8, endHour: 11, tomorrow: true }, 3);
+    expect(picked.map((h) => h.hour)).toEqual([8, 9, 10]);
+    expect(picked.every((h) => h.temperature === 60)).toBe(true);
+  });
 });

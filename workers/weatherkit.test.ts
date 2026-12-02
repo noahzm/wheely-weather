@@ -44,6 +44,7 @@ function makeResponse(hourCount = 48): WeatherKitRestResponse {
         temperatureDewPoint: i === 1 ? undefined : 10,
         windSpeed: 8.046_72,
         windGust: i === 1 ? undefined : 16.093_44,
+        windDirection: i === 1 ? undefined : 215,
         precipitationChance: 0.92,
         precipitationAmount: 0.15,
         conditionCode: 'Drizzle',
@@ -112,6 +113,8 @@ describe('toOpenMeteoData', () => {
     expect(data.hourly.precipitation?.[0]).toBeCloseTo(0.15);
     expect(data.hourly.weather_code[0]).toBe(51);
     expect(data.hourly.wind_gusts_10m?.[1]).toBeNull();
+    expect(data.hourly.wind_direction_10m?.[0]).toBe(215);
+    expect(data.hourly.wind_direction_10m?.[1]).toBeNull();
     expect(data.hourly.dewpoint_2m[1]).toBeNull();
     expect(data.hourly.dewpoint_2m[0]).toBeCloseTo(50);
   });

@@ -98,10 +98,32 @@ describe('buildWeatherFromData — current-hour alignment', () => {
     const weather = buildWeatherFromData(data, THRESHOLDS);
 
     // The fixture only has 15 hours total, so the window is clipped to
-    // indices 3..14 (12 hours) rather than padded to a full 24.
+    // indices 3..14 (12 hours) rather than padded to a full 36.
     expect(weather.hourly).toHaveLength(12);
     expect(weather.hourly[0]?.hour).toBe(3);
     expect(weather.hourly.at(-1)?.hour).toBe(14);
+  });
+
+  it('exposes up to 36 future hours and carries hourly wind direction', () => {
+    const twoDays = [
+      ...Array.from({ length: 24 }, (_, i) => hourTime('2024-01-15', i)),
+      ...Array.from({ length: 24 }, (_, i) => hourTime('2024-01-16', i)),
+    ];
+    const data = makeOpenMeteoData({
+      current: { time: hourTime('2024-01-15', 10), wind_direction_10m: 225 },
+      hourly: {
+        time: twoDays,
+        wind_direction_10m: twoDays.map((_, i) => (i * 15) % 360),
+      },
+    });
+
+    const weather = buildWeatherFromData(data, THRESHOLDS);
+
+    expect(weather.hourly).toHaveLength(36);
+    // Current observation wins for the Now hour; future hours keep forecast bearing.
+    expect(weather.hourly[0]?.windDirection).toBe(225);
+    expect(weather.hourly[1]?.windDirection).toBe((11 * 15) % 360);
+    expect(weather.hourly.at(-1)?.hour).toBe(21);
   });
 
   it('falls back to the start of the array and zeroes rain/UV when the current hour is missing', () => {
@@ -653,6 +675,14 @@ describe('forecastFromHour', () => {
     });
     // The rest of the payload is untouched.
     expect(shifted?.hourly).toBe(data.hourly);
+
+    const withDir = makeOpenMeteoData({
+      hourly: {
+        time: dayHours,
+        wind_direction_10m: dayHours.map((_, i) => i * 10),
+      },
+    });
+    expect(forecastFromHour(withDir, 3)?.current?.wind_direction_10m).toBe(50);
   });
 
   it("keeps the observation's dewpoint where the hour has none", () => {
@@ -682,6 +712,8 @@ describe('forecastFromHour', () => {
     expect(shifted?.daily.temperature_2m_max).toEqual([50]);
     // The same day stays whole.
     expect(forecastFromHour(twoDays, 3)?.daily).toBe(twoDays.daily);
+    // Optional maxDays caps the daily series when callers only need near-term days.
+    expect(forecastFromHour(twoDays, 3, 1)?.daily.time).toEqual(['2024-01-15']);
   });
 
   it('snaps to index 0 when current.time lags across the hour boundary by one hour', () => {

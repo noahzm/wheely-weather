@@ -102,6 +102,37 @@ describe('Rain Timing Logic', () => {
 
     expect(getRainTiming(hourly)).toBe('Clears by 11 AM');
   });
+
+  it('ignores trace-capped drizzle and rain beyond the 24-hour near-term window', () => {
+    // 50% chance of 0.1 mm trace drizzle rates fair, so it must not trigger the rain sticker.
+    const trace = [
+      makeHour({ hour: 10, rainChance: 0, precipitation: 0 }),
+      makeHour({ hour: 11, rainChance: 50, precipitation: 0.1 }),
+      makeHour({ hour: 12, rainChance: 0, precipitation: 0 }),
+    ];
+    expect(getRainTiming(trace)).toBeNull();
+
+    // Near-certain trace (>= 75%) or measurable light rain (>= 0.2 mm) still flags rain.
+    const soakingDrizzle = [
+      makeHour({ hour: 10, rainChance: 0, precipitation: 0 }),
+      makeHour({ hour: 11, rainChance: 80, precipitation: 0.1 }),
+      makeHour({ hour: 12, rainChance: 0, precipitation: 0 }),
+    ];
+    expect(getRainTiming(soakingDrizzle)).toBe('Rain 11 AM–12 PM');
+
+    const lightRain = [
+      makeHour({ hour: 10, rainChance: 0, precipitation: 0 }),
+      makeHour({ hour: 11, rainChance: 50, precipitation: 0.5 }),
+      makeHour({ hour: 12, rainChance: 0, precipitation: 0 }),
+    ];
+    expect(getRainTiming(lightRain)).toBe('Rain 11 AM–12 PM');
+
+    // A shower 28 hours out (beyond the 24h sticker horizon) is ignored.
+    const farRain = Array.from({ length: 36 }, (_, i) =>
+      makeHour({ hour: (10 + i) % 24, rainChance: i === 28 ? 80 : 0 }),
+    );
+    expect(getRainTiming(farRain)).toBeNull();
+  });
 });
 
 describe('Daily Forecast Logic', () => {

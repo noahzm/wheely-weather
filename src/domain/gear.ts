@@ -117,29 +117,29 @@ export function rideHoursFromIndex(
 }
 
 function findRideWindowIndices(hourly: HourlyWeather[], rideHours: RideHours): number[] {
-  const tagged: { index: number; hour: number; afterMidnight: boolean }[] = [];
-  let afterMidnight = false;
+  const tagged: { index: number; hour: number; dayOffset: number }[] = [];
+  let dayOffset = 0;
   let prevHour: number | null = null;
   for (const [index, h] of hourly.entries()) {
-    if (prevHour != null && h.hour < prevHour) afterMidnight = true;
+    if (prevHour != null && h.hour < prevHour) dayOffset += 1;
     prevHour = h.hour;
-    tagged.push({ index, hour: h.hour, afterMidnight });
+    tagged.push({ index, hour: h.hour, dayOffset });
   }
-  const matches = (targetAfterMidnight: boolean) =>
+  const matches = (targetDay: number) =>
     tagged
       .filter(
         (entry) =>
-          entry.afterMidnight === targetAfterMidnight &&
+          entry.dayOffset === targetDay &&
           entry.hour >= rideHours.startHour &&
           entry.hour < rideHours.endHour,
       )
       .map((entry) => entry.index);
 
   if (!rideHours.tomorrow) {
-    const todayMatches = matches(false);
-    return todayMatches.length > 0 ? todayMatches : matches(true);
+    const todayMatches = matches(0);
+    return todayMatches.length > 0 ? todayMatches : matches(1);
   }
-  return matches(true);
+  return matches(1);
 }
 
 function daylightRideHours(weather: Weather): RideHours | null {

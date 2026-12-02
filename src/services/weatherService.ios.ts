@@ -47,6 +47,7 @@ function toOpenMeteoData(result: WeatherKitForecastResult): OpenMeteoData {
       apparent_temperature: result.hourly.apparent_temperature,
       wind_speed_10m: result.hourly.wind_speed_10m,
       wind_gusts_10m: result.hourly.wind_gusts_10m,
+      wind_direction_10m: result.hourly.wind_direction_10m,
       precipitation_probability: result.hourly.precipitation_probability,
       precipitation: result.hourly.precipitation,
       weather_code: result.hourly.condition.map((condition) =>

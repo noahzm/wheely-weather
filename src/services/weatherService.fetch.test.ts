@@ -71,6 +71,7 @@ describe('fetchOpenMeteoData', () => {
     const url = fetchMock.mock.calls[0]?.[0] as string;
     expect(url).toContain('latitude=40.7&longitude=-74');
     expect(url).toContain('temperature_unit=fahrenheit');
+    expect(url).toContain('wind_direction_10m');
     expect(data.current?.temperature_2m).toBe(60);
   });
 

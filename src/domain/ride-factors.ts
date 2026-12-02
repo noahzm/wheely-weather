@@ -323,34 +323,41 @@ export const getBestRideWindow = (hourly: HourlyWeather[] | undefined): string |
   return 'No clear window in the next 24 hours';
 };
 
+// The rain-timing sticker summarizes near-term showers (next 24h), keeping
+// "tomorrow" accurate even when `weather.hourly` extends to 36 hours.
+const RAIN_TIMING_HOURS = 24;
+
+/** Aligns rain timing with `evaluateRain` so trace-capped drizzle isn't flagged as rain. */
+const isRainHour = (hour: HourlyWeather): boolean =>
+  RANK[evaluateRain(hour.rainChance, hour.precipitation)] <= RANK.marginal;
+
 export const getRainTiming = (hourly: HourlyWeather[] | undefined): string | null => {
   if (!hourly || hourly.length === 0) return null;
-  const rainThreshold = THRESHOLDS.RAIN_CHANCE.MARGINAL;
-  const firstRainIdx = hourly.findIndex((h) => h.rainChance > rainThreshold);
+  const window = hourly.slice(0, RAIN_TIMING_HOURS);
+  const firstRainIdx = window.findIndex((h) => isRainHour(h));
   if (firstRainIdx === -1) return null;
 
   let lastRainIdx = firstRainIdx;
-  while (
-    lastRainIdx + 1 < hourly.length &&
-    (hourly[lastRainIdx + 1]?.rainChance ?? 0) > rainThreshold
-  ) {
+  while (lastRainIdx + 1 < window.length) {
+    const next = window[lastRainIdx + 1];
+    if (!next || !isRainHour(next)) break;
     lastRainIdx += 1;
   }
 
-  const firstRain = hourly[firstRainIdx];
-  const lastRain = hourly[lastRainIdx];
+  const firstRain = window[firstRainIdx];
+  const lastRain = window[lastRainIdx];
   if (!firstRain || !lastRain) return null;
-  const kind: PrecipKind = hourly
+  const kind: PrecipKind = window
     .slice(firstRainIdx, lastRainIdx + 1)
     .every((h) => isSnowy(h.temperature, h.weatherCode))
     ? 'Snow'
     : 'Rain';
   const isRainingNow = firstRainIdx === 0;
-  const clearsUp = lastRainIdx < hourly.length - 1;
-  // The hours run 24 ahead, so a bare "10 AM" seen at 3 PM reads as already past.
-  // Times on the next day say so; midnight still reads as tonight.
-  const clearsTomorrow = isNextDay(hourly, lastRainIdx);
-  const startsTomorrow = firstRain.hour !== 0 && isNextDay(hourly, firstRainIdx);
+  const clearsUp = lastRainIdx < window.length - 1;
+  // The sticker scans 24 hours ahead, so a bare "10 AM" seen at 3 PM reads as
+  // already past. Times on the next day say so; midnight still reads as tonight.
+  const clearsTomorrow = isNextDay(window, lastRainIdx);
+  const startsTomorrow = firstRain.hour !== 0 && isNextDay(window, firstRainIdx);
   const start = fullHourLabel(firstRain.hour);
   const end = fullHourLabel(lastRain.hour + 1);
 

@@ -42,6 +42,8 @@ interface OpenMeteoHourly {
   apparent_temperature: number[];
   wind_speed_10m: number[];
   wind_gusts_10m?: (number | null)[];
+  /** Forecast wind bearing in degrees (0–360), optional for older cached payloads. */
+  wind_direction_10m?: (number | null)[];
   precipitation_probability: number[];
   /** Expected amount per hour, mm. Optional: older cached payloads lack it. */
   precipitation?: (number | null)[];
@@ -112,6 +114,7 @@ function buildHourRecord(
   const wind = data.hourly.wind_speed_10m[idx];
   if (t == null || temperature == null || feelsLike == null || wind == null) return null;
   const gust = data.hourly.wind_gusts_10m?.[idx] ?? null;
+  const windDirection = data.hourly.wind_direction_10m?.[idx] ?? null;
   const rain = normalizeRainChance(data.hourly.precipitation_probability[idx]);
   const precip = data.hourly.precipitation?.[idx] ?? null;
   const code = data.hourly.weather_code[idx] ?? null;
@@ -123,6 +126,7 @@ function buildHourRecord(
     feelsLike,
     windSpeed: wind,
     windGust: gust,
+    windDirection,
     rainChance: rain,
     precipitation: precip,
     dewpoint,
@@ -156,7 +160,14 @@ function resolveCurrentHourIndex(times: string[], currentHourStr: string): numbe
   return -1;
 }
 
-/** Extracts the next 24 hours of forecast data starting from the current hour. */
+/**
+ * Future hours exposed on `weather.hourly`: 36 covers tomorrow's afternoon
+ * ride window even after an early winter sunset, so the chart band and kit
+ * timeline never clip a tomorrow verdict.
+ */
+const HOURLY_FORECAST_HOURS = 36;
+
+/** Extracts the next 36 hours of forecast data starting from the current hour. */
 function parseHourly(
   data: OpenMeteoData,
   currentHourStr: string,
@@ -164,9 +175,9 @@ function parseHourly(
 ): HourlyWeather[] {
   const startIdx = resolveCurrentHourIndex(data.hourly.time, currentHourStr);
   const offset = Math.max(startIdx, 0);
-  return Array.from({ length: 24 }, (_, i) => buildHourRecord(data, offset + i, thresholds)).filter(
-    (hour): hour is HourlyWeather => hour !== null,
-  );
+  return Array.from({ length: HOURLY_FORECAST_HOURS }, (_, i) =>
+    buildHourRecord(data, offset + i, thresholds),
+  ).filter((hour): hour is HourlyWeather => hour !== null);
 }
 
 /** Extracts up to `count` hours preceding the current hour. */
@@ -536,17 +547,29 @@ function mergeNowObservation(
         current.wind_gusts_10m == null
           ? hourly.wind_gusts_10m
           : observed(hourly.wind_gusts_10m ?? hourly.time.map(() => null), current.wind_gusts_10m),
+      wind_direction_10m:
+        current.wind_direction_10m == null
+          ? hourly.wind_direction_10m
+          : observed(
+              hourly.wind_direction_10m ?? hourly.time.map(() => null),
+              current.wind_direction_10m,
+            ),
       dewpoint_2m: observed(hourly.dewpoint_2m, current.dewpoint_2m),
       weather_code: observed(hourly.weather_code, current.weather_code),
     },
   };
 }
 
-/** The daily series from `start` on, every array cut alike. */
-function dailyFrom(daily: OpenMeteoDaily, start: number): OpenMeteoDaily {
-  if (start <= 0) return daily;
+/** The daily series from `start` on (optionally capped to `maxDays`), every array cut alike. */
+function dailyFrom(daily: OpenMeteoDaily, start: number, maxDays?: number): OpenMeteoDaily {
+  const from = Math.max(0, start);
+  const end = maxDays == null ? undefined : from + maxDays;
+  if (from === 0 && (end == null || daily.time.length <= end)) return daily;
   return Object.fromEntries(
-    Object.entries(daily).map(([key, values]) => [key, (values as unknown[]).slice(start)]),
+    Object.entries(daily).map(([key, values]) => {
+      const list = values as unknown[];
+      return [key, end == null ? list.slice(from) : list.slice(from, end)];
+    }),
   ) as unknown as OpenMeteoDaily;
 }
 
@@ -555,11 +578,16 @@ function dailyFrom(daily: OpenMeteoDaily, start: number): OpenMeteoDaily {
  * forecast stands in for the observation, so `buildWeatherFromData` rates it
  * as "now", with today's ride window chosen from the hours still left then.
  * Past midnight, the days already over are dropped, so the new date reads as
- * today rather than tomorrow.
+ * today rather than tomorrow. Pass `maxDays` when callers only need today and
+ * tomorrow (e.g. widget projections) to skip parsing later days.
  * The home screen widget steps through these, since it can't fetch or rate a
  * forecast itself. Null when the hourly data doesn't reach that far.
  */
-export function forecastFromHour(data: OpenMeteoData, hoursAhead: number): OpenMeteoData | null {
+export function forecastFromHour(
+  data: OpenMeteoData,
+  hoursAhead: number,
+  maxDays?: number,
+): OpenMeteoData | null {
   const { current, hourly } = data;
   if (!current) return null;
   const nowIdx = resolveCurrentHourIndex(
@@ -580,7 +608,7 @@ export function forecastFromHour(data: OpenMeteoData, hoursAhead: number): OpenM
   const firstDay = data.daily.time.findIndex((date) => date >= today);
   return {
     ...data,
-    daily: dailyFrom(data.daily, firstDay === -1 ? data.daily.time.length : firstDay),
+    daily: dailyFrom(data.daily, firstDay === -1 ? data.daily.time.length : firstDay, maxDays),
     current: {
       time,
       temperature_2m: temperature,
@@ -590,8 +618,7 @@ export function forecastFromHour(data: OpenMeteoData, hoursAhead: number): OpenM
       // A source may omit an hour's dewpoint; the observation's is the nearest reading.
       dewpoint_2m: hourly.dewpoint_2m[i] ?? current.dewpoint_2m,
       weather_code: code,
-      // Hourly forecasts carry no wind direction.
-      wind_direction_10m: null,
+      wind_direction_10m: hourly.wind_direction_10m?.[i] ?? null,
     },
   };
 }

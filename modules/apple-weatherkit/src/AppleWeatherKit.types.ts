@@ -19,6 +19,8 @@ interface WeatherKitHourly {
   apparent_temperature: number[];
   wind_speed_10m: number[];
   wind_gusts_10m: (number | null)[];
+  /** Forecast wind bearing in degrees. Absent before the native rebuild. */
+  wind_direction_10m?: (number | null)[];
   precipitation_probability: number[];
   /** Expected liquid-equivalent amount per hour, mm. Absent before build 18. */
   precipitation?: number[];

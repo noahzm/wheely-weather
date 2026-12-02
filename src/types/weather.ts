@@ -9,6 +9,8 @@ export interface HourlyWeather {
   feelsLike: number;
   windSpeed: number;
   windGust: number | null;
+  /** Forecast wind bearing in degrees (0–360), when the provider supplies it. */
+  windDirection?: number | null;
   rainChance: number;
   /** Expected precipitation for the hour (mm), when the provider supplies it. */
   precipitation?: number | null;

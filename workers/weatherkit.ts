@@ -48,6 +48,7 @@ interface RestHour {
   temperatureDewPoint?: number;
   windSpeed: number;
   windGust?: number;
+  windDirection?: number;
   precipitationChance: number;
   precipitationAmount?: number;
   conditionCode: string;
@@ -296,6 +297,7 @@ export function toOpenMeteoData(
       apparent_temperature: hours.map((h) => celsiusToF(h.temperatureApparent)),
       wind_speed_10m: hours.map((h) => kmhToMph(h.windSpeed)),
       wind_gusts_10m: hours.map((h) => (h.windGust == null ? null : kmhToMph(h.windGust))),
+      wind_direction_10m: hours.map((h) => h.windDirection ?? null),
       precipitation_probability: hours.map((h) => Math.round(h.precipitationChance * 100)),
       precipitation: hours.map((h) => h.precipitationAmount ?? null),
       weather_code: hours.map((h) => restConditionToWmoCode(h.conditionCode)),

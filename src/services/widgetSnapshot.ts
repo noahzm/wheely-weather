@@ -62,8 +62,14 @@ export interface WidgetSnapshot extends WidgetVerdict {
   upcoming: UpcomingVerdict[];
 }
 
-/** How many hours ahead the widget's timeline reaches. */
-export const WIDGET_HOURS_AHEAD = 12;
+/**
+ * How many hours ahead the widget's timeline reaches: 18 keeps the medium
+ * widget's 6-hour strip full for 12 hours without a refresh and rides out an
+ * overnight gap between background wakes.
+ */
+export const WIDGET_HOURS_AHEAD = 18;
+// Each projected verdict only inspects today and tomorrow (`getRideVerdict`).
+const WIDGET_PROJECTION_DAYS = 2;
 const HOUR_MS = 60 * 60 * 1000;
 
 /** The one line of reasoning a small widget has room for. */
@@ -137,7 +143,7 @@ export function upcomingForecasts(
   topOfHour.setMinutes(0, 0, 0);
   const upcoming: { at: Date; weather: Weather }[] = [];
   for (let k = 1; k <= hours; k++) {
-    const later = forecastFromHour(data, k);
+    const later = forecastFromHour(data, k, WIDGET_PROJECTION_DAYS);
     if (!later) break;
     const sameDay = fetchedDate != null && later.current?.time?.slice(0, 10) === fetchedDate;
     const weather = applyAirQualityToToday(

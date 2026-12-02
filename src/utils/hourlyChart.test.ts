@@ -307,6 +307,19 @@ describe('chartWindowBand', () => {
       width: 2 * CHART_X_STEP,
     });
   });
+
+  it('does not bleed into day+2 when a 36-hour chart crosses two midnights', () => {
+    // Starts at 11 PM (23) today: idx 0 is today, idx 1..24 are tomorrow (0..23),
+    // and idx 25..35 are day+2 (0..10). Tomorrow 8–10 AM is idx 9..10, never idx 33..34.
+    const twoMidnights = Array.from({ length: 36 }, (_, idx) => ({
+      idx,
+      hour: (23 + idx) % 24,
+      isPast: false,
+    }));
+    expect(chartWindowIndexes(twoMidnights, { startHour: 8, endHour: 10, tomorrow: true })).toEqual(
+      { first: 9, last: 10 },
+    );
+  });
 });
 
 describe('chart vertical layout', () => {
@@ -379,6 +392,18 @@ describe('buildHourlyChart', () => {
     expect(after.data[after.openingIdx]?.hour).toBe(14);
     expect(after.data[0]).toMatchObject({ hour: 11, idx: 0, isPast: true });
     expect(after.bestRideIdx).toBe(after.openingIdx);
+  });
+
+  it('charts only the 4 most recent past hours and up to 36 future hours', () => {
+    const past = Array.from({ length: 12 }, (_, i) => forecastHour(i));
+    const future = Array.from({ length: 40 }, (_, i) => forecastHour((12 + i) % 24));
+    const chart = buildHourlyChart(future, past, null);
+
+    expect(chart.nowIdx).toBe(4);
+    expect(chart.data).toHaveLength(40);
+    expect(chart.data.slice(0, 4).map((h) => h.hour)).toEqual([8, 9, 10, 11]);
+    expect(chart.data[4]?.hour).toBe(12);
+    expect(chart.data[4]?.isPast).toBe(false);
   });
 });
 
