@@ -55,6 +55,15 @@ function useTogglePin(
   );
 }
 
+function peekOverrideCache(
+  locationOverride: SavedLocation | null | undefined,
+  refreshOnly: boolean,
+  settings: ForecastCacheSettings,
+) {
+  if (!locationOverride || refreshOnly) return null;
+  return getMemoryCachedForecast(locationOverride, undefined, settings);
+}
+
 function useForecastRelocation(
   mockScenario: string | null,
   savedLocationRef: { current: SavedLocation | null },
@@ -62,9 +71,9 @@ function useForecastRelocation(
   // Mock previews must not run GPS or mutate the persisted device fix.
   const canRelocate = !mockScenario;
   const relocate = useCallback(
-    (allowGps: boolean) =>
+    (allowGps: boolean, thresholdM?: number) =>
       canRelocate
-        ? refreshFollowedLocation(savedLocationRef.current, { allowGps })
+        ? refreshFollowedLocation(savedLocationRef.current, { allowGps, thresholdM })
         : Promise.resolve(null),
     [canRelocate, savedLocationRef],
   );
@@ -107,9 +116,7 @@ export function useWeatherForecast(mockScenario: string | null) {
       const gen = ++loadGenRef.current;
       loadingRef.current = true;
       const settings = { homeLocation, exposureLevel, rideDuration, nightRiding };
-      const cached = locationOverride
-        ? getMemoryCachedForecast(locationOverride, undefined, settings)
-        : null;
+      const cached = peekOverrideCache(locationOverride, refreshOnly, settings);
       setState((current) => ({
         ...current,
         snapshot: cached ? cached.snapshot : current.snapshot,
@@ -202,7 +209,7 @@ export function useWeatherForecast(mockScenario: string | null) {
     relocatingRef.current = true;
     setState((current) => ({ ...current, refreshing: true }));
     void relocation
-      .relocate(true)
+      .relocate(true, 0)
       .catch(() => null)
       .then((moved) => loadForecast(moved ?? undefined, true))
       .finally(() => {

@@ -82,7 +82,7 @@ describe('requestDeviceLocation', () => {
     await requestDeviceLocation();
     expect(mocks.getLastKnownPositionAsync).toHaveBeenCalledWith({
       maxAge: 5 * 60 * 1000,
-      requiredAccuracy: 1000,
+      requiredAccuracy: 300,
     });
   });
 
@@ -134,6 +134,12 @@ describe('refreshFollowedLocation', () => {
     mocks.getLastKnownPositionAsync.mockResolvedValue(position(RALEIGH));
     await expect(refreshFollowedLocation(following, { allowGps: true })).resolves.toBeNull();
     expect(mocks.saveLocation).not.toHaveBeenCalled();
+  });
+
+  it('adopts a fix even at the same spot when thresholdM is zero', async () => {
+    mocks.getLastKnownPositionAsync.mockResolvedValue(position(RALEIGH));
+    const refreshed = await refreshFollowedLocation(following, { allowGps: true, thresholdM: 0 });
+    expect(refreshed).toEqual({ ...RALEIGH, name: null, source: 'device' });
   });
 
   it('leaves the move to the watch when GPS is not allowed', async () => {

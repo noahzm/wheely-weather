@@ -10,11 +10,13 @@ export interface Coords {
 }
 
 /**
- * How far the rider has to move before the forecast is worth refetching. Also
- * used as the `distanceInterval` of the foreground position watch, so iOS/Android
- * only wake us once the threshold is already plausible.
+ * How far the rider has to move before the forecast is worth refetching. Set
+ * to neighborhood scale (~500 m, well above `Accuracy.Balanced` jitter) so
+ * moving across city neighborhoods updates the displayed place name and local
+ * weather without firing while standing still. Also used as the
+ * `distanceInterval` of the foreground position watch.
  */
-export const LOCATION_FOLLOW_THRESHOLD_M = 2000;
+export const LOCATION_FOLLOW_THRESHOLD_M = 500;
 
 const EARTH_RADIUS_M = 6_371_008.8;
 

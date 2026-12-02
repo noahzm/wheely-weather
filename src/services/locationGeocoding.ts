@@ -39,10 +39,16 @@ async function parseNominatimSearchResponse(res: Response): Promise<LocationSear
       const lon = Number.parseFloat(item.lon);
       if (Number.isNaN(lat) || Number.isNaN(lon)) return null;
       const a = item.address ?? {};
+      const neighborhood = a.neighbourhood ?? a.quarter ?? a.suburb;
       const city =
         a.city ?? a.town ?? a.village ?? a.hamlet ?? a.suburb ?? a.county ?? a.municipality;
       const region = a.state ?? a.region ?? a.country;
-      const joined = [city, region].filter(Boolean).join(', ');
+      const primary = neighborhood ?? city;
+      const distinctCity =
+        neighborhood && city && neighborhood.toLowerCase() !== city.toLowerCase()
+          ? city
+          : undefined;
+      const joined = [primary, distinctCity, region].filter(Boolean).join(', ');
       const label = joined === '' ? (item.display_name ?? 'Unknown location') : joined;
       return { lat, lon, label, displayName: item.display_name };
     })
@@ -85,9 +91,9 @@ export async function searchLocations(
 }
 
 /**
- * Reverse-geocodes coordinates into a "City, ST" string via Nominatim. US
- * states are abbreviated so device-follow labels match the MapKit search
- * style ("San Francisco, CA", not "San Francisco, California").
+ * Reverse-geocodes coordinates into a "Neighborhood, City, ST" or "City, ST"
+ * string via Nominatim. US states are abbreviated so device-follow labels match
+ * the MapKit search style ("San Francisco, CA", not "San Francisco, California").
  */
 export async function fetchLocationName(lat: number, lon: number): Promise<string | null> {
   try {
@@ -99,8 +105,20 @@ export async function fetchLocationName(lat: number, lon: number): Promise<strin
     if (!res.ok) return 'Your Location';
     const data = (await res.json()) as NominatimResult;
     if (data.address) {
-      const { city, town, village, hamlet, suburb, county, municipality, state } = data.address;
+      const {
+        neighbourhood,
+        quarter,
+        suburb,
+        city,
+        town,
+        village,
+        hamlet,
+        county,
+        municipality,
+        state,
+      } = data.address;
       return formatPlaceLabel({
+        neighborhood: neighbourhood ?? quarter ?? suburb,
         city: city ?? town ?? village ?? hamlet ?? suburb ?? county ?? municipality,
         region: state,
         countryCode: data.address.country_code,

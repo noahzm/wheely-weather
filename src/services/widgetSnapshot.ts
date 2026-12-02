@@ -12,6 +12,7 @@ import { buildWeatherFromData, forecastFromHour } from '@/services/weatherParsin
 import { DEFAULT_NIGHT_RIDING, DEFAULT_RIDE_DURATION, RIDE_DURATION_HOURS } from '@/types/settings';
 import type { Condition, RideStatus, Weather } from '@/types/weather';
 
+import { formatWidgetLocation } from '@/utils/locationTitle';
 import { formatTemperature, type TempUnit } from '@/utils/temperature';
 import { weatherSfSymbol } from '@/utils/weatherSymbols';
 
@@ -166,7 +167,7 @@ export function buildWidgetSnapshot(
   const { thresholds } = snapshot.acclimatization;
   return {
     ...buildVerdict(weather, location, thresholds, tempUnit),
-    location,
+    location: formatWidgetLocation(location),
     isCurrentLocation: snapshot.isDeviceLocation,
     updatedAt: snapshot.lastUpdated.toISOString(),
     upcoming: upcomingForecasts(snapshot).map(({ at, weather: later }) => ({

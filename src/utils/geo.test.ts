@@ -34,22 +34,22 @@ describe('hasMovedSignificantly', () => {
   });
 
   it('ignores drift below the threshold', () => {
-    // ~1.1 km north of Toronto.
-    expect(hasMovedSignificantly(TORONTO, { lat: TORONTO.lat + 0.01, lon: TORONTO.lon })).toBe(
+    // ~220 m north of Toronto.
+    expect(hasMovedSignificantly(TORONTO, { lat: TORONTO.lat + 0.002, lon: TORONTO.lon })).toBe(
       false,
     );
   });
 
   it('reports a move past the threshold', () => {
-    // ~3.3 km north of Toronto.
-    expect(hasMovedSignificantly(TORONTO, { lat: TORONTO.lat + 0.03, lon: TORONTO.lon })).toBe(
+    // ~1.1 km north of Toronto (past the 500 m neighborhood threshold).
+    expect(hasMovedSignificantly(TORONTO, { lat: TORONTO.lat + 0.01, lon: TORONTO.lon })).toBe(
       true,
     );
   });
 
   it('honours a custom threshold', () => {
-    const nearby = { lat: TORONTO.lat + 0.01, lon: TORONTO.lon };
-    expect(hasMovedSignificantly(TORONTO, nearby, 500)).toBe(true);
+    const nearby = { lat: TORONTO.lat + 0.002, lon: TORONTO.lon };
+    expect(hasMovedSignificantly(TORONTO, nearby, 100)).toBe(true);
     expect(hasMovedSignificantly(TORONTO, nearby, LOCATION_FOLLOW_THRESHOLD_M)).toBe(false);
   });
 });

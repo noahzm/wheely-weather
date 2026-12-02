@@ -65,6 +65,8 @@ export interface WeatherKitAttribution {
 
 /** The reverse-geocoded placemark fields the app names places with. */
 export interface WeatherKitPlace {
+  /** Neighborhood or borough when Apple Maps has one. Absent before the native rebuild. */
+  subLocality?: string | null;
   locality: string | null;
   subAdministrativeArea: string | null;
   administrativeArea: string | null;

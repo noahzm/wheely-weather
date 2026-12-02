@@ -45,9 +45,10 @@ export function deviceLocationErrorMessage(kind: 'denied' | 'unavailable'): stri
 const DEVICE_FIX_TIMEOUT_MS = 10_000;
 
 // A position iOS already has (from any app, or our own watch) is as good as a
-// new fix for a 2 km follow threshold, and it's instant — no GPS spin-up.
+// new fix when accurate enough to place the rider in the right neighborhood,
+// and it's instant — no GPS spin-up.
 const RECENT_FIX_MAX_AGE_MS = 5 * 60 * 1000;
-const RECENT_FIX_MIN_ACCURACY_M = 1000;
+const RECENT_FIX_MIN_ACCURACY_M = 300;
 
 async function readRecentPosition(): Promise<Coords | null> {
   const position = await Location.getLastKnownPositionAsync({
@@ -138,7 +139,7 @@ export function adoptDeviceFix(coords: Coords): Promise<SavedLocation> {
  */
 export async function refreshFollowedLocation(
   current: SavedLocation | null,
-  { allowGps }: { allowGps: boolean },
+  { allowGps, thresholdM }: { allowGps: boolean; thresholdM?: number },
 ): Promise<SavedLocation | null> {
   if (!isFollowingDevice(current)) return null;
   try {
@@ -152,7 +153,7 @@ export async function refreshFollowedLocation(
       );
       next = { lat: position.coords.latitude, lon: position.coords.longitude };
     }
-    if (!next || !hasMovedSignificantly(current, next)) return null;
+    if (!next || !hasMovedSignificantly(current, next, thresholdM)) return null;
     return await adoptDeviceFix(next);
   } catch {
     // GPS off, permission revoked mid-flight, storage failure: keep the last

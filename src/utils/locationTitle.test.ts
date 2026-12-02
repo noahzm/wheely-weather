@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cityFromLocation,
   formatPlaceLabel,
+  formatWidgetLocation,
   resolveHomeCity,
   resolveLocationChipName,
 } from './locationTitle';
@@ -12,6 +13,7 @@ describe('resolveHomeCity', () => {
     expect(resolveHomeCity('Durham, NC', 'Mock: Wait For It', false)).toBe('Durham');
     expect(resolveHomeCity('Durham, NC', 'Mock: Wait For It', true)).toBe('Mock: Wait For It');
     expect(resolveHomeCity(null, 'Raleigh, NC')).toBe('Raleigh');
+    expect(resolveHomeCity(null, 'SoHo, New York, NY')).toBe('SoHo');
   });
 });
 
@@ -100,5 +102,73 @@ describe('formatPlaceLabel', () => {
       'Your Location',
     );
     expect(formatPlaceLabel({})).toBe('Your Location');
+  });
+
+  it('leads with a distinct neighborhood while preserving city and region', () => {
+    expect(
+      formatPlaceLabel({
+        neighborhood: 'SoHo',
+        city: 'New York',
+        region: 'New York',
+        countryCode: 'us',
+      }),
+    ).toBe('SoHo, New York, NY');
+    expect(
+      formatPlaceLabel({
+        neighborhood: 'Williamsburg',
+        city: 'New York',
+        region: 'NY',
+        countryCode: 'US',
+      }),
+    ).toBe('Williamsburg, New York, NY');
+    expect(
+      formatPlaceLabel({
+        neighborhood: 'Shoreditch',
+        city: 'London',
+        region: 'England',
+        countryCode: 'GB',
+      }),
+    ).toBe('Shoreditch, London, England');
+  });
+
+  it('deduplicates when neighborhood matches city and ignores blank parts', () => {
+    expect(
+      formatPlaceLabel({
+        neighborhood: 'Brooklyn',
+        city: 'brooklyn',
+        region: 'NY',
+        countryCode: 'US',
+      }),
+    ).toBe('Brooklyn, NY');
+    expect(
+      formatPlaceLabel({
+        neighborhood: '   ',
+        city: 'Raleigh',
+        region: 'North Carolina',
+        countryCode: 'US',
+      }),
+    ).toBe('Raleigh, NC');
+    expect(
+      formatPlaceLabel({
+        neighborhood: 'SoHo',
+        city: null,
+        region: 'New York',
+        countryCode: 'US',
+      }),
+    ).toBe('SoHo, NY');
+  });
+});
+
+describe('formatWidgetLocation', () => {
+  it('keeps one- and two-part place labels intact', () => {
+    expect(formatWidgetLocation('Raleigh')).toBe('Raleigh');
+    expect(formatWidgetLocation('Raleigh, NC')).toBe('Raleigh, NC');
+    expect(formatWidgetLocation('Toronto, Ontario')).toBe('Toronto, Ontario');
+  });
+
+  it('collapses three-part neighborhood labels to the neighborhood alone', () => {
+    expect(formatWidgetLocation('SoHo, New York, NY')).toBe('SoHo');
+    expect(formatWidgetLocation('Upper West Side, New York, NY')).toBe('Upper West Side');
+    expect(formatWidgetLocation('Shoreditch, London, England')).toBe('Shoreditch');
   });
 });

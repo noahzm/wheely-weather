@@ -5,16 +5,18 @@ import CoreLocation
 /// The parts of a reverse-geocoded placemark the app uses.
 struct Place: Sendable {
   let timeZone: TimeZone?
+  let subLocality: String?
   let locality: String?
   let subAdministrativeArea: String?
   let administrativeArea: String?
   let isoCountryCode: String?
 }
 
-/// Reverse geocodes per ~1 km coordinate cell. JS asks for the forecast (time
-/// zone) and the place name side by side, so a lookup in flight is shared
-/// rather than repeated: Apple throttles apps that geocode in bursts. Only
-/// successful geocodes are kept, so a transient failure can't poison a cell.
+/// Reverse geocodes per ~100 m coordinate cell so adjacent city neighborhoods
+/// resolve independently. JS asks for the forecast (time zone) and the place
+/// name side by side, so a lookup in flight is shared rather than repeated:
+/// Apple throttles apps that geocode in bursts. Only successful geocodes are
+/// kept, so a transient failure can't poison a cell.
 actor PlaceCache {
   private static let maxEntries = 100
   private var places: [String: Place] = [:]
@@ -23,7 +25,7 @@ actor PlaceCache {
 
   func place(for location: CLLocation) async -> Place? {
     let key = String(
-      format: "%.2f,%.2f",
+      format: "%.3f,%.3f",
       location.coordinate.latitude,
       location.coordinate.longitude
     )
@@ -35,6 +37,7 @@ actor PlaceCache {
       }
       return Place(
         timeZone: placemark.timeZone,
+        subLocality: placemark.subLocality,
         locality: placemark.locality,
         subAdministrativeArea: placemark.subAdministrativeArea,
         administrativeArea: placemark.administrativeArea,
@@ -286,6 +289,7 @@ public class AppleWeatherKitModule: Module {
         let place = await Self.places.place(for: CLLocation(latitude: lat, longitude: lon))
         promise.resolve(place.map { place -> [String: Any?] in
           [
+            "subLocality": place.subLocality,
             "locality": place.locality,
             "subAdministrativeArea": place.subAdministrativeArea,
             "administrativeArea": place.administrativeArea,

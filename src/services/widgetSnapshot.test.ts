@@ -109,6 +109,14 @@ describe('buildWidgetSnapshot', () => {
     expect(buildWidgetSnapshot(snapshot, 'fahrenheit')?.isCurrentLocation).toBe(true);
   });
 
+  it('shortens neighborhood labels for narrow widgets while keeping city-state labels', () => {
+    const neighborhood = buildSnapshot('ride', { location: 'Upper West Side, New York, NY' });
+    expect(buildWidgetSnapshot(neighborhood, 'fahrenheit')?.location).toBe('Upper West Side');
+
+    const cityState = buildSnapshot('ride', { location: 'Raleigh, NC' });
+    expect(buildWidgetSnapshot(cityState, 'fahrenheit')?.location).toBe('Raleigh, NC');
+  });
+
   it('formats the temperature in the requested unit', () => {
     const snapshot = buildSnapshot('ride', {
       weather: { ...buildSnapshot('ride').weather, temperature: 68 },

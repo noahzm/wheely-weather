@@ -7,12 +7,13 @@
 import AppleWeatherKitModule from '../../modules/apple-weatherkit/src/AppleWeatherKitModule';
 import { formatPlaceLabel } from '../utils/locationTitle';
 
-/** Reverse-geocodes coordinates into a "City, ST" string via Apple. */
+/** Reverse-geocodes coordinates into a "Neighborhood, City, ST" or "City, ST" string via Apple. */
 export async function fetchLocationName(lat: number, lon: number): Promise<string | null> {
   try {
     const place = await AppleWeatherKitModule?.place(lat, lon);
     if (place) {
       return formatPlaceLabel({
+        neighborhood: place.subLocality,
         city: place.locality ?? place.subAdministrativeArea,
         region: place.administrativeArea,
         countryCode: place.isoCountryCode,

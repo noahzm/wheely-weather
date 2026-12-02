@@ -139,6 +139,37 @@ describe('searchLocations', () => {
     ]);
   });
 
+  it('includes a distinct neighborhood when searching for city neighborhoods', async () => {
+    stubFetchJson([
+      {
+        lat: '40.7233',
+        lon: '-74.0030',
+        display_name: 'SoHo, Manhattan, New York, NY, United States',
+        address: {
+          neighbourhood: 'SoHo',
+          suburb: 'Manhattan',
+          city: 'New York',
+          state: 'New York',
+        },
+      },
+      {
+        lat: '51.4975',
+        lon: '-0.1357',
+        display_name: 'Westminster, England, United Kingdom',
+        address: {
+          suburb: 'Westminster',
+          state: 'England',
+        },
+      },
+    ]);
+
+    const results = await searchLocations('SoHo');
+    expect(results.map((r) => r.label)).toEqual([
+      'SoHo, New York, New York',
+      'Westminster, England',
+    ]);
+  });
+
   it('returns an empty list when the payload is not an array', async () => {
     stubFetchJson({ unexpected: true });
     await expect(searchLocations('Raleigh')).resolves.toEqual([]);
@@ -210,6 +241,49 @@ describe('fetchLocationName', () => {
       address: { municipality: 'Girona', country_code: 'es' },
     });
     await expect(fetchLocationName(41.98, 2.82)).resolves.toBe('Girona');
+  });
+
+  it('prefers neighbourhood, quarter, or suburb over the parent city', async () => {
+    stubFetchJson({
+      address: {
+        neighbourhood: 'SoHo',
+        suburb: 'Manhattan',
+        city: 'New York',
+        state: 'New York',
+        country_code: 'us',
+      },
+    });
+    await expect(fetchLocationName(40.723, -74.003)).resolves.toBe('SoHo, New York, NY');
+
+    stubFetchJson({
+      address: {
+        quarter: 'Midtown',
+        suburb: 'Manhattan',
+        city: 'New York',
+        state: 'New York',
+        country_code: 'us',
+      },
+    });
+    await expect(fetchLocationName(40.755, -73.984)).resolves.toBe('Midtown, New York, NY');
+
+    stubFetchJson({
+      address: {
+        suburb: 'Brooklyn',
+        city: 'New York',
+        state: 'New York',
+        country_code: 'us',
+      },
+    });
+    await expect(fetchLocationName(40.678, -73.944)).resolves.toBe('Brooklyn, New York, NY');
+
+    stubFetchJson({
+      address: {
+        suburb: 'Westminster',
+        state: 'England',
+        country_code: 'gb',
+      },
+    });
+    await expect(fetchLocationName(51.498, -0.136)).resolves.toBe('Westminster, England');
   });
 });
 
