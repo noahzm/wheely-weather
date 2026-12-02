@@ -1,4 +1,4 @@
-import { useMemo, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Svg, { Defs, Pattern, Polygon, Rect } from 'react-native-svg';
 import { AlertTriangle, ChevronDown, Thermometer, type IconComponent } from './icons';
@@ -93,7 +93,7 @@ function makeStyles(c: WheelyPalette) {
 // useWheelyColors, which resolves the same scheme.
 function useStyles() {
   const c = useWheelyColors();
-  const styles = useMemo(() => makeStyles(c), [c]);
+  const styles = makeStyles(c);
   return { c, styles };
 }
 

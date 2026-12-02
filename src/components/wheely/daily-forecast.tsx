@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -126,7 +126,7 @@ function makeStyles(c: WheelyPalette) {
 
 function useStyles() {
   const c = useWheelyColors();
-  const styles = useMemo(() => makeStyles(c), [c]);
+  const styles = makeStyles(c);
   return { c, styles };
 }
 
@@ -256,7 +256,7 @@ function DayRowDetail({
   thresholds: Thresholds;
 }>) {
   const c = useWheelyColors();
-  const styles = useMemo(() => makeDetailStyles(c), [c]);
+  const styles = makeDetailStyles(c);
   const openProgress = useExpandAnimation(isExpanded);
   const [gearMode] = useGearMode();
   const { formatRange, formatWind } = useTemperatureDisplay();

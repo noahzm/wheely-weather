@@ -73,6 +73,12 @@ async function bundleWorker(directory) {
         { className: binding.class_name, useSQLite: sqliteClasses.has(binding.class_name) },
       ]),
     ),
+    ratelimits: Object.fromEntries(
+      (config.ratelimits ?? []).map((binding) => [
+        binding.name,
+        { namespace_id: binding.namespace_id, simple: binding.simple },
+      ]),
+    ),
   };
 }
 

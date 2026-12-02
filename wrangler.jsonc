@@ -3,18 +3,31 @@
   "name": "wheely-weather",
   "main": "workers/index.ts",
   // The dashboard exports first. Before deployment, run the same code/coverage
-  // and Expo compatibility checks as CI, then verify that export. Browser smoke
-  // tests run in GitHub CI, where Playwright's browser dependencies are installed.
+  // checks as CI, then verify that export. Expo Doctor and browser smoke tests
+  // run in GitHub CI, where native/SDK checks and Playwright live.
   "build": { "command": "npm run check:deploy" },
   "compatibility_date": "2026-06-01",
   "routes": [{ "pattern": "wheelyweather.app", "custom_domain": true }],
   // Workers Logs: without it a failing /api/geocode proxy leaves nothing to inspect.
-  "observability": { "enabled": true },
+  // Redact query strings so rider coordinates in /api/forecast and /api/geocode/reverse
+  // are never persisted in Cloudflare logs.
+  "observability": { "enabled": true, "redact_query_string": true },
   // One shared object enforces Nominatim's app-wide one-request/second limit.
   "durable_objects": {
     "bindings": [{ "name": "GEOCODER", "class_name": "NominatimProxy" }],
   },
   "migrations": [{ "tag": "v1-geocoder", "new_sqlite_classes": ["NominatimProxy"] }],
+  // Caps uncached /api/forecast fetches per client IP to protect the WeatherKit quota.
+  "ratelimits": [
+    {
+      "name": "FORECAST_RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 30,
+        "period": 60,
+      },
+    },
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

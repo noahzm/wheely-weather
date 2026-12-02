@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -92,7 +91,7 @@ function makeStyles(c: WheelyPalette) {
 
 function useStyles() {
   const c = useWheelyColors();
-  const styles = useMemo(() => makeStyles(c), [c]);
+  const styles = makeStyles(c);
   return { c, styles };
 }
 

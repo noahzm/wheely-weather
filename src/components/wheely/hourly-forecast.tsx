@@ -1,4 +1,3 @@
-import { useCallback, useMemo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, type SharedValue } from 'react-native-reanimated';
 
@@ -166,7 +165,7 @@ function makeStyles(c: WheelyPalette) {
 
 function useStyles() {
   const c = useWheelyColors();
-  const styles = useMemo(() => makeStyles(c), [c]);
+  const styles = makeStyles(c);
   return { c, styles };
 }
 
@@ -277,10 +276,7 @@ function HourlyForecastBody({
 
   // Shared by the sticker chip and the chart's selection marker so both blend
   // through the same per-hour condition colors.
-  const bgColors = useMemo(
-    () => data.map((hour) => c.condition[asCondition(hour.condition)].bg),
-    [c, data],
-  );
+  const bgColors = data.map((hour) => c.condition[asCondition(hour.condition)].bg);
 
   const { conditionLabels, handleChipLayouts, chartScroll } = useHourlyChipScroll({
     data,
@@ -330,20 +326,17 @@ function nextTargetIndex(actionName: string, selectedIdx: number, maxIndex: numb
   return selectedIdx;
 }
 
-function useChartAccessibilityAction(
+function makeChartAccessibilityAction(
   selectedIdx: number,
   maxIndex: number,
   scrollToIndex: (idx: number) => void,
 ) {
-  return useCallback(
-    (event: { nativeEvent: { actionName: string } }) => {
-      const targetIdx = nextTargetIndex(event.nativeEvent.actionName, selectedIdx, maxIndex);
-      if (targetIdx !== selectedIdx) {
-        scrollToIndex(targetIdx);
-      }
-    },
-    [maxIndex, scrollToIndex, selectedIdx],
-  );
+  return (event: { nativeEvent: { actionName: string } }) => {
+    const targetIdx = nextTargetIndex(event.nativeEvent.actionName, selectedIdx, maxIndex);
+    if (targetIdx !== selectedIdx) {
+      scrollToIndex(targetIdx);
+    }
+  };
 }
 
 interface WebKeyDownEvent {
@@ -351,42 +344,39 @@ interface WebKeyDownEvent {
   preventDefault: () => void;
 }
 
-function useChartWebKeyDown(
+function makeChartWebKeyDown(
   selectedIdx: number,
   maxIndex: number,
   scrollToIndex: (idx: number) => void,
 ) {
-  return useCallback(
-    (event: WebKeyDownEvent) => {
-      let targetIdx: number | null = null;
-      switch (event.key) {
-        case 'ArrowRight':
-        case 'ArrowUp': {
-          targetIdx = Math.min(selectedIdx + 1, maxIndex);
-          break;
-        }
-        case 'ArrowLeft':
-        case 'ArrowDown': {
-          targetIdx = Math.max(selectedIdx - 1, 0);
-          break;
-        }
-        case 'Home': {
-          targetIdx = 0;
-          break;
-        }
-        case 'End': {
-          targetIdx = maxIndex;
-          break;
-        }
-        default: {
-          return;
-        }
+  return (event: WebKeyDownEvent) => {
+    let targetIdx: number | null = null;
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowUp': {
+        targetIdx = Math.min(selectedIdx + 1, maxIndex);
+        break;
       }
-      event.preventDefault();
-      if (targetIdx !== selectedIdx) scrollToIndex(targetIdx);
-    },
-    [maxIndex, scrollToIndex, selectedIdx],
-  );
+      case 'ArrowLeft':
+      case 'ArrowDown': {
+        targetIdx = Math.max(selectedIdx - 1, 0);
+        break;
+      }
+      case 'Home': {
+        targetIdx = 0;
+        break;
+      }
+      case 'End': {
+        targetIdx = maxIndex;
+        break;
+      }
+      default: {
+        return;
+      }
+    }
+    event.preventDefault();
+    if (targetIdx !== selectedIdx) scrollToIndex(targetIdx);
+  };
 }
 
 function chartAccessibilityText(
@@ -481,12 +471,12 @@ function HourlyChartScroller({
   const snapToOffsets = isWeb || snapOffsets.length === 0 ? undefined : snapOffsets;
   const accessibilityText = chartAccessibilityText(hourLabelText, conditionLabel, selectedReason);
 
-  const handleAccessibilityAction = useChartAccessibilityAction(
+  const handleAccessibilityAction = makeChartAccessibilityAction(
     selectedIdx,
     maxIndex,
     scrollToIndex,
   );
-  const handleWebKeyDown = useChartWebKeyDown(selectedIdx, maxIndex, scrollToIndex);
+  const handleWebKeyDown = makeChartWebKeyDown(selectedIdx, maxIndex, scrollToIndex);
   const webKeyboardProps = isWeb
     ? ({ tabIndex: 0, onKeyDown: handleWebKeyDown } as Record<string, unknown>)
     : undefined;

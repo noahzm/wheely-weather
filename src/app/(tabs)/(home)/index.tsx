@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Platform,
   RefreshControl,
@@ -235,7 +235,7 @@ function HomeSections({
   placeKey: string;
 }>) {
   const c = useWheelyColors();
-  const styles = useMemo(() => makeStyles(c), [c]);
+  const styles = makeStyles(c);
   const reduceMotion = useReducedMotion();
   const entrance = useHomeEntrance();
   const sectionsOpacity = useSharedValue(1);
@@ -363,26 +363,23 @@ export default function HomeScreen() {
   const snapshotRideDuration = forecast.snapshot?.rideDuration;
   const tempUnit = useResolvedTempUnit();
   // Bundle the non-null trio so rendering needs a single presence check.
-  const sections = useMemo(
-    () =>
-      weather && acclimatization
-        ? {
+  const sections =
+    weather && acclimatization
+      ? {
+          weather,
+          thresholds: acclimatization.thresholds,
+          derived: deriveHomeState(
             weather,
-            thresholds: acclimatization.thresholds,
-            derived: deriveHomeState(
-              weather,
-              location,
-              acclimatization,
-              tempUnit,
-              snapshotRideDuration,
-            ),
-          }
-        : null,
-    [weather, location, acclimatization, tempUnit, snapshotRideDuration],
-  );
+            location,
+            acclimatization,
+            tempUnit,
+            snapshotRideDuration,
+          ),
+        }
+      : null;
 
   const c = useWheelyColors();
-  const styles = useMemo(() => makeStyles(c), [c]);
+  const styles = makeStyles(c);
   const insets = useSafeAreaInsets();
   const bottomNavInset = isWeb ? bottomNavBarHeight(insets.bottom) : Spacing.five;
   const sky = useSkyUnderStatusBar();

@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -37,7 +36,7 @@ export function HourlyShortcutButtons({
   onSelectIndex: (index: number) => void;
 }>) {
   const c = useWheelyColors();
-  const styles = useMemo(() => makeStyles(c), [c]);
+  const styles = makeStyles(c);
   const shortcuts = [
     { label: 'Now', index: nowIdx },
     ...(bestRideIdx == null ? [] : [{ label: 'Best ride', index: bestRideIdx }]),

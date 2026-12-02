@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import * as Localization from 'expo-localization';
@@ -85,77 +85,74 @@ export function SettingsProvider({ children }: Readonly<{ children: ReactNode }>
     };
   }, []);
 
-  const value = useMemo<SettingsValue>(
-    () => ({
-      gear: [
-        settings.gearMode,
-        (next: GearMode) => {
-          setSettings((current) => ({ ...current, gearMode: next }));
-          saveGearMode(next).catch(swallowWriteError);
-        },
-      ],
-      appearance: [
-        settings.appearance,
-        (next: Appearance) => {
-          setSettings((current) => ({ ...current, appearance: next }));
-          saveAppearance(next).catch(swallowWriteError);
-        },
-      ],
-      homeLocation: [
-        settings.homeLocation,
-        (next: SavedLocation | null) => {
-          setSettings((current) => ({
-            ...current,
-            homeLocation: next,
-            homeLocationChosen: true,
-            homeLocationAuto: false,
-          }));
-          (next ? saveHomeLocation(next) : clearHomeLocation()).catch(swallowWriteError);
-        },
-      ],
-      homeLocationChosen: settings.homeLocationChosen,
-      homeLocationAuto: settings.homeLocationAuto,
-      assignAutoHome: (next: SavedLocation) => {
+  const value: SettingsValue = {
+    gear: [
+      settings.gearMode,
+      (next: GearMode) => {
+        setSettings((current) => ({ ...current, gearMode: next }));
+        saveGearMode(next).catch(swallowWriteError);
+      },
+    ],
+    appearance: [
+      settings.appearance,
+      (next: Appearance) => {
+        setSettings((current) => ({ ...current, appearance: next }));
+        saveAppearance(next).catch(swallowWriteError);
+      },
+    ],
+    homeLocation: [
+      settings.homeLocation,
+      (next: SavedLocation | null) => {
         setSettings((current) => ({
           ...current,
           homeLocation: next,
           homeLocationChosen: true,
-          homeLocationAuto: true,
+          homeLocationAuto: false,
         }));
-        saveHomeLocation(next, { auto: true }).catch(swallowWriteError);
+        (next ? saveHomeLocation(next) : clearHomeLocation()).catch(swallowWriteError);
       },
-      tempUnit: [
-        settings.tempUnit,
-        (next: TempUnitPreference) => {
-          setSettings((current) => ({ ...current, tempUnit: next }));
-          saveTempUnit(next).catch(swallowWriteError);
-        },
-      ],
-      exposureLevel: [
-        settings.exposureLevel,
-        (next: ExposureLevel) => {
-          setSettings((current) => ({ ...current, exposureLevel: next }));
-          saveExposureLevel(next).catch(swallowWriteError);
-        },
-      ],
-      rideDuration: [
-        settings.rideDuration,
-        (next: RideDuration) => {
-          setSettings((current) => ({ ...current, rideDuration: next }));
-          saveRideDuration(next).catch(swallowWriteError);
-        },
-      ],
-      nightRiding: [
-        settings.nightRiding,
-        (next: boolean) => {
-          setSettings((current) => ({ ...current, nightRiding: next }));
-          saveNightRiding(next).catch(swallowWriteError);
-        },
-      ],
-      hydrated,
-    }),
-    [settings, hydrated],
-  );
+    ],
+    homeLocationChosen: settings.homeLocationChosen,
+    homeLocationAuto: settings.homeLocationAuto,
+    assignAutoHome: (next: SavedLocation) => {
+      setSettings((current) => ({
+        ...current,
+        homeLocation: next,
+        homeLocationChosen: true,
+        homeLocationAuto: true,
+      }));
+      saveHomeLocation(next, { auto: true }).catch(swallowWriteError);
+    },
+    tempUnit: [
+      settings.tempUnit,
+      (next: TempUnitPreference) => {
+        setSettings((current) => ({ ...current, tempUnit: next }));
+        saveTempUnit(next).catch(swallowWriteError);
+      },
+    ],
+    exposureLevel: [
+      settings.exposureLevel,
+      (next: ExposureLevel) => {
+        setSettings((current) => ({ ...current, exposureLevel: next }));
+        saveExposureLevel(next).catch(swallowWriteError);
+      },
+    ],
+    rideDuration: [
+      settings.rideDuration,
+      (next: RideDuration) => {
+        setSettings((current) => ({ ...current, rideDuration: next }));
+        saveRideDuration(next).catch(swallowWriteError);
+      },
+    ],
+    nightRiding: [
+      settings.nightRiding,
+      (next: boolean) => {
+        setSettings((current) => ({ ...current, nightRiding: next }));
+        saveNightRiding(next).catch(swallowWriteError);
+      },
+    ],
+    hydrated,
+  };
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

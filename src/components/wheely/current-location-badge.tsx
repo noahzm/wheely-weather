@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Navigation } from './icons';
 import { SymbolView } from 'expo-symbols';
@@ -44,7 +43,7 @@ export function CurrentLocationBadge({
   onScene?: boolean;
 }>) {
   const c = useWheelyColors();
-  const styles = useMemo(() => makeStyles(c), [c]);
+  const styles = makeStyles(c);
   const ink = onScene ? SceneColors.mutedInk : c.mutedInk;
   return (
     <View style={styles.row} accessibilityRole="text">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -94,12 +94,12 @@ export function RNSegmentedPicker<T extends string>({
     });
   }, [activeIndex, sharedIndex]);
 
-  const handleLayout = useCallback((e: LayoutChangeEvent) => {
+  const handleLayout = (e: LayoutChangeEvent) => {
     const width = e.nativeEvent.layout.width;
     if (width > 0) {
       setContainerWidth(width);
     }
-  }, []);
+  };
 
   const indicatorStyle = useAnimatedStyle(() => {
     if (containerWidth === 0) {

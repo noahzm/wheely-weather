@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { getHourConditionReasons } from '@/utils';
@@ -69,8 +69,8 @@ export function useHourlyForecastChart(
   const reasonOpenProgress = useExpandAnimation(reasonOpen);
 
   const chartWidth = data.length > 0 ? chartX(data.length - 1) + CHART_X_ORIGIN : CHART_X_ORIGIN;
-  const splineSegments = useMemo(() => buildChartSpline(data), [data]);
-  const smoothPath = useMemo(() => chartSmoothPath(data), [data]);
+  const splineSegments = buildChartSpline(data);
+  const smoothPath = chartSmoothPath(data);
 
   // All hooks above run unconditionally. `data` is guaranteed non-empty by the
   // caller (HourlyForecast bails out when there are no hours), so `selected` is
@@ -136,40 +136,25 @@ export function useHourlyChipScroll({
   maxIndex: number;
 }>) {
   const [chipLayouts, setChipLayouts] = useState<ChipLayoutSize[] | null>(null);
-  const conditionLabels = useMemo(
-    () => data.map((hour) => CONDITION_DISPLAY[asCondition(hour.condition)]),
-    [data],
-  );
-  const handleChipLayouts = useCallback((layouts: ChipLayoutSize[]) => {
+  const conditionLabels = data.map((hour) => CONDITION_DISPLAY[asCondition(hour.condition)]);
+  const handleChipLayouts = (layouts: ChipLayoutSize[]) => {
     setChipLayouts(layouts);
-  }, []);
+  };
 
-  const chartScroll = useMemo(() => {
-    const conditions = data.map((hour) => hour.condition);
-    const inkColors = data.map((hour) => c.condition[asCondition(hour.condition)].ink);
-    return {
-      scrollX,
-      liveScrollX,
-      viewportWidth,
-      initialScrollX,
-      maxIndex,
-      conditions,
-      bgColors,
-      inkColors,
-      chipLayoutWidths: chipLayouts?.map((layout) => layout.width) ?? [],
-      chipLayoutHeights: chipLayouts?.map((layout) => layout.height) ?? [],
-    };
-  }, [
-    bgColors,
-    c,
-    chipLayouts,
-    data,
-    initialScrollX,
-    liveScrollX,
-    maxIndex,
+  const conditions = data.map((hour) => hour.condition);
+  const inkColors = data.map((hour) => c.condition[asCondition(hour.condition)].ink);
+  const chartScroll = {
     scrollX,
+    liveScrollX,
     viewportWidth,
-  ]);
+    initialScrollX,
+    maxIndex,
+    conditions,
+    bgColors,
+    inkColors,
+    chipLayoutWidths: chipLayouts?.map((layout) => layout.width) ?? [],
+    chipLayoutHeights: chipLayouts?.map((layout) => layout.height) ?? [],
+  };
 
   return { conditionLabels, handleChipLayouts, chartScroll };
 }

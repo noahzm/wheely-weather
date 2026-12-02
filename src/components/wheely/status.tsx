@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { AlertTriangle, CloudOff, MapPin } from './icons';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
@@ -60,7 +59,7 @@ function useStylesFor(c: WheelyPalette) {
   const insets = useSafeAreaInsets();
   const webPaddingBottom =
     Platform.OS === 'web' ? webBottomInset(insets.bottom) + Spacing.four : undefined;
-  const styles = useMemo(() => makeStyles(c, webPaddingBottom), [c, webPaddingBottom]);
+  const styles = makeStyles(c, webPaddingBottom);
   return { c, styles };
 }
 

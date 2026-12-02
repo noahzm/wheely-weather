@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Platform,
   Pressable,
@@ -512,7 +512,7 @@ export const burstChipStyles = StyleSheet.create({
 
 function useChipStyles() {
   const c = useWheelyColors();
-  const styles = useMemo(() => makeChipStyles(c), [c]);
+  const styles = makeChipStyles(c);
   return { c, styles };
 }
 
@@ -721,7 +721,7 @@ function useCardStyles() {
   // Cards use the active scheme's paper surface (native grouped-list style):
   // white cards on the gray page in light mode, elevated gray on black in dark.
   const scheme = useColorSchemeName();
-  const styles = useMemo(() => makeCardStyles(WheelyTheme[scheme]), [scheme]);
+  const styles = makeCardStyles(WheelyTheme[scheme]);
   return { styles };
 }
 

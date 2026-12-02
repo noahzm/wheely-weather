@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { GlassView } from 'expo-glass-effect';
 
@@ -19,21 +19,19 @@ const ANDROID_GLASS_FILL = {
 function useGlassChromeStyle(style?: StyleProp<ViewStyle>): StyleProp<ViewStyle> {
   const scheme = useColorSchemeName();
 
-  return useMemo((): StyleProp<ViewStyle> => {
-    if (Platform.OS === 'web') {
-      return StyleSheet.compose(style, {
-        backgroundColor: WEB_GLASS_FILL[scheme],
-        backdropFilter: 'blur(20px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-      } as ViewStyle);
-    }
+  if (Platform.OS === 'web') {
+    return StyleSheet.compose(style, {
+      backgroundColor: WEB_GLASS_FILL[scheme],
+      backdropFilter: 'blur(20px) saturate(180%)',
+      WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+    } as ViewStyle);
+  }
 
-    if (Platform.OS === 'android') {
-      return StyleSheet.compose(style, { backgroundColor: ANDROID_GLASS_FILL[scheme] });
-    }
+  if (Platform.OS === 'android') {
+    return StyleSheet.compose(style, { backgroundColor: ANDROID_GLASS_FILL[scheme] });
+  }
 
-    return style;
-  }, [scheme, style]);
+  return style;
 }
 
 export function GlassChrome({

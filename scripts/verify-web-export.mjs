@@ -1,4 +1,6 @@
-// Smoke check for the web export: every app page in dist/ must load its JS bundle.
+// Smoke check for the web export: every app page in dist/ must load its JS
+// bundle, reference existing local scripts, and only emit inline scripts whose
+// SHA-256 hashes are allowed by public/_headers' Content-Security-Policy.
 //
 // Unit tests run in Node and never load the exported site, so an export whose pages
 // render but never hydrate passes them. That shipped once: Expo Router 58 moved the
@@ -6,30 +8,72 @@
 // root didn't render them. Run after `npm run build:web`; wrangler.jsonc runs it
 // before every Cloudflare deploy, and CI runs it after the export step.
 
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BUNDLE_SCRIPT_RE = /<script\b[^>]*\bsrc="(\/_expo\/static\/js\/[^"]+\.js)"/g;
+const LOCAL_SCRIPT_RE = /<script\b[^>]*\bsrc="(\/[^"]+)"/g;
+const INLINE_SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/g;
+const SHA256_TOKEN_RE = /'(sha256-[A-Za-z0-9+/=]+)'/g;
+
+/** Computes the CSP `'sha256-...'` token (without quotes) for an inline script body. */
+export function sha256ScriptHash(source) {
+  return `sha256-${createHash('sha256').update(source).digest('base64')}`;
+}
+
+/** Extracts the `sha256-...` tokens declared in `script-src` from a `_headers` file. */
+export function extractCspScriptHashes(headersText) {
+  const cspLine = headersText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find((line) => line.startsWith('Content-Security-Policy:'));
+  if (!cspLine) return new Set();
+  const scriptSrc = cspLine
+    .slice('Content-Security-Policy:'.length)
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith('script-src '));
+  if (!scriptSrc) return new Set();
+  return new Set([...scriptSrc.matchAll(SHA256_TOKEN_RE)].map((match) => match[1]));
+}
+
+function findInlineScriptProblems(file, html, allowedInlineHashes) {
+  const problems = [];
+  for (const [, attrs, body] of html.matchAll(INLINE_SCRIPT_RE)) {
+    if (/\bsrc\s*=/.test(attrs) || body.length === 0) continue;
+    const hash = sha256ScriptHash(body);
+    if (!allowedInlineHashes.has(hash)) {
+      problems.push(`${file}: inline <script> hash '${hash}' is missing from CSP script-src`);
+    }
+  }
+  return problems;
+}
 
 /**
- * Lists the problems with exported pages: a page with no bundle script, or one
- * that references a script file the export doesn't contain.
+ * Lists the problems with exported pages: a page with no bundle script, one
+ * that references a missing local script, or one with an inline `<script>`
+ * whose SHA-256 hash isn't allowed by the CSP.
  *
  * @param {{ file: string, html: string }[]} pages Exported app pages (dist-relative paths).
- * @param {(src: string) => boolean} scriptExists Whether a `/_expo/...` script is in the export.
+ * @param {(src: string) => boolean} scriptExists Whether a root-relative script is in the export.
+ * @param {Set<string> | null} [allowedInlineHashes] CSP `script-src` SHA-256 hashes, or null to skip.
  * @returns {string[]} One message per problem; empty when the export is sound.
  */
-export function findExportProblems(pages, scriptExists) {
+export function findExportProblems(pages, scriptExists, allowedInlineHashes = null) {
   const problems = [];
   for (const { file, html } of pages) {
-    const sources = [...html.matchAll(BUNDLE_SCRIPT_RE)].map((match) => match[1]);
-    if (sources.length === 0) {
+    const bundles = [...html.matchAll(BUNDLE_SCRIPT_RE)].map((match) => match[1]);
+    if (bundles.length === 0) {
       problems.push(`${file}: no bundle <script> tags (the page would never load its JS)`);
       continue;
     }
-    for (const src of sources) {
+    for (const [, src] of html.matchAll(LOCAL_SCRIPT_RE)) {
       if (!scriptExists(src)) problems.push(`${file}: references missing ${src}`);
+    }
+    if (allowedInlineHashes) {
+      problems.push(...findInlineScriptProblems(file, html, allowedInlineHashes));
     }
   }
   return problems;
@@ -60,13 +104,21 @@ function main() {
     console.error('verify-web-export: no exported pages found in dist/.');
     return 1;
   }
-  const problems = findExportProblems(pages, (src) => existsSync(path.join(dist, src)));
+  const headersPath = path.join(root, 'public', '_headers');
+  const allowedHashes = existsSync(headersPath)
+    ? extractCspScriptHashes(readFileSync(headersPath, 'utf8'))
+    : new Set();
+  const problems = findExportProblems(
+    pages,
+    (src) => existsSync(path.join(dist, src)),
+    allowedHashes,
+  );
   if (problems.length > 0) {
     console.error(`verify-web-export: ${problems.length} problem(s):`);
     for (const problem of problems) console.error(`  ${problem}`);
     return 1;
   }
-  console.log(`verify-web-export: ${pages.length} pages load their JS bundles.`);
+  console.log(`verify-web-export: ${pages.length} pages load their JS bundles and satisfy CSP.`);
   return 0;
 }
 

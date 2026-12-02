@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   ChevronDown,
@@ -281,7 +281,7 @@ function useStyles() {
   const c = useWheelyColors();
   const { width, fontScale } = useWindowDimensions();
   const isCompact = Platform.OS !== 'web' || width < 640;
-  const styles = useMemo(() => makeStyles(c), [c]);
+  const styles = makeStyles(c);
   const columns = isCompact ? 2 : 3;
   return {
     c,
@@ -495,16 +495,13 @@ export function RideSpecs({
   // The tip quotes the same thresholds the cells are rated with, in the rider's unit.
   const explainer = selectedLabel ? getMetricExplainer(selectedLabel, { thresholds, unit }) : null;
 
-  const rows = useMemo(() => {
-    const chunked: RideSpecMetric[][] = [];
-    for (let i = 3; i < 6; i += columns) {
-      chunked.push(metrics.slice(i, Math.min(6, i + columns)));
-    }
-    for (let i = 6; i < metrics.length; i += daylightColumns) {
-      chunked.push(metrics.slice(i, i + daylightColumns));
-    }
-    return chunked;
-  }, [metrics, columns, daylightColumns]);
+  const rows: RideSpecMetric[][] = [];
+  for (let i = 3; i < 6; i += columns) {
+    rows.push(metrics.slice(i, Math.min(6, i + columns)));
+  }
+  for (let i = 6; i < metrics.length; i += daylightColumns) {
+    rows.push(metrics.slice(i, i + daylightColumns));
+  }
 
   const primaryRows: RideSpecMetric[][] = [];
   for (let i = 0; i < 3; i += primaryColumns) {

@@ -116,6 +116,8 @@ function RootLayout() {
   );
 }
 
+export { AppErrorBoundary as ErrorBoundary } from '@/components/wheely/app-error-boundary';
+
 // Skip wrapping on web — Sentry.wrap injects a TouchEventBoundary wrapper view
 // that causes a React hydration mismatch when a production export built with
 // EXPO_PUBLIC_SENTRY_DSN is previewed on localhost (where sentryEnabled is
@@ -163,6 +165,7 @@ function ThemedRoot() {
     ) : (
       <Stack screenOptions={stackScreenOptions(isDark)}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="+not-found" options={{ title: 'Page not found' }} />
       </Stack>
     );
 

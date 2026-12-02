@@ -16,7 +16,9 @@ struct Place: Sendable {
 /// rather than repeated: Apple throttles apps that geocode in bursts. Only
 /// successful geocodes are kept, so a transient failure can't poison a cell.
 actor PlaceCache {
+  private static let maxEntries = 100
   private var places: [String: Place] = [:]
+  private var order: [String] = []
   private var pending: [String: Task<Place?, Never>] = [:]
 
   func place(for location: CLLocation) async -> Place? {
@@ -43,7 +45,15 @@ actor PlaceCache {
     let place = await task.value
     pending[key] = nil
     // A placemark without a time zone would pin the cell to the device's zone.
-    if let place, place.timeZone != nil { places[key] = place }
+    if let place, place.timeZone != nil {
+      if places[key] == nil {
+        order.append(key)
+        if order.count > Self.maxEntries {
+          places.removeValue(forKey: order.removeFirst())
+        }
+      }
+      places[key] = place
+    }
     return place
   }
 }
@@ -58,7 +68,9 @@ actor PlaceCache {
 /// and region lines and doesn't change, so each cell is looked up once per
 /// launch rather than with a second WeatherKit call before every alert request.
 actor AlertCoverageCache {
+  private static let maxEntries = 100
   private var covered: [String: Bool] = [:]
+  private var order: [String] = []
 
   func isCovered(_ location: CLLocation) async throws -> Bool {
     let key = String(
@@ -70,15 +82,25 @@ actor AlertCoverageCache {
     let availability = try await WeatherService.shared.weather(for: location, including: .availability)
     switch availability.alertAvailability {
     case .available:
-      covered[key] = true
+      store(true, forKey: key)
       return true
     case .unsupported:
-      covered[key] = false
+      store(false, forKey: key)
       return false
     default:
       // Temporarily unavailable: no alerts now, but ask again next time.
       return false
     }
+  }
+
+  private func store(_ value: Bool, forKey key: String) {
+    if covered[key] == nil {
+      order.append(key)
+      if order.count > Self.maxEntries {
+        covered.removeValue(forKey: order.removeFirst())
+      }
+    }
+    covered[key] = value
   }
 }
 
@@ -238,6 +260,7 @@ public class AppleWeatherKitModule: Module {
             return
           }
           let alerts = try await WeatherService.shared.weather(for: location, including: .alerts)
+          let expirationFormatter = ISO8601DateFormatter()
           let results: [[String: Any?]] = (alerts ?? []).map { alert in
             [
               "summary": alert.summary,
@@ -245,7 +268,7 @@ public class AppleWeatherKitModule: Module {
               "source": alert.source,
               "region": alert.region,
               "detailsURL": alert.detailsURL.absoluteString,
-              "expirationDate": ISO8601DateFormatter().string(from: alert.metadata.expirationDate),
+              "expirationDate": expirationFormatter.string(from: alert.metadata.expirationDate),
             ]
           }
           promise.resolve(results)

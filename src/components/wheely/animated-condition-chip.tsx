@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useRef } from 'react';
 import { Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   interpolateColor,
@@ -153,15 +153,12 @@ export function ConditionChipWidthProbe({
   const size = BURST_CHIP_SIZES[large ? 'large' : 'default'];
   const pendingRef = useRef<Map<number, ChipLayoutSize>>(new Map());
 
-  const handleLayout = useCallback(
-    (index: number, width: number, height: number) => {
-      pendingRef.current.set(index, { width, height });
-      if (pendingRef.current.size === labels.length) {
-        onLayouts(labels.map((_, i) => pendingRef.current.get(i) ?? { width: 0, height: 0 }));
-      }
-    },
-    [labels, onLayouts],
-  );
+  const handleLayout = (index: number, width: number, height: number) => {
+    pendingRef.current.set(index, { width, height });
+    if (pendingRef.current.size === labels.length) {
+      onLayouts(labels.map((_, i) => pendingRef.current.get(i) ?? { width: 0, height: 0 }));
+    }
+  };
 
   if (labels.length === 0) return null;
 

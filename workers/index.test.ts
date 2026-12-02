@@ -70,7 +70,7 @@ describe('Cloudflare Worker geocode proxy', () => {
       });
       const response = await worker.fetch(request, apiEnv);
       expect(response.status).toBe(405);
-      expect(response.headers.get('Allow')).toBe('GET, OPTIONS');
+      expect(response.headers.get('Allow')).toBe('GET, HEAD, OPTIONS');
       const body: unknown = await response.json();
       expect(body).toEqual({ error: 'Method not allowed' });
     });
@@ -371,6 +371,54 @@ describe('Cloudflare Worker geocode proxy', () => {
       const response = await worker.fetch(request, weatherEnv);
       expect(response.status).toBe(502);
       expect(response.headers.get('Cache-Control')).toBe('no-store');
+    });
+
+    it('throttles uncached forecast requests with 429 before calling WeatherKit', async () => {
+      const fetchForecast = vi.spyOn(weatherkit, 'fetchWeatherKitForecast');
+      const limit = vi.fn().mockResolvedValue({ success: false });
+      const request = new Request('https://wheelyweather.app/api/forecast?lat=35.78&lon=-78.64', {
+        headers: { 'CF-Connecting-IP': '203.0.113.10' },
+      });
+      const response = await worker.fetch(request, {
+        ...weatherEnv,
+        FORECAST_RATE_LIMITER: { limit },
+      });
+      expect(response.status).toBe(429);
+      expect(response.headers.get('Retry-After')).toBe('60');
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+      expect(limit).toHaveBeenCalledWith({ key: '203.0.113.10' });
+      expect(fetchForecast).not.toHaveBeenCalled();
+    });
+
+    it('serves cached forecast hits without consuming the rate limiter', async () => {
+      const { cache } = stubEdgeCache();
+      cache.match.mockResolvedValueOnce(
+        new Response(JSON.stringify({ forecast, alerts: [], aqi: 37 }), {
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+      const limit = vi.fn().mockResolvedValue({ success: false });
+      const request = new Request('https://wheelyweather.app/api/forecast?lat=35.78&lon=-78.64');
+      const response = await worker.fetch(request, {
+        ...weatherEnv,
+        FORECAST_RATE_LIMITER: { limit },
+      });
+      expect(response.status).toBe(200);
+      expect(limit).not.toHaveBeenCalled();
+    });
+
+    it('still returns the forecast when edge cache writes fail', async () => {
+      const { cache } = stubEdgeCache();
+      cache.put.mockRejectedValueOnce(new Error('Cache write failed'));
+      vi.spyOn(weatherkit, 'fetchWeatherKitForecast').mockResolvedValue({
+        forecast,
+        alerts,
+      } as never);
+      stubAqi({ current: { us_aqi: 37 } });
+      const request = new Request('https://wheelyweather.app/api/forecast?lat=35.78&lon=-78.64');
+      const response = await worker.fetch(request, weatherEnv);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ forecast, alerts, aqi: 37 });
     });
   });
 

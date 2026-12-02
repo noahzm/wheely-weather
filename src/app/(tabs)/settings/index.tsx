@@ -1,4 +1,3 @@
-import { useCallback } from 'react';
 import { Platform, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Head from 'expo-router/head';
@@ -43,18 +42,18 @@ export default function SettingsScreen() {
   // A GPS-based auto home is a safe guess; one from a search might be a trip.
   const homeAutoFromSearch = homeLocationAuto && homeLocation?.source !== 'device';
 
-  const onSetHome = useCallback(() => {
+  const onSetHome = () => {
     if (!active) return;
     setHomeLocation(toHomeLocation(active, forecast.snapshot?.location));
-  }, [active, forecast.snapshot?.location, setHomeLocation]);
+  };
 
-  const onClearHome = useCallback(() => {
+  const onClearHome = () => {
     setHomeLocation(null);
-  }, [setHomeLocation]);
+  };
 
-  const onChangeHome = useCallback(() => {
+  const onChangeHome = () => {
     router.navigate('/location');
-  }, [router]);
+  };
 
   return (
     <>

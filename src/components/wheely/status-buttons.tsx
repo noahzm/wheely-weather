@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -24,8 +23,8 @@ function useButtonContext(): {
   localStyles: ReturnType<typeof makeLocalStyles>;
 } {
   const c = useWheelyColors();
-  const buttonStyles = useMemo(() => makeButtonStyles(c), [c]);
-  const localStyles = useMemo(() => makeLocalStyles(), []);
+  const buttonStyles = makeButtonStyles(c);
+  const localStyles = makeLocalStyles();
   return { c, buttonStyles, localStyles };
 }
 

@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 import WidgetKit
 
@@ -85,6 +86,7 @@ struct WidgetSnapshot: Decodable {
 enum SnapshotStore {
   static let appGroup = "group.app.wheelyweather"
   static let key = "widgetSnapshot"
+  private static let logger = Logger(subsystem: "app.wheelyweather.widget", category: "SnapshotStore")
 
   static func load() -> WidgetSnapshot? {
     guard
@@ -93,17 +95,22 @@ enum SnapshotStore {
     else { return nil }
     let decoder = JSONDecoder()
     // JS `toISOString()` includes milliseconds, which `.iso8601` rejects.
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     decoder.dateDecodingStrategy = .custom { decoder in
       let value = try decoder.singleValueContainer().decode(String.self)
-      let formatter = ISO8601DateFormatter()
-      formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
       guard let date = formatter.date(from: value) else {
         throw DecodingError.dataCorrupted(
           .init(codingPath: decoder.codingPath, debugDescription: "Bad date: \(value)"))
       }
       return date
     }
-    return try? decoder.decode(WidgetSnapshot.self, from: data)
+    do {
+      return try decoder.decode(WidgetSnapshot.self, from: data)
+    } catch {
+      logger.error("Failed to decode widget snapshot: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
   }
 }
 

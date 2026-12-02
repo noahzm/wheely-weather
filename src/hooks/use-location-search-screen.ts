@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 
@@ -70,67 +70,58 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
   const selectionMessage = selectionError.query === query ? selectionError.message : '';
   const { results, message, isLoading, submitSearch } = useLocationSearch(query);
 
-  const goToHome = useCallback(() => {
+  const goToHome = () => {
     setQuery('');
     setSelectionError({ query: '', message: '' });
     onPlaceChosen?.();
     // Web renders one screen at a time (Slot layouts), so a plain navigate
     // switches pages like a link; native tabs switch.
     router.navigate(Platform.OS === 'web' ? '/' : '/(tabs)/(home)');
-  }, [router, onPlaceChosen]);
+  };
 
-  const choosePlace = useCallback(
-    async (place: RowItem) => {
-      setBusy(true);
-      setSelectionError({ query, message: '' });
-      try {
-        // resolveSuggestion can reject (MapKit errors) — without a catch the
-        // rejection is unhandled and the screen stays busy-locked forever.
-        const target = await resolveSuggestedPlace(place, resolveSuggestion);
-        if (!target) {
-          setSelectionError({
-            query,
-            message: 'Couldn’t find coordinates for that place. Try another result.',
-          });
-          return;
-        }
-        const ok = await forecast.setManualLocation(target);
-        if (ok) goToHome();
-      } catch (error) {
-        const { message: nextMessage, report } = selectionErrorMessage(error);
-        setSelectionError({ query, message: nextMessage });
-        if (report) captureError(error, { where: 'choosePlace' });
-      } finally {
-        setBusy(false);
+  const choosePlace = async (place: RowItem) => {
+    setBusy(true);
+    setSelectionError({ query, message: '' });
+    try {
+      // resolveSuggestion can reject (MapKit errors) — without a catch the
+      // rejection is unhandled and the screen stays busy-locked forever.
+      const target = await resolveSuggestedPlace(place, resolveSuggestion);
+      if (!target) {
+        setSelectionError({
+          query,
+          message: 'Couldn’t find coordinates for that place. Try another result.',
+        });
+        return;
       }
-    },
-    [forecast, goToHome, query],
-  );
+      const ok = await forecast.setManualLocation(target);
+      if (ok) goToHome();
+    } catch (error) {
+      const { message: nextMessage, report } = selectionErrorMessage(error);
+      setSelectionError({ query, message: nextMessage });
+      if (report) captureError(error, { where: 'choosePlace' });
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  const handleUseDevice = useCallback(async () => {
+  const handleUseDevice = async () => {
     setBusy(true);
     setDeviceMessage('');
     const outcome = await forecast.useDeviceLocation();
     setBusy(false);
     if (outcome.ok) goToHome();
     else setDeviceMessage(outcome.message);
-  }, [forecast, goToHome]);
+  };
 
-  const handleTogglePin = useCallback(
-    (item: RowItem) => {
-      if (!isSavablePlace(item)) return;
-      void forecast.togglePin(item);
-    },
-    [forecast],
-  );
+  const handleTogglePin = (item: RowItem) => {
+    if (!isSavablePlace(item)) return;
+    void forecast.togglePin(item);
+  };
 
-  const handleSelect = useCallback(
-    (item: RowItem) => {
-      if (item._kind === 'device') void handleUseDevice();
-      else void choosePlace(item);
-    },
-    [handleUseDevice, choosePlace],
-  );
+  const handleSelect = (item: RowItem) => {
+    if (item._kind === 'device') void handleUseDevice();
+    else void choosePlace(item);
+  };
 
   // Home is stored as a SavedLocation but listed as a RecentLocation row, so it
   // needs a label; fall back to coordinates when the saved entry has no name.
@@ -143,16 +134,13 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
       }
     : null;
 
-  const handleToggleHome = useCallback(
-    (item: RowItem) => {
-      if (!isSavablePlace(item)) return;
-      const alreadyHome = homeLocation?.lat === item.lat && homeLocation.lon === item.lon;
-      setHomeLocation(
-        alreadyHome ? null : { lat: item.lat, lon: item.lon, name: item.label, source: 'manual' },
-      );
-    },
-    [homeLocation, setHomeLocation],
-  );
+  const handleToggleHome = (item: RowItem) => {
+    if (!isSavablePlace(item)) return;
+    const alreadyHome = homeLocation?.lat === item.lat && homeLocation.lon === item.lon;
+    setHomeLocation(
+      alreadyHome ? null : { lat: item.lat, lon: item.lon, name: item.label, source: 'manual' },
+    );
+  };
 
   const isSearching = query.trim().length >= MIN_SEARCH_QUERY_LENGTH;
   const cacheSettings = { homeLocation, exposureLevel, rideDuration, nightRiding };

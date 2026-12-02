@@ -249,3 +249,19 @@ test('dry heat and heavy rain keep distinct verdict landscapes', async ({ page }
   await page.goto('/?mock=rest');
   await expect(page.getByTestId('verdict-scene-rain')).toBeVisible();
 });
+
+test('unknown routes render the custom not-found screen and recover cleanly without CSP errors', async ({
+  page,
+}) => {
+  const cspViolations: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && msg.text().includes('Content Security Policy')) {
+      cspViolations.push(msg.text());
+    }
+  });
+  await page.goto('/does-not-exist');
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to forecast', exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(cspViolations).toEqual([]);
+});

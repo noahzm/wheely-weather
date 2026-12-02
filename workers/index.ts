@@ -47,9 +47,13 @@ export interface Env extends WeatherKitSecrets {
     idFromName(name: string): unknown;
     get(id: unknown): { fetch(request: Request): Promise<Response> };
   };
+  FORECAST_RATE_LIMITER?: {
+    limit(options: { key: string }): Promise<{ success: boolean }>;
+  };
 }
 
 const SECURITY_HEADERS = {
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -171,6 +175,18 @@ async function handleForecast(
     return response;
   }
 
+  // Only rate-limit cache misses so repeated riders in cached cities never burn
+  // quota, while coordinate-sweeping clients are throttled before calling Apple.
+  if (env.FORECAST_RATE_LIMITER) {
+    const clientIp = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+    const { success } = await env.FORECAST_RATE_LIMITER.limit({ key: clientIp });
+    if (!success) {
+      const response = errorResponse(429, 'Rate limited. Try again shortly.');
+      response.headers.set('Retry-After', '60');
+      return response;
+    }
+  }
+
   try {
     // AQI never rejects; it resolves null on failure or after its timeout.
     const [{ forecast, alerts }, aqi] = await Promise.all([
@@ -182,10 +198,12 @@ async function handleForecast(
     if (cache) {
       const edgeCacheControl =
         aqi == null ? PARTIAL_FORECAST_CACHE_CONTROL : FORECAST_CACHE_CONTROL;
-      const stored = cache.put(
-        cacheKey,
-        new Response(body, { headers: { ...jsonHeaders(), 'Cache-Control': edgeCacheControl } }),
-      );
+      const stored = cache
+        .put(
+          cacheKey,
+          new Response(body, { headers: { ...jsonHeaders(), 'Cache-Control': edgeCacheControl } }),
+        )
+        .catch(() => null);
       // Store after responding; outside the Workers runtime there's no context.
       if (ctx) ctx.waitUntil(stored);
       else await stored;
@@ -264,7 +282,7 @@ function methodNotAllowed() {
     headers: {
       ...jsonHeaders(),
       'Cache-Control': 'no-store',
-      Allow: 'GET, OPTIONS',
+      Allow: 'GET, HEAD, OPTIONS',
     },
   });
 }
@@ -287,7 +305,7 @@ function corsHeaders() {
   return {
     'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
     Vary: 'Origin',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     ...SECURITY_HEADERS,
   };

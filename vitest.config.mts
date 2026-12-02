@@ -15,9 +15,23 @@ export default defineConfig({
     coverage: {
       // Measure every logic file, not just the ones some test happens to import:
       // without `include`, a module with no test file is invisible to the
-      // thresholds. Platform files need native modules the node env can't load.
-      include: ['src/domain/**', 'src/utils/**', 'src/services/**'],
-      exclude: ['**/*.{test,spec}.*', '**/*.ios.*', '**/*.web.*'],
+      // thresholds. Platform files need native modules the node env can't load,
+      // and React hooks aren't unit-tested in Node (their pure helpers are).
+      include: [
+        'src/domain/**',
+        'src/utils/**',
+        'src/services/**',
+        'src/hooks/forecast/**',
+        'workers/**',
+      ],
+      exclude: [
+        '**/*.{test,spec}.*',
+        '**/*.ios.*',
+        '**/*.web.*',
+        'src/hooks/forecast/use-*.ts',
+        'src/hooks/forecast/register-background-refresh*',
+        'src/hooks/forecast/load-forecast-data.ts',
+      ],
       thresholds: {
         // A floor, not a target: set below current so it catches a real
         // regression rather than firing on rounding. Raise it when the margin
