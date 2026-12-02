@@ -124,6 +124,8 @@ interface DayMetrics {
   low: number | null;
   temp: number | null;
   dewpoint: number | null;
+  code: number | null;
+  aqi: number | null;
   /** Whether the window's precipitation falls as snow. */
   snowy: boolean;
   heatIndex: number | null;
@@ -143,6 +145,8 @@ function dayMetrics(day: DailyWeather): DayMetrics {
     // brief outlier conditions elsewhere in the day.
     temp: high,
     dewpoint: day.dewpoint ?? null,
+    code: day.weatherCode,
+    aqi: day.aqi ?? null,
     snowy: isSnowy(high, day.weatherCode),
     // Older caches lack the window's peak; the rating worked it out the same way.
     heatIndex: day.heatIndexMax ?? heatIndex(high, day.dewpoint),
@@ -177,24 +181,94 @@ function weatherCodeReason(entry: { weatherCode: number | null }): HourReason | 
   return text && tier ? { text, tier } : null;
 }
 
+function resolveDayPrecipReasons(
+  m: DayMetrics,
+  tempUnit: TempUnit,
+  thresholds: Thresholds,
+): { codeReason: HourReason | null; rainReason: HourReason | null; hasColdRain: boolean } {
+  const codeReason = weatherCodeReason({ weatherCode: m.code });
+  const coldTemp = m.low ?? m.high;
+  const coldRain = evaluateColdRainHazard(
+    { temp: coldTemp, rainChance: m.rain, precip: m.precip, code: m.code },
+    thresholds,
+  );
+  const coldRainTier = coldRain ? issuePhraseTier(coldRain) : null;
+  const rainTier = issuePhraseTier(evaluateRain(m.rain, m.precip, thresholds));
+  let rainReason: HourReason | null = null;
+  if (coldRainTier && coldTemp != null) {
+    rainReason = {
+      text: ISSUE_PHRASES.COLD_RAIN(
+        formatTemperature(coldTemp, tempUnit),
+        formatPercent(m.rain),
+        coldRainTier,
+        isSnowy(coldTemp, m.code),
+      ),
+      tier: coldRainTier,
+    };
+  } else if (rainTier) {
+    rainReason = {
+      text: rainPhrase(m.rain, m.precip, rainTier, thresholds, m.snowy),
+      tier: rainTier,
+    };
+  }
+
+  let effectiveCode = codeReason;
+  let effectiveRain = rainReason;
+  if (codeReason?.text === 'Heavy rain risk') {
+    if (coldRainTier != null || rainReason?.tier === 'bad' || rainReason?.tier === 'poor') {
+      effectiveCode = null;
+    } else if (rainReason != null) {
+      effectiveRain = null;
+    }
+  }
+  return {
+    codeReason: effectiveCode,
+    rainReason: effectiveRain,
+    hasColdRain: coldRainTier != null,
+  };
+}
+
+function dayLowReason(
+  low: number | null,
+  temp: number | null,
+  tempUnit: TempUnit,
+  thresholds: Thresholds,
+): HourReason | null {
+  if (low == null) return null;
+  // Rate the day's low against the shared temperature band so the phrase tier
+  // always matches the rating the table produced.
+  const lowTier = issuePhraseTier(evaluateCondition(low, 'temperature', thresholds));
+  if (lowTier === 'bad') return { text: 'Freezing temps', tier: 'bad' };
+  if (lowTier !== 'marginal') return null;
+  const highIsMarginalCold =
+    temp != null &&
+    isColdTemp(temp) &&
+    evaluateCondition(temp, 'temperature', thresholds) === 'marginal';
+  return {
+    text: highIsMarginalCold
+      ? ISSUE_PHRASES.COLD(formatTemperature(temp, tempUnit), 'marginal')
+      : 'Cool start',
+    tier: 'marginal',
+  };
+}
+
 /**
  * Rates each of a day's metrics against the shared threshold table and phrases
- * it from ISSUE_PHRASES, in priority order (wind -> rain -> heat -> humidity ->
- * cold start). Previously each tier had its own hardcoded ladder (wind >= 20
- * counted as "bad") which disagreed with the very table `getDailyCondition`
- * uses to rate the day, so a card could be rated marginal and then explain
- * itself in bad-tier language.
+ * it from ISSUE_PHRASES, in priority order (weather code -> wind -> rain /
+ * cold rain -> heat index -> heat -> humidity -> AQI -> cold start), sorted
+ * worst-first so the true limiter always leads.
  */
 function dayMetricReasons(
-  { wind, gust, rain, precip, low, temp, dewpoint, snowy, heatIndex: dayHeatIndex }: DayMetrics,
+  m: DayMetrics,
   tempUnit: TempUnit = 'fahrenheit',
   thresholds: Thresholds = THRESHOLDS,
 ): HourReason[] {
+  const { wind, gust, low, temp, dewpoint, aqi, heatIndex: dayHeatIndex } = m;
+  const { codeReason, rainReason, hasColdRain } = resolveDayPrecipReasons(m, tempUnit, thresholds);
   const reasons: HourReason[] = [];
 
-  // Rated on the worse of sustained and gusts, and named after whichever one
-  // set it — a day can be rated bad by gusts alone, and used to fall back to
-  // generic phrasing because the reason list never looked at them.
+  if (codeReason) reasons.push(codeReason);
+
   const windTier = issuePhraseTier(evaluateWind(wind, gust, thresholds));
   if (windTier) {
     reasons.push({
@@ -205,9 +279,7 @@ function dayMetricReasons(
     });
   }
 
-  const rainTier = issuePhraseTier(evaluateRain(rain, precip, thresholds));
-  if (rainTier)
-    reasons.push({ text: rainPhrase(rain, precip, rainTier, thresholds, snowy), tier: rainTier });
+  if (rainReason) reasons.push(rainReason);
 
   const heatReason = heatIndexReason(
     getLimitingHeatIndex({ index: dayHeatIndex, temp, dewpoint }, thresholds),
@@ -237,28 +309,12 @@ function dayMetricReasons(
     }
   }
 
-  if (low != null) {
-    // Rate the day's low against the shared temperature band so the phrase tier
-    // always matches the rating the table produced — hardcoded cutoffs here used
-    // to explain a marginal-rated day in poor-tier language ("Cold start").
-    // The cold side has no poor zone (POOR_MIN==BAD_MIN), so only bad and
-    // marginal can occur. When the ride window's high also stays in the
-    // marginal cold band, name the all-window cold rather than "Cool start".
-    const lowTier = issuePhraseTier(evaluateCondition(low, 'temperature', thresholds));
-    if (lowTier === 'bad') {
-      reasons.push({ text: 'Freezing temps', tier: 'bad' });
-    } else if (lowTier === 'marginal') {
-      const highIsMarginalCold =
-        temp != null &&
-        isColdTemp(temp) &&
-        evaluateCondition(temp, 'temperature', thresholds) === 'marginal';
-      reasons.push({
-        text: highIsMarginalCold
-          ? ISSUE_PHRASES.COLD(formatTemperature(temp, tempUnit), 'marginal')
-          : 'Cool start',
-        tier: 'marginal',
-      });
-    }
+  const aqiReason = hourAqiReason(aqi, thresholds);
+  if (aqiReason) reasons.push(aqiReason);
+
+  if (!hasColdRain) {
+    const lowReason = dayLowReason(low, temp, tempUnit, thresholds);
+    if (lowReason) reasons.push(lowReason);
   }
 
   // Worst first: the day card shows a single reason, and it must be the one that
@@ -311,14 +367,37 @@ function marginalDayReason(
   return dayReasonAtTier(metrics, 'marginal', tempUnit, thresholds) ?? DAY_REASON_FALLBACK.marginal;
 }
 
-function fairDayReason(
-  { wind, rain, high }: DayMetrics,
-  thresholds: Thresholds = THRESHOLDS,
-): string {
-  if (wind >= 12) return 'Breezy';
-  if (rain > 15) return 'Chance of rain';
-  if (high != null && high < thresholds.TEMPERATURE.FAIR_MIN) return 'Cool but clear';
-  if (high != null && high > thresholds.TEMPERATURE.FAIR_MAX) return 'Warm but workable';
+function fairCodeReason(code: number | null): string | null {
+  if (code == null || getWeatherCodeCondition(code) !== 'fair') return null;
+  if (code === 45) return 'Foggy';
+  if (code === 51 || code === 53) return 'Drizzle';
+  return 'Light rain';
+}
+
+function fairDayReason(m: DayMetrics, thresholds: Thresholds = THRESHOLDS): string {
+  const hazardCode = weatherCodeReason({ weatherCode: m.code });
+  if (hazardCode) return hazardCode.text;
+  if (evaluateWind(m.wind, m.gust, thresholds) !== 'good') {
+    return isGustDriven(m.wind, m.gust) ? 'Gusty' : 'Breezy';
+  }
+  if (evaluateRain(m.rain, m.precip, thresholds) !== 'good') {
+    return m.snowy ? 'Chance of snow' : 'Chance of rain';
+  }
+  const fairCode = fairCodeReason(m.code);
+  if (fairCode) return fairCode;
+  if (
+    (m.high != null && m.high < thresholds.TEMPERATURE.FAIR_MIN) ||
+    (m.low != null && m.low < thresholds.TEMPERATURE.FAIR_MIN)
+  ) {
+    return 'Cool but clear';
+  }
+  if (m.high != null && m.high > thresholds.TEMPERATURE.FAIR_MAX) return 'Warm but workable';
+  if (m.dewpoint != null && evaluateCondition(m.dewpoint, 'dewpoint', thresholds) !== 'good') {
+    return 'Humid';
+  }
+  if (m.aqi != null && evaluateCondition(m.aqi, 'aqi', thresholds) !== 'good') {
+    return 'Moderate air quality';
+  }
   return DAY_REASON_FALLBACK.fair;
 }
 
@@ -540,8 +619,6 @@ export function getDayConditionReason(
   thresholds: Thresholds = THRESHOLDS,
 ): string {
   if (day.rideWindowUnavailable) return 'Not enough daylight left to ride';
-  const codeReason = weatherCodeReason(day);
-  if (codeReason) return codeReason.text;
 
   const m = dayMetrics(day);
   switch (day.condition) {

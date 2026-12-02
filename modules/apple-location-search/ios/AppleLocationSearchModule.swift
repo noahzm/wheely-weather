@@ -21,6 +21,12 @@ private final class CityCompleter: NSObject, MKLocalSearchCompleterDelegate {
   func search(_ query: String, handler: @escaping ([MKLocalSearchCompletion], Error?) -> Void) {
     // A superseded query still has to settle, or its JS promise never returns.
     finish([], nil)
+    // Assigning the same string is a no-op in MKLocalSearchCompleter, which
+    // would leave the JS promise hanging forever when retrying a query. Reset
+    // before installing the new handler so any synchronous empty callback is ignored.
+    if completer.queryFragment == query {
+      completer.queryFragment = ""
+    }
     self.handler = handler
     completer.queryFragment = query
   }
@@ -63,8 +69,12 @@ public class AppleLocationSearchModule: Module {
       // MKLocalSearchCompleter is main-thread only.
       DispatchQueue.main.async {
         self.completer.search(trimmed) { completions, error in
-          if let error = error as NSError?, error.code == MKError.Code.loadingThrottled.rawValue {
-            promise.reject(SearchThrottledException())
+          if let error = error as NSError? {
+            if error.domain == MKErrorDomain, error.code == MKError.Code.loadingThrottled.rawValue {
+              promise.reject(SearchThrottledException())
+            } else {
+              promise.reject(SearchUnavailableException())
+            }
             return
           }
           promise.resolve(self.cache(Array(completions.prefix(8))))
@@ -80,8 +90,16 @@ public class AppleLocationSearchModule: Module {
         }
         let search = MKLocalSearch(request: MKLocalSearch.Request(completion: completion))
         search.start { response, error in
-          if let error = error as NSError?, error.code == MKError.Code.loadingThrottled.rawValue {
-            promise.reject(SearchThrottledException())
+          if let error = error as NSError? {
+            if error.domain == MKErrorDomain, error.code == MKError.Code.loadingThrottled.rawValue {
+              promise.reject(SearchThrottledException())
+            } else if error.domain == MKErrorDomain,
+              error.code == MKError.Code.placemarkNotFound.rawValue
+            {
+              promise.resolve(nil)
+            } else {
+              promise.reject(SearchUnavailableException())
+            }
             return
           }
           guard let placemark = response?.mapItems.first?.placemark else {
@@ -138,5 +156,15 @@ internal final class UnknownSuggestionException: Exception, @unchecked Sendable 
 
   override var reason: String {
     "That result is no longer available."
+  }
+}
+
+internal final class SearchUnavailableException: Exception, @unchecked Sendable {
+  override var code: String {
+    "SEARCH_UNAVAILABLE"
+  }
+
+  override var reason: String {
+    "Search unavailable, try again."
   }
 }

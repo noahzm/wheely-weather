@@ -151,11 +151,19 @@ describe('getDayConditionReason', () => {
     ['Chilly (38°)', { condition: 'marginal', low: 35, high: 38 }],
     ['Mixed conditions', { condition: 'marginal', low: 40 }],
     ['Mixed conditions', { condition: 'marginal' }],
-    // fair — its own copy ladder, not the shared ISSUE_PHRASES tiers
+    // fair — aligned with THRESHOLDS
     ['Breezy', { condition: 'fair', windSpeed: 12 }],
-    ['Chance of rain', { condition: 'fair', rainChance: 20 }],
+    ['Gusty', { condition: 'fair', windSpeed: 8, windGust: 24 }],
+    ['Chance of rain', { condition: 'fair', rainChance: 25 }],
+    ['Chance of snow', { condition: 'fair', high: 28, low: 24, rainChance: 25 }],
+    ['Foggy', { condition: 'fair', weatherCode: 45 }],
+    ['Drizzle', { condition: 'fair', weatherCode: 51 }],
+    ['Light rain', { condition: 'fair', weatherCode: 61 }],
     ['Cool but clear', { condition: 'fair', high: 45 }],
+    ['Cool but clear', { condition: 'fair', low: 45, high: 65 }],
     ['Warm but workable', { condition: 'fair', high: 88 }],
+    ['Humid', { condition: 'fair', dewpoint: 62 }],
+    ['Moderate air quality', { condition: 'fair', aqi: 70 }],
     ['Fair window', { condition: 'fair' }],
     // good (fallthrough)
     ['Low wind and dry', { condition: 'good' }],
@@ -179,6 +187,33 @@ describe('getDayConditionReason', () => {
     );
     expect(getBestDayInfo([chillyFairDay], 'fahrenheit', coldAcclimatized).rationale).toBe(
       'Fair window',
+    );
+  });
+
+  it('explains cold-rain hazards and today’s AQI, and lets worse ratings outrank mild weather codes', () => {
+    expect(
+      getDayConditionReason(
+        day({ condition: 'bad', low: 39, high: 44, rainChance: 45, precipitation: 1.5 }),
+      ),
+    ).toBe('Near-freezing rain (39°, 45%)');
+    expect(
+      getDayConditionReason(
+        day({ condition: 'poor', low: 42, high: 46, rainChance: 45, precipitation: 1.5 }),
+      ),
+    ).toBe('Cold rain risk (42°, 45%)');
+    expect(
+      getDayConditionReason(
+        day({ condition: 'bad', weatherCode: 65, low: 38, high: 42, rainChance: 80 }),
+      ),
+    ).toBe('Near-freezing rain (38°, 80%)');
+    expect(getDayConditionReason(day({ condition: 'poor', weatherCode: 65, rainChance: 45 }))).toBe(
+      'Heavy rain risk',
+    );
+    expect(getDayConditionReason(day({ condition: 'bad', weatherCode: 71, windSpeed: 35 }))).toBe(
+      'Dangerous wind (35 mph)',
+    );
+    expect(getDayConditionReason(day({ condition: 'poor', aqi: 160 }))).toBe(
+      'Unhealthy air (AQI 160)',
     );
   });
 

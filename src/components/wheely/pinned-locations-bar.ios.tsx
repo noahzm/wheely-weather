@@ -12,7 +12,7 @@ import {
   tint,
 } from '@expo/ui/swift-ui/modifiers';
 
-import { Spacing } from '@/constants/theme';
+import { Spacing, WheelyTheme } from '@/constants/theme';
 import { useColorSchemeName, useWheelyColors } from '@/hooks/use-theme';
 import type { RecentLocation, SavedLocation } from '@/services/locationStorage';
 import { selectionFeedback } from '@/utils/haptics';
@@ -32,17 +32,22 @@ export function PinnedLocationsBar({
   pinnedLocations,
   savedLocation,
   followingDevice,
+  onScene = false,
   onSelectCurrentLocation,
   onSelectPinnedLocation,
 }: Readonly<{
   pinnedLocations: RecentLocation[];
   savedLocation: SavedLocation | null;
   followingDevice: boolean;
+  /** Painted daylight sky behind the bar: keep light-mode contrast in dark mode too. */
+  onScene?: boolean;
   onSelectCurrentLocation: () => void;
   onSelectPinnedLocation: (place: RecentLocation) => void;
 }>) {
   const c = useWheelyColors();
   const scheme = useColorSchemeName();
+  const palette = onScene ? WheelyTheme.light : c;
+  const hostScheme = onScene ? 'light' : scheme;
 
   if (pinnedLocations.length === 0) {
     return null;
@@ -54,7 +59,7 @@ export function PinnedLocationsBar({
       accessibilityRole="tablist"
       accessibilityLabel="Pinned locations"
     >
-      <Host matchContents={{ vertical: true }} colorScheme={scheme} style={styles.host}>
+      <Host matchContents={{ vertical: true }} colorScheme={hostScheme} style={styles.host}>
         <ScrollView
           axes="horizontal"
           showsIndicators={false}
@@ -72,8 +77,8 @@ export function PinnedLocationsBar({
                 buttonStyle(followingDevice ? 'borderedProminent' : 'bordered'),
                 buttonBorderShape('capsule'),
                 controlSize('small'),
-                tint(followingDevice ? c.primary : c.ink),
-                foregroundStyle(followingDevice ? c.primaryInk : c.ink),
+                tint(followingDevice ? palette.primary : palette.ink),
+                foregroundStyle(followingDevice ? palette.primaryInk : palette.ink),
                 accessibilityLabel('Current location'),
                 ...(followingDevice ? [accessibilityAddTraits(['isSelected'])] : []),
               ]}
@@ -95,8 +100,8 @@ export function PinnedLocationsBar({
                     buttonStyle(active ? 'borderedProminent' : 'bordered'),
                     buttonBorderShape('capsule'),
                     controlSize('small'),
-                    tint(active ? c.primary : c.ink),
-                    foregroundStyle(active ? c.primaryInk : c.ink),
+                    tint(active ? palette.primary : palette.ink),
+                    foregroundStyle(active ? palette.primaryInk : palette.ink),
                     accessibilityLabel(`Location: ${name}`),
                     ...(active ? [accessibilityAddTraits(['isSelected'])] : []),
                   ]}

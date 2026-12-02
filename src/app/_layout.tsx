@@ -116,11 +116,13 @@ function RootLayout() {
   );
 }
 
-// Skip wrapping entirely when Sentry is disabled (no DSN) — wrapping without
-// an initialized client leaves the app-start profiler with nothing to report
-// to, which logs a spurious "Sentry.wrap was called before Sentry.init"
-// warning on every local dev launch.
-export default sentryEnabled ? Sentry.wrap(RootLayout) : RootLayout;
+// Skip wrapping on web — Sentry.wrap injects a TouchEventBoundary wrapper view
+// that causes a React hydration mismatch when a production export built with
+// EXPO_PUBLIC_SENTRY_DSN is previewed on localhost (where sentryEnabled is
+// false on the client but true during Node static rendering). initSentry()
+// already captures web errors, breadcrumbs, and spans. On native, skip when
+// Sentry is disabled so the app-start profiler never warns before init.
+export default Platform.OS !== 'web' && sentryEnabled ? Sentry.wrap(RootLayout) : RootLayout;
 
 function ThemedRoot() {
   const systemScheme = useColorScheme();

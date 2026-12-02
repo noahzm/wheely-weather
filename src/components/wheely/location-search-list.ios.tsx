@@ -269,6 +269,7 @@ function OptionsRow({
 function LocationSectionView({
   section,
   busy,
+  message,
   deviceMessage,
   pinnedLocations,
   homeLocation,
@@ -280,6 +281,7 @@ function LocationSectionView({
 }: Readonly<{
   section: LocationSection;
   busy: boolean;
+  message: string;
   deviceMessage: string;
   pinnedLocations: LocationSearchListProps['pinnedLocations'];
   homeLocation: LocationSearchListProps['homeLocation'];
@@ -304,7 +306,7 @@ function LocationSectionView({
 
   if (section.id === 'results') {
     return (
-      <Section title={section.title}>
+      <Section title={section.title} footer={message ? <Text>{message}</Text> : undefined}>
         {section.data.map((item) => (
           <ResultRow key={placeKey(item)} item={item} busy={busy} onSelect={onSelect} />
         ))}
@@ -394,6 +396,7 @@ export function LocationSearchList({
               key={section.id}
               section={section}
               busy={busy}
+              message={isLoading ? '' : message}
               deviceMessage={deviceMessage}
               pinnedLocations={pinnedLocations}
               homeLocation={homeLocation}

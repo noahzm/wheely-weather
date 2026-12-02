@@ -197,7 +197,8 @@ export function RideVerdict({
     <View
       style={[styles.verdictWrap, hasBottomBadge && styles.verdictWrapWithBadge]}
       accessibilityLiveRegion="polite"
-      accessibilityLabel={spokenMessage}
+      accessibilityRole={Platform.OS === 'web' ? 'region' : undefined}
+      accessibilityLabel={Platform.OS === 'web' ? spokenMessage : undefined}
     >
       {/* Top Floating Badge (Score) */}
       {score != null && scoreToStars(score) > 0 && (
@@ -234,7 +235,10 @@ export function RideVerdict({
         ]}
       >
         <View style={styles.textColumn}>
-          <ThemedText style={[styles.leadText, { color: meta.ink }]}>
+          <ThemedText
+            accessibilityHint={meta.defaultLabel}
+            style={[styles.leadText, { color: meta.ink }]}
+          >
             {preventOrphans(headlineText)}
           </ThemedText>
 

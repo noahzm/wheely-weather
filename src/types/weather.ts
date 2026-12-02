@@ -42,6 +42,8 @@ export interface DailyWeather {
   uvMax?: number | null;
   /** Highest hourly heat index in the ride window (°F); absent in older caches. */
   heatIndexMax?: number | null;
+  /** Today's current AQI, folded into today's rating (see applyAirQualityToToday). */
+  aqi?: number | null;
   weatherCode: number | null;
   condition: Condition;
   /**

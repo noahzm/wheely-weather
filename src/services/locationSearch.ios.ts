@@ -4,6 +4,9 @@
 import AppleLocationSearchModule from '../../modules/apple-location-search/src/AppleLocationSearchModule';
 import type { ResolvedCoordinates } from '../../modules/apple-location-search/src/AppleLocationSearch.types';
 import type { RowItem } from '@/utils/locationRows';
+import { withTimeout } from './http';
+
+const SEARCH_TIMEOUT_MS = 8000;
 
 /**
  * Completer suggestions have no coordinates, so rows come back with placeholder
@@ -20,15 +23,29 @@ export async function searchLocations(
   if (!AppleLocationSearchModule) {
     throw new Error('MapKit search not available — rebuild the native app.');
   }
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
 
-  const results = await Promise.race([
-    AppleLocationSearchModule.search(trimmed),
-    new Promise<never>((_, reject) => {
-      signal?.addEventListener('abort', () => {
-        reject(new DOMException('Aborted', 'AbortError'));
-      });
-    }),
-  ]);
+  let onAbort: (() => void) | undefined;
+  const abortPromise = signal
+    ? new Promise<never>((_, reject) => {
+        onAbort = () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        };
+        signal.addEventListener('abort', onAbort, { once: true });
+      })
+    : null;
+
+  let results;
+  try {
+    const searchPromise = withTimeout(AppleLocationSearchModule.search(trimmed), SEARCH_TIMEOUT_MS);
+    results = await (abortPromise ? Promise.race([searchPromise, abortPromise]) : searchPromise);
+  } finally {
+    if (signal && onAbort) {
+      signal.removeEventListener('abort', onAbort);
+    }
+  }
 
   return results.map((r) => ({
     lat: 0,
@@ -43,5 +60,5 @@ export async function resolveSuggestion(id: string): Promise<ResolvedCoordinates
   if (!AppleLocationSearchModule) {
     throw new Error('MapKit search not available — rebuild the native app.');
   }
-  return AppleLocationSearchModule.resolve(id);
+  return withTimeout(AppleLocationSearchModule.resolve(id), SEARCH_TIMEOUT_MS);
 }

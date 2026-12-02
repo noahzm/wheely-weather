@@ -239,16 +239,7 @@ function HomeSections({
   const reduceMotion = useReducedMotion();
   const entrance = useHomeEntrance();
   const sectionsOpacity = useSharedValue(1);
-  const [shownPlace, setShownPlace] = useState(placeKey);
-
-  // Switching places swaps every section at once, so fade the new forecast in.
-  if (shownPlace !== placeKey) {
-    setShownPlace(placeKey);
-    if (!reduceMotion) {
-      sectionsOpacity.set(0);
-      sectionsOpacity.set(withTiming(1, { duration: PLACE_FADE_MS }));
-    }
-  }
+  const prevPlaceRef = useRef(placeKey);
 
   const {
     activeKit,
@@ -259,13 +250,23 @@ function HomeSections({
     setSelectedHourlyIdx,
   } = useSelectedHomeKit(weather, derived, placeKey);
 
+  // Coordinate place-switch fade-in and refresh dimming in one effect so
+  // switching to an uncached place (where `placeKey` and `refreshing` settle
+  // in the same commit) never clobbers the fade-in, with no render side effects.
   useEffect(() => {
+    const placeChanged = prevPlaceRef.current !== placeKey;
+    prevPlaceRef.current = placeKey;
     if (reduceMotion) {
       sectionsOpacity.value = 1;
       return;
     }
+    if (placeChanged) {
+      sectionsOpacity.value = 0;
+      sectionsOpacity.value = withTiming(refreshing ? 0.65 : 1, { duration: PLACE_FADE_MS });
+      return;
+    }
     sectionsOpacity.value = withTiming(refreshing ? 0.65 : 1, { duration: 180 });
-  }, [refreshing, reduceMotion, sectionsOpacity]);
+  }, [placeKey, refreshing, reduceMotion, sectionsOpacity]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: sectionsOpacity.value,
@@ -525,6 +526,7 @@ function HomePlaceRow({
         pinnedLocations={forecast.pinnedLocations}
         savedLocation={forecast.savedLocation}
         followingDevice={followingDevice}
+        onScene={onScene}
         onSelectCurrentLocation={() => {
           void forecast.useDeviceLocation();
         }}

@@ -135,13 +135,34 @@ function buildHourRecord(
   };
 }
 
+const HOUR_MS = 3_600_000;
+
+/**
+ * Finds `currentHourStr` in `hourly.time`. When an observation timestamp lags
+ * into the previous clock hour right after the top of the hour (e.g. 9:55 AM
+ * while hourly data starts at 10:00 AM), snaps to index 0 instead of dropping
+ * current rain/UV and the widget's upcoming timeline.
+ */
+function resolveCurrentHourIndex(times: string[], currentHourStr: string): number {
+  const exact = times.indexOf(currentHourStr);
+  if (exact !== -1) return exact;
+  const first = times[0];
+  if (!first) return -1;
+  const firstMs = Date.parse(`${first}:00Z`);
+  const currentMs = Date.parse(`${currentHourStr}:00Z`);
+  if (Number.isFinite(firstMs) && Number.isFinite(currentMs) && firstMs - currentMs === HOUR_MS) {
+    return 0;
+  }
+  return -1;
+}
+
 /** Extracts the next 24 hours of forecast data starting from the current hour. */
 function parseHourly(
   data: OpenMeteoData,
   currentHourStr: string,
   thresholds: Thresholds,
 ): HourlyWeather[] {
-  const startIdx = data.hourly.time.indexOf(currentHourStr);
+  const startIdx = resolveCurrentHourIndex(data.hourly.time, currentHourStr);
   const offset = Math.max(startIdx, 0);
   return Array.from({ length: 24 }, (_, i) => buildHourRecord(data, offset + i, thresholds)).filter(
     (hour): hour is HourlyWeather => hour !== null,
@@ -155,7 +176,7 @@ function parsePastHourly(
   count: number,
   thresholds: Thresholds,
 ): HourlyWeather[] {
-  const currentIdx = data.hourly.time.indexOf(currentHourStr);
+  const currentIdx = resolveCurrentHourIndex(data.hourly.time, currentHourStr);
   if (currentIdx <= 0) return [];
   const startIdx = Math.max(0, currentIdx - count);
   return Array.from({ length: currentIdx - startIdx }, (_, i) =>
@@ -541,7 +562,8 @@ function dailyFrom(daily: OpenMeteoDaily, start: number): OpenMeteoDaily {
 export function forecastFromHour(data: OpenMeteoData, hoursAhead: number): OpenMeteoData | null {
   const { current, hourly } = data;
   if (!current) return null;
-  const nowIdx = hourly.time.indexOf(
+  const nowIdx = resolveCurrentHourIndex(
+    hourly.time,
     toHourlyTimeKey(current.time) ?? currentHourStrForLocation(data),
   );
   if (nowIdx === -1) return null;
@@ -589,7 +611,7 @@ export function buildWeatherFromData(
 
   // Align with the forecast location's timezone rather than the browser's local timezone.
   const currentHourStr = toHourlyTimeKey(data.current.time) ?? currentHourStrForLocation(data);
-  const hourIdx = data.hourly.time.indexOf(currentHourStr);
+  const hourIdx = resolveCurrentHourIndex(data.hourly.time, currentHourStr);
   const currentRainChance =
     hourIdx === -1 ? 0 : normalizeRainChance(data.hourly.precipitation_probability[hourIdx]);
 

@@ -210,12 +210,13 @@ export function useWeatherForecast(mockScenario: string | null) {
       });
   }, [loadForecast, relocation]);
 
-  const { setManualLocation, useDeviceLocation } = useLocationActions(
+  const { setManualLocation, useDeviceLocation } = useLocationActions({
     setState,
     loadForecast,
     needsLocationRef,
     cacheSettings,
-  );
+    mockScenario,
+  });
   const togglePin = useTogglePin(state.pinnedLocations, setState);
 
   return {

@@ -51,6 +51,8 @@ async function bundleWorker(directory) {
       maxBuffer: 2 * 1024 * 1024,
       env: {
         ...process.env,
+        HOME: directory,
+        XDG_CONFIG_HOME: directory,
         WRANGLER_SEND_METRICS: 'false',
         WRANGLER_LOG_PATH: path.join(directory, 'wrangler.log'),
       },

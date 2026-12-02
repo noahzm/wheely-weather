@@ -41,6 +41,7 @@ export function applyAirQualityToToday(
     ? [
         {
           ...today,
+          aqi,
           condition: worse(today.condition, rating),
           // The week row's strip matches the chart: the rest of today, not hours gone by.
           ...(today.daylight && {

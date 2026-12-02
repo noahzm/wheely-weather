@@ -95,9 +95,22 @@ public class AppleWeatherKitModule: Module {
           // request instead of ahead of it.
           async let resolvedTimeZone = Self.resolveTimeZone(for: location)
 
+          // Request 12 past hours + 8 days ahead (matching workers/weatherkit.ts
+          // and Open-Meteo's past_hours=12) so iOS gets past-hour chart history,
+          // post-rain wet-road detection, and an exact hourly match even when
+          // `current.date` lags across an hour boundary.
+          let now = Date()
+          let hourStart = Date(
+            timeIntervalSince1970: floor(now.timeIntervalSince1970 / 3600) * 3600
+          )
+          let hourlyStart = hourStart.addingTimeInterval(-12 * 3600)
+          let hourlyEnd = hourStart.addingTimeInterval((8 * 24 + 1) * 3600)
+
           let (current, hourlyForecast, dailyForecast) = try await WeatherService.shared.weather(
             for: location,
-            including: .current, .hourly, .daily
+            including: .current,
+            .hourly(startDate: hourlyStart, endDate: hourlyEnd),
+            .daily
           )
 
           let timeZone = await resolvedTimeZone
@@ -126,8 +139,7 @@ public class AppleWeatherKitModule: Module {
           var hourlyDewpoint: [Double] = []
           var hourlyUv: [Int] = []
 
-          // .hourly returns 25 contiguous hours starting at the current hour —
-          // plenty for parseHourly's 24-forward-hour window; no clipping needed.
+          // 12 past hours plus 8 forecast days, matching workers/weatherkit.ts.
           for hour in hourlyForecast {
             hourlyTime.append(dateTimeFormatter.string(from: hour.date))
             hourlyTemp.append(Self.fahrenheit(hour.temperature))

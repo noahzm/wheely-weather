@@ -271,8 +271,8 @@ function KitTimeline({
       <View style={{ gap: Spacing.two }} accessibilityLabel="Ride temperatures">
         {hours
           .filter((hour) => hour.labeled)
-          .map((hour) => (
-            <ThemedText key={hour.hour} style={styles.spanText}>
+          .map((hour, index) => (
+            <ThemedText key={`${index}-${hour.hour}`} style={styles.spanText}>
               {fullHourLabel(hour.hour)} · {formatTemperature(hour.temperature, unit)}
             </ThemedText>
           ))}

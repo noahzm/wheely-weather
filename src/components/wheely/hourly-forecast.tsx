@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type RefObject } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, type SharedValue } from 'react-native-reanimated';
 
@@ -31,7 +31,6 @@ import {
   CHART_X_STEP,
   type buildHourlyChart,
   type ChartHour,
-  chartScrollOffsetForIndex,
   chartWindowBand,
   chartWindowLabel,
   chartX,
@@ -332,20 +331,61 @@ function nextTargetIndex(actionName: string, selectedIdx: number, maxIndex: numb
 }
 
 function useChartAccessibilityAction(
-  scrollRef: RefObject<Animated.ScrollView | null>,
   selectedIdx: number,
   maxIndex: number,
-  viewportWidth: number,
+  scrollToIndex: (idx: number) => void,
 ) {
   return useCallback(
     (event: { nativeEvent: { actionName: string } }) => {
       const targetIdx = nextTargetIndex(event.nativeEvent.actionName, selectedIdx, maxIndex);
-      if (targetIdx !== selectedIdx && viewportWidth > 0) {
-        const offset = chartScrollOffsetForIndex(targetIdx, viewportWidth, maxIndex);
-        scrollRef.current?.scrollTo({ x: offset, animated: true });
+      if (targetIdx !== selectedIdx) {
+        scrollToIndex(targetIdx);
       }
     },
-    [maxIndex, scrollRef, selectedIdx, viewportWidth],
+    [maxIndex, scrollToIndex, selectedIdx],
+  );
+}
+
+interface WebKeyDownEvent {
+  key: string;
+  preventDefault: () => void;
+}
+
+function useChartWebKeyDown(
+  selectedIdx: number,
+  maxIndex: number,
+  scrollToIndex: (idx: number) => void,
+) {
+  return useCallback(
+    (event: WebKeyDownEvent) => {
+      let targetIdx: number | null = null;
+      switch (event.key) {
+        case 'ArrowRight':
+        case 'ArrowUp': {
+          targetIdx = Math.min(selectedIdx + 1, maxIndex);
+          break;
+        }
+        case 'ArrowLeft':
+        case 'ArrowDown': {
+          targetIdx = Math.max(selectedIdx - 1, 0);
+          break;
+        }
+        case 'Home': {
+          targetIdx = 0;
+          break;
+        }
+        case 'End': {
+          targetIdx = maxIndex;
+          break;
+        }
+        default: {
+          return;
+        }
+      }
+      event.preventDefault();
+      if (targetIdx !== selectedIdx) scrollToIndex(targetIdx);
+    },
+    [maxIndex, scrollToIndex, selectedIdx],
   );
 }
 
@@ -386,6 +426,7 @@ function HourlyChartTapOverlay({
             scrollToIndex(d.idx);
           }}
           accessible={false}
+          {...(Platform.OS === 'web' ? ({ tabIndex: -1 } as object) : null)}
           style={[
             tapTargetStyle,
             {
@@ -441,11 +482,14 @@ function HourlyChartScroller({
   const accessibilityText = chartAccessibilityText(hourLabelText, conditionLabel, selectedReason);
 
   const handleAccessibilityAction = useChartAccessibilityAction(
-    scrollRef,
     selectedIdx,
     maxIndex,
-    viewportWidth,
+    scrollToIndex,
   );
+  const handleWebKeyDown = useChartWebKeyDown(selectedIdx, maxIndex, scrollToIndex);
+  const webKeyboardProps = isWeb
+    ? ({ tabIndex: 0, onKeyDown: handleWebKeyDown } as Record<string, unknown>)
+    : undefined;
 
   return (
     <Animated.ScrollView
@@ -469,6 +513,7 @@ function HourlyChartScroller({
         { name: 'decrement', label: 'Previous hour' },
       ]}
       onAccessibilityAction={handleAccessibilityAction}
+      {...webKeyboardProps}
     >
       <View
         style={[

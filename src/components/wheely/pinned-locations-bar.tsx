@@ -12,6 +12,7 @@ import {
   Radius,
   Spacing,
   Type,
+  WheelyTheme,
   type WheelyPalette,
   FontWeightSemibold,
 } from '@/constants/theme';
@@ -72,26 +73,30 @@ function makeStyles(c: WheelyPalette) {
   });
 }
 
-function useStyles() {
+function useStyles(onScene: boolean) {
   const c = useWheelyColors();
-  const styles = useMemo(() => makeStyles(c), [c]);
-  return { c, styles };
+  const palette = onScene ? WheelyTheme.light : c;
+  const styles = useMemo(() => makeStyles(palette), [palette]);
+  return { c: palette, styles };
 }
 
 export function PinnedLocationsBar({
   pinnedLocations,
   savedLocation,
   followingDevice,
+  onScene = false,
   onSelectCurrentLocation,
   onSelectPinnedLocation,
 }: Readonly<{
   pinnedLocations: RecentLocation[];
   savedLocation: SavedLocation | null;
   followingDevice: boolean;
+  /** Painted daylight sky behind the bar: keep light-mode chrome in dark mode too. */
+  onScene?: boolean;
   onSelectCurrentLocation: () => void;
   onSelectPinnedLocation: (place: RecentLocation) => void;
 }>) {
-  const { c, styles } = useStyles();
+  const { c, styles } = useStyles(onScene);
 
   if (pinnedLocations.length === 0) {
     return null;

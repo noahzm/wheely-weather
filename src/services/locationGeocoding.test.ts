@@ -186,8 +186,11 @@ describe('fetchLocationName', () => {
     );
   });
 
-  it('falls back to "Your Location" when address is missing or the request fails', async () => {
+  it('falls back to "Your Location" when address is missing, HTTP is non-OK, or the request fails', async () => {
     stubFetchJson({});
+    await expect(fetchLocationName(35.78, -78.64)).resolves.toBe('Your Location');
+
+    stubFetchJson({ address: { city: 'Raleigh' } }, 502);
     await expect(fetchLocationName(35.78, -78.64)).resolves.toBe('Your Location');
 
     vi.stubGlobal(
@@ -195,6 +198,18 @@ describe('fetchLocationName', () => {
       vi.fn(() => Promise.reject(new Error('offline'))),
     );
     await expect(fetchLocationName(35.78, -78.64)).resolves.toBe('Your Location');
+  });
+
+  it('falls back to hamlet or municipality when city/town/village are absent', async () => {
+    stubFetchJson({
+      address: { hamlet: 'Saxapahaw', state: 'North Carolina', country_code: 'us' },
+    });
+    await expect(fetchLocationName(35.95, -79.32)).resolves.toBe('Saxapahaw, NC');
+
+    stubFetchJson({
+      address: { municipality: 'Girona', country_code: 'es' },
+    });
+    await expect(fetchLocationName(41.98, 2.82)).resolves.toBe('Girona');
   });
 });
 

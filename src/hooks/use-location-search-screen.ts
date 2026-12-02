@@ -16,12 +16,32 @@ import {
   useResolvedTempUnit,
   useRideDuration,
 } from '@/hooks/settings-context';
-import { MIN_SEARCH_QUERY_LENGTH, useLocationSearch } from '@/hooks/use-location-search';
+import {
+  isRateLimitedError,
+  MIN_SEARCH_QUERY_LENGTH,
+  useLocationSearch,
+} from '@/hooks/use-location-search';
 import { getMemoryCacheVersion, subscribeMemoryCache } from '@/services/forecastCache';
+import { REQUEST_TIMEOUT_ERROR } from '@/services/http';
 import { resolveSuggestion } from '@/services/locationSearch';
 import type { RecentLocation } from '@/services/locationStorage';
 import { captureError } from '@/services/telemetry';
 import { getCachedPlaceVerdict } from '@/services/placeVerdict';
+
+function selectionErrorMessage(error: unknown): { message: string; report: boolean } {
+  if (isRateLimitedError(error)) {
+    return { message: 'Too many searches. Try again shortly.', report: false };
+  }
+  const code = (error as { code?: unknown } | null)?.code;
+  const text = error instanceof Error ? error.message : '';
+  if (code === 'UNKNOWN_SUGGESTION' || text.includes('no longer available')) {
+    return { message: 'That result is no longer available. Search again.', report: false };
+  }
+  if (code === 'SEARCH_UNAVAILABLE' || text === REQUEST_TIMEOUT_ERROR) {
+    return { message: 'Couldn’t load that place. Try again.', report: false };
+  }
+  return { message: 'Couldn’t load that place. Try again.', report: true };
+}
 
 /**
  * @param onPlaceChosen - Called once a picked place (or the device fix) has
@@ -43,10 +63,16 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
   const [busy, setBusy] = useState(false);
   // Shown under "Use Current Location" when a fix fails; cleared on the next try.
   const [deviceMessage, setDeviceMessage] = useState('');
+  const [selectionError, setSelectionError] = useState<{ query: string; message: string }>({
+    query: '',
+    message: '',
+  });
+  const selectionMessage = selectionError.query === query ? selectionError.message : '';
   const { results, message, isLoading, submitSearch } = useLocationSearch(query);
 
   const goToHome = useCallback(() => {
     setQuery('');
+    setSelectionError({ query: '', message: '' });
     onPlaceChosen?.();
     // Web renders one screen at a time (Slot layouts), so a plain navigate
     // switches pages like a link; native tabs switch.
@@ -56,20 +82,29 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
   const choosePlace = useCallback(
     async (place: RowItem) => {
       setBusy(true);
+      setSelectionError({ query, message: '' });
       try {
         // resolveSuggestion can reject (MapKit errors) — without a catch the
         // rejection is unhandled and the screen stays busy-locked forever.
         const target = await resolveSuggestedPlace(place, resolveSuggestion);
-        if (!target) return;
+        if (!target) {
+          setSelectionError({
+            query,
+            message: 'Couldn’t find coordinates for that place. Try another result.',
+          });
+          return;
+        }
         const ok = await forecast.setManualLocation(target);
         if (ok) goToHome();
       } catch (error) {
-        captureError(error, { where: 'choosePlace' });
+        const { message: nextMessage, report } = selectionErrorMessage(error);
+        setSelectionError({ query, message: nextMessage });
+        if (report) captureError(error, { where: 'choosePlace' });
       } finally {
         setBusy(false);
       }
     },
-    [forecast, goToHome],
+    [forecast, goToHome, query],
   );
 
   const handleUseDevice = useCallback(async () => {
@@ -138,7 +173,7 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
     setQuery,
     submitSearch,
     busy,
-    message,
+    message: selectionMessage || message,
     deviceMessage,
     isLoading,
     isSearching,

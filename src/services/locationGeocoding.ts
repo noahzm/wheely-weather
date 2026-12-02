@@ -96,11 +96,12 @@ export async function fetchLocationName(lat: number, lon: number): Promise<strin
       {},
       SECONDARY_FETCH_TIMEOUT_MS,
     );
+    if (!res.ok) return 'Your Location';
     const data = (await res.json()) as NominatimResult;
     if (data.address) {
-      const { city, town, village, county, state } = data.address;
+      const { city, town, village, hamlet, suburb, county, municipality, state } = data.address;
       return formatPlaceLabel({
-        city: city ?? town ?? village ?? county,
+        city: city ?? town ?? village ?? hamlet ?? suburb ?? county ?? municipality,
         region: state,
         countryCode: data.address.country_code,
       });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, View, type StyleProp, type ViewInstance, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   type SharedValue,
@@ -33,6 +33,13 @@ export function useExpandAnimation(open: boolean) {
   return openProgress;
 }
 
+function setWebInert(node: unknown, inert: boolean) {
+  if (Platform.OS !== 'web' || !node || typeof node !== 'object') return;
+  if ('inert' in node) {
+    (node as { inert: boolean }).inert = inert;
+  }
+}
+
 export function AnimatedExpand({
   open,
   openProgress,
@@ -45,7 +52,17 @@ export function AnimatedExpand({
   children: ReactNode;
 }>) {
   const contentHeight = useSharedValue(0);
+  const measureRef = useRef<ViewInstance>(null);
+  const visibleRef = useRef<Animated.View>(null);
   const hasContent = children != null && children !== false;
+
+  useEffect(() => {
+    setWebInert(measureRef.current, true);
+  }, [hasContent]);
+
+  useEffect(() => {
+    setWebInert(visibleRef.current, !open);
+  }, [open, hasContent]);
 
   const animatedStyle = useAnimatedStyle(() => {
     const measured = contentHeight.value;
@@ -77,6 +94,7 @@ export function AnimatedExpand({
     <View style={styles.expandRoot}>
       {hasContent ? (
         <View
+          ref={measureRef}
           accessible={false}
           accessibilityElementsHidden
           aria-hidden
@@ -90,6 +108,7 @@ export function AnimatedExpand({
         </View>
       ) : null}
       <Animated.View
+        ref={visibleRef}
         accessibilityElementsHidden={!open}
         aria-hidden={!open}
         importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}

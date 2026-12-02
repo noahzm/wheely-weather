@@ -62,6 +62,7 @@ describe('applyAirQualityToToday', () => {
     expect(result.hourly.map((h) => h.condition)).toEqual(['poor', 'poor', 'good', 'good']);
     expect(result.hourly.map((h) => h.aqi)).toEqual([160, 160, undefined, undefined]);
     expect(result.daily.map((d) => d.condition)).toEqual(['poor', 'good']);
+    expect(result.daily.map((d) => d.aqi)).toEqual([160, undefined]);
   });
 
   it('never improves an hour that was already worse than the air', () => {

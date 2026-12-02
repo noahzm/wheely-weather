@@ -8,6 +8,7 @@ import {
 } from '@/services/locationStorage';
 import { getMemoryCachedForecast, type ForecastCacheSettings } from '@/services/forecastCache';
 import { captureError } from '@/services/telemetry';
+import { sameCoords } from '@/utils/locationRows';
 
 import {
   deviceLocationErrorMessage,
@@ -25,6 +26,16 @@ type LoadForecast = (override?: SavedLocation | null, refreshOnly?: boolean) => 
 /** Outcome of "Use Current Location"; a failure carries the message to show the rider. */
 export type DeviceLocationOutcome = { ok: true } | { ok: false; message: string };
 
+export interface LocationActionsOptions {
+  setState: Dispatch<SetStateAction<ForecastState>>;
+  loadForecast: LoadForecast;
+  needsLocationRef: RefObject<boolean>;
+  cacheSettings?: ForecastCacheSettings;
+  mockScenario?: string | null;
+}
+
+const MOCK_LOCATION_DISABLED_MESSAGE = 'Location changes are disabled in preview mode.';
+
 /**
  * User-initiated location changes: picking a place manually or using the
  * device fix. Both actions never reject, so every call site can treat them as
@@ -32,14 +43,17 @@ export type DeviceLocationOutcome = { ok: true } | { ok: false; message: string 
  * surfaced via `statusMessage` and returned, so the screen that asked can show it; persisting the choice is best-effort and
  * non-blocking (the forecast still loads), so storage failures only go to Sentry.
  */
-export function useLocationActions(
-  setState: Dispatch<SetStateAction<ForecastState>>,
-  loadForecast: LoadForecast,
-  needsLocationRef: RefObject<boolean>,
-  cacheSettings?: ForecastCacheSettings,
-) {
+export function useLocationActions({
+  setState,
+  loadForecast,
+  needsLocationRef,
+  cacheSettings,
+  mockScenario = null,
+}: LocationActionsOptions) {
   const setManualLocation = useCallback(
     async (place: RecentLocation): Promise<boolean> => {
+      // Mock previews must never mutate persisted location or recent places.
+      if (mockScenario) return false;
       const next: SavedLocation = {
         lat: place.lat,
         lon: place.lon,
@@ -77,26 +91,58 @@ export function useLocationActions(
       void loadForecast(next);
       return true;
     },
-    [cacheSettings, loadForecast, needsLocationRef, setState],
+    [cacheSettings, loadForecast, mockScenario, needsLocationRef, setState],
+  );
+
+  const applyPendingDeviceTarget = useCallback(
+    (target: SavedLocation) => {
+      const cached = getMemoryCachedForecast(target, undefined, cacheSettings);
+      needsLocationRef.current = false;
+      setState((current) => {
+        if (cached) {
+          return {
+            ...current,
+            needsLocation: false,
+            savedLocation: target,
+            snapshot: cached.snapshot,
+            loading: false,
+            refreshing: false,
+            errorKind: null,
+            statusMessage: '',
+          };
+        }
+        // Keep the current snapshot only when refreshing the same coordinates;
+        // switching from another city clears it so the new place never pairs
+        // with the previous city's forecast.
+        const keepingSamePlace =
+          current.snapshot !== null && sameCoords(target, current.savedLocation);
+        return {
+          ...current,
+          needsLocation: false,
+          savedLocation: target,
+          snapshot: keepingSamePlace ? current.snapshot : null,
+          loading: !keepingSamePlace,
+          refreshing: keepingSamePlace,
+          errorKind: null,
+          statusMessage: '',
+        };
+      });
+    },
+    [cacheSettings, needsLocationRef, setState],
   );
 
   const useDeviceLocation = useCallback(async (): Promise<DeviceLocationOutcome> => {
+    // Mock previews never run GPS or overwrite the persisted device fix.
+    if (mockScenario) {
+      return { ok: false, message: MOCK_LOCATION_DISABLED_MESSAGE };
+    }
     if (isWebInsecureContext()) {
       setState((current) => ({ ...current, statusMessage: LOCATION_INSECURE_MESSAGE }));
       return { ok: false, message: LOCATION_INSECURE_MESSAGE };
     }
     const fastFix = getLastKnownDeviceLocation();
     if (fastFix) {
-      const cached = getMemoryCachedForecast(fastFix, undefined, cacheSettings);
-      needsLocationRef.current = false;
-      setState((current) => ({
-        ...current,
-        needsLocation: false,
-        savedLocation: fastFix,
-        snapshot: cached ? cached.snapshot : current.snapshot,
-        refreshing: !cached,
-        statusMessage: '',
-      }));
+      applyPendingDeviceTarget(fastFix);
     }
 
     let result: DeviceLocationResult;
@@ -113,29 +159,20 @@ export function useLocationActions(
       }
       // No fresh fix, so commit to the fast one: persist it (otherwise the next
       // launch reverts to the previous place) and load it, which also settles
-      // the `refreshing` flag set above.
+      // the `loading`/`refreshing` flags set above.
       void saveLocation(fastFix).catch((error: unknown) => {
         captureError(error, { where: 'useDeviceLocation:save' });
       });
-      await loadForecast(fastFix, true);
+      await loadForecast(fastFix, false);
       return { ok: true };
     }
 
     const next = result.location;
     setLastKnownDeviceLocation(next);
-    const cached = getMemoryCachedForecast(next, undefined, cacheSettings);
-    needsLocationRef.current = false;
-    setState((current) => ({
-      ...current,
-      needsLocation: false,
-      savedLocation: next,
-      snapshot: cached ? cached.snapshot : current.snapshot,
-      refreshing: !cached,
-      statusMessage: '',
-    }));
-    await loadForecast(next, true);
+    applyPendingDeviceTarget(next);
+    await loadForecast(next, false);
     return { ok: true };
-  }, [cacheSettings, loadForecast, needsLocationRef, setState]);
+  }, [applyPendingDeviceTarget, loadForecast, mockScenario, setState]);
 
   return { setManualLocation, useDeviceLocation };
 }

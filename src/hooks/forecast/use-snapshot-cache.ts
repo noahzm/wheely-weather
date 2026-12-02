@@ -2,6 +2,7 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { loadCachedForecast } from '@/services/forecastCache';
 
+import { setLastKnownDeviceLocation } from './device-location';
 import type { ForecastState } from './load-forecast-data';
 
 /**
@@ -32,6 +33,7 @@ export function useSnapshotCacheHydration(
       .then((cached) => {
         if (cancelled) return;
         if (cached) {
+          setLastKnownDeviceLocation(cached.savedLocation);
           setState((current) => {
             if (current.snapshot !== null || current.needsLocation) return current;
             return {

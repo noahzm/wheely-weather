@@ -684,6 +684,26 @@ describe('forecastFromHour', () => {
     expect(forecastFromHour(twoDays, 3)?.daily).toBe(twoDays.daily);
   });
 
+  it('snaps to index 0 when current.time lags across the hour boundary by one hour', () => {
+    const hours = Array.from({ length: 6 }, (_, i) => hourTime('2024-01-15', 10 + i));
+    const lagging = makeOpenMeteoData({
+      current: { time: '2024-01-15T09:55', temperature_2m: 58, weather_code: 63 },
+      hourly: {
+        time: hours,
+        precipitation_probability: hours.map(() => 80),
+        precipitation: hours.map(() => 2.5),
+        uv_index: hours.map(() => 4),
+      },
+    });
+
+    const weather = buildWeatherFromData(lagging, THRESHOLDS);
+    expect(weather.rainChance).toBe(80);
+    expect(weather.precipitation).toBe(2.5);
+    expect(weather.uvIndex).toBe(4);
+    expect(weather.hourly[0]?.temperature).toBe(58);
+    expect(forecastFromHour(lagging, 1)?.current?.time).toBe(hourTime('2024-01-15', 11));
+  });
+
   it('is null past the hourly data, or without a current hour to count from', () => {
     expect(forecastFromHour(data, 22)).toBeNull();
     expect(forecastFromHour({ ...data, current: undefined }, 1)).toBeNull();

@@ -11,6 +11,7 @@ import {
   rideHoursFromIndex,
   type RideHours,
 } from '@/domain';
+import { getWeatherDescription, isThunderstorm } from '@/domain/weather-codes';
 import { useRideDuration } from '@/hooks/settings-context';
 import type { AcclimatizationContext } from '@/services/forecastSnapshot';
 import { RIDE_DURATION_HOURS, type RideDuration } from '@/types/settings';
@@ -90,10 +91,13 @@ export function weatherAtHour(
     rainChance: hour.rainChance,
     precipitation: hour.precipitation,
     dewpoint: hour.dewpoint ?? weather.dewpoint,
+    heatIndex: undefined,
     aqi: isTomorrow ? (hour.aqi ?? null) : (hour.aqi ?? weather.aqi),
-    uvIndex: hour.uv ?? weather.uvIndex,
+    uvIndex: hour.uv ?? null,
     weatherCode: hour.weatherCode,
-    condition: hour.condition,
+    hasThunderstorms: isThunderstorm(hour.weatherCode),
+    condition:
+      hour.weatherCode == null ? weather.condition : getWeatherDescription(hour.weatherCode),
   };
 }
 

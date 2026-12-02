@@ -223,9 +223,20 @@ describe('upcoming verdicts', () => {
     expect(widget?.upcoming[10]?.detail).toBe('Best 7 AM–10 AM');
   });
 
-  it("carries today's AQI into the hours ahead", () => {
+  it("carries today's AQI into remaining hours today, but drops it after midnight", () => {
     const upcoming = upcomingForecasts(snapshotFromForecast(makeForecastData(), 160));
     expect(upcoming[0]?.weather.aqi).toBe(160);
+    // 10 hours past 2 PM is midnight (the next local day): yesterday's AQI must not carry over.
+    expect(upcoming[9]?.at.toISOString()).toBe('2026-09-24T00:00:00.000Z');
+    expect(upcoming[9]?.weather.aqi).toBeNull();
+    expect(upcoming[9]?.weather.daily[0]?.condition).toBe('good');
+  });
+
+  it('aligns upcoming timestamps on exact local hours for half-hour UTC offsets', () => {
+    // St. John's (UTC-3:30 = -12600s): 2:00 PM local is 17:30 UTC; 3:00 PM local is 18:30 UTC.
+    const halfHourData = { ...makeForecastData(), utc_offset_seconds: -12_600 };
+    const upcoming = upcomingForecasts(snapshotFromForecast(halfHourData));
+    expect(upcoming[0]?.at.toISOString()).toBe('2026-09-23T18:30:00.000Z');
   });
 
   it('stops where the hourly data ends', () => {

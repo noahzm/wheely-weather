@@ -181,6 +181,11 @@ test('hourly shortcuts return to now and the recommended ride', async ({ page })
   await expect(chart).toHaveAttribute('aria-valuetext', bestValue ?? '');
   await expect(page.getByRole('heading', { name: 'Today’s kit' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'At 2 PM' })).toBeVisible();
+  await chart.focus();
+  await chart.press('ArrowRight');
+  await expect(page.getByRole('heading', { name: 'At 3 PM' })).toBeVisible();
+  await chart.press('ArrowLeft');
+  await expect(page.getByRole('heading', { name: 'At 2 PM' })).toBeVisible();
   await page.goto('/?mock=rest');
   await expect(page.getByRole('button', { name: 'Now', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Best ride', exact: true })).toHaveCount(0);
@@ -213,6 +218,16 @@ test('secondary current weather details expand accessibly and retain metric guid
   const air = page.getByRole('button', { name: /^Air Quality:/ });
   const more = page.getByRole('button', { name: 'More weather details', exact: true });
   await expect(air).toHaveCount(0);
+  // Hidden measurement clones and collapsed drawers stay inert so Tab never lands inside them.
+  const collapsedFocusableCount = await page.evaluate(() => {
+    const nodes = [...document.querySelectorAll('[aria-hidden="true"]')];
+    return nodes.filter(
+      (el) =>
+        !el.hasAttribute('inert') &&
+        el.querySelector('button:not([tabindex="-1"]), a:not([tabindex="-1"]), [tabindex="0"]'),
+    ).length;
+  });
+  expect(collapsedFocusableCount).toBe(0);
   await more.click();
   await expect(
     page.getByRole('button', { name: 'Fewer weather details', exact: true }),

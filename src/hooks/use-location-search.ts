@@ -4,6 +4,16 @@ import { Platform } from 'react-native';
 import { searchLocations } from '@/services/locationSearch';
 import type { RecentLocation } from '@/services/locationStorage';
 
+export function isRateLimitedError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code = (error as { code?: unknown }).code;
+  return (
+    error.message === 'Rate limited' ||
+    code === 'SEARCH_THROTTLED' ||
+    error.message.includes('Search rate limited')
+  );
+}
+
 /** Below this many characters a query is treated as "not searching yet". */
 export const MIN_SEARCH_QUERY_LENGTH = 2;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -61,7 +71,7 @@ export function useLocationSearch(query: string): LocationSearchState {
         setMessage(places.length > 0 ? '' : 'No matches.');
       } catch (error: unknown) {
         if (controller.signal.aborted) return;
-        const rateLimited = error instanceof Error && error.message === 'Rate limited';
+        const rateLimited = isRateLimitedError(error);
         setMessage(
           rateLimited ? 'Too many searches. Try again shortly.' : 'Search unavailable. Try again.',
         );

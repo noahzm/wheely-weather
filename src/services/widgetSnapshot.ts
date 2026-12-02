@@ -104,11 +104,22 @@ function buildVerdict(
   };
 }
 
+function instantForLocalHour(
+  time: string | undefined,
+  utcOffsetSeconds: number | undefined,
+  fallback: Date,
+): Date {
+  if (!time) return fallback;
+  const ms = Date.parse(`${time.slice(0, 16)}:00Z`);
+  return Number.isFinite(ms) ? new Date(ms - (utcOffsetSeconds ?? 0) * 1000) : fallback;
+}
+
 /**
  * The snapshot's forecast as it will read at each of the next `hours` hours
- * (`forecastFromHour`), with today's AQI carried over as the snapshot has it.
- * Entry `k` starts `k` hours after the top of the fetch hour: exact for
- * whole-hour UTC offsets, up to 30 minutes off in a half-hour zone.
+ * (`forecastFromHour`), with today's AQI carried over only for hours on the
+ * same local day (midnight drops stale AQI rather than stamping yesterday's
+ * air onto tomorrow). Each entry's `at` is computed in the forecast location's
+ * timezone offset so half-hour/45-minute zones align on the exact hour.
  */
 export function upcomingForecasts(
   snapshot: ForecastSnapshot,
@@ -120,17 +131,27 @@ export function upcomingForecasts(
   const windowHours = RIDE_DURATION_HOURS[snapshot.rideDuration ?? DEFAULT_RIDE_DURATION];
   const nightRiding = snapshot.nightRiding ?? DEFAULT_NIGHT_RIDING;
   const { aqi, nwsAlerts } = snapshot.weather;
+  const fetchedDate = data.current?.time?.slice(0, 10);
   const topOfHour = new Date(snapshot.lastUpdated);
   topOfHour.setMinutes(0, 0, 0);
   const upcoming: { at: Date; weather: Weather }[] = [];
   for (let k = 1; k <= hours; k++) {
     const later = forecastFromHour(data, k);
     if (!later) break;
+    const sameDay = fetchedDate != null && later.current?.time?.slice(0, 10) === fetchedDate;
     const weather = applyAirQualityToToday(
-      { ...buildWeatherFromData(later, thresholds, windowHours, nightRiding), aqi, nwsAlerts },
+      {
+        ...buildWeatherFromData(later, thresholds, windowHours, nightRiding),
+        aqi: sameDay ? aqi : null,
+        nwsAlerts,
+      },
       thresholds,
     );
-    upcoming.push({ at: new Date(topOfHour.getTime() + k * HOUR_MS), weather });
+    const fallbackAt = new Date(topOfHour.getTime() + k * HOUR_MS);
+    upcoming.push({
+      at: instantForLocalHour(later.current?.time, data.utc_offset_seconds, fallbackAt),
+      weather,
+    });
   }
   return upcoming;
 }
