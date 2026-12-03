@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  allowsNeighborhoodForCity,
   cityFromLocation,
   formatPlaceLabel,
   formatWidgetLocation,
@@ -223,7 +224,38 @@ describe('generic neighborhood filtering', () => {
     ).toBe('Downtown, NC');
   });
 
-  it('skips generic neighborhoods in cityFromLocation and resolveHomeCity for cached labels', () => {
+  it('skips generic and non-metro neighborhoods in cityFromLocation, formatWidgetLocation, and formatPlaceLabel', () => {
+    expect(allowsNeighborhoodForCity('New York')).toBe(true);
+    expect(allowsNeighborhoodForCity('Queens')).toBe(true);
+    expect(allowsNeighborhoodForCity('London')).toBe(true);
+    expect(allowsNeighborhoodForCity('Raleigh')).toBe(false);
+    expect(allowsNeighborhoodForCity(null)).toBe(false);
+
+    // Keeps neighborhoods in NYC/boroughs (like Astoria in Queens or SoHo in New York)
+    expect(
+      formatPlaceLabel({
+        neighborhood: 'Astoria',
+        city: 'Queens',
+        region: 'New York',
+        countryCode: 'US',
+      }),
+    ).toBe('Astoria, Queens, NY');
+    expect(formatWidgetLocation('Astoria, Queens, NY')).toBe('Astoria');
+    expect(cityFromLocation('Astoria, Queens, NY')).toBe('Astoria');
+
+    // Drops obscure subdivisions like "Georgetown" in Raleigh — both live and cached
+    expect(
+      formatPlaceLabel({
+        neighborhood: 'Georgetown',
+        city: 'Raleigh',
+        region: 'North Carolina',
+        countryCode: 'US',
+      }),
+    ).toBe('Raleigh, NC');
+    expect(formatWidgetLocation('Georgetown, Raleigh, NC')).toBe('Raleigh, NC');
+    expect(cityFromLocation('Georgetown, Raleigh, NC')).toBe('Raleigh');
+    expect(resolveHomeCity('Georgetown, Raleigh, NC', null)).toBe('Raleigh');
+
     expect(cityFromLocation('Downtown, Raleigh, NC')).toBe('Raleigh');
     expect(resolveHomeCity('Downtown, Raleigh, NC', null)).toBe('Raleigh');
     expect(resolveHomeCity(null, 'Central, Austin, TX')).toBe('Austin');

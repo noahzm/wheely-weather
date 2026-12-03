@@ -524,34 +524,22 @@ private struct StarPillBackdrop: View {
         )
       }
     } else {
-      #if os(iOS)
-        if #available(iOS 26.0, *) {
-          Color.clear.glassEffect(.regular, in: Capsule())
-        } else {
-          fallbackGlassPill
-        }
-      #else
-        fallbackGlassPill
-      #endif
-    }
-  }
-
-  private var fallbackGlassPill: some View {
-    ZStack {
-      Capsule()
-        .fill(Color.black.opacity(dark ? 0.3 : 0.14))
-        .blur(radius: 3)
-        .offset(y: 1.5)
-      Capsule().fill(.ultraThinMaterial)
-      Capsule().fill(paper.opacity(dark ? 0.44 : 0.58))
-      Capsule().strokeBorder(
-        LinearGradient(
-          colors: [.white.opacity(dark ? 0.4 : 0.9), .white.opacity(0.22)],
-          startPoint: .topLeading,
-          endPoint: .bottomTrailing
-        ),
-        lineWidth: 0.75
-      )
+      ZStack {
+        Capsule()
+          .fill(Color.black.opacity(dark ? 0.3 : 0.14))
+          .blur(radius: 3)
+          .offset(y: 1.5)
+        Capsule().fill(.ultraThinMaterial)
+        Capsule().fill(paper.opacity(dark ? 0.44 : 0.58))
+        Capsule().strokeBorder(
+          LinearGradient(
+            colors: [.white.opacity(dark ? 0.4 : 0.9), .white.opacity(0.22)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+          ),
+          lineWidth: 0.75
+        )
+      }
     }
   }
 }
@@ -648,7 +636,7 @@ private struct TicketCard: View {
       TicketGlassBackdrop(shape: shape, paper: palette.paper, fullColor: look.fullColor, dark: dark)
     }
     .clipShape(shape)
-    .fallbackGlassChrome(shape: shape, fullColor: look.fullColor, dark: dark)
+    .glassCardChrome(shape: shape, fullColor: look.fullColor, dark: dark)
     .overlay(alignment: .topTrailing) {
       // On the tall Large card the star pill straddles the top edge just
       // like the home screen; Medium keeps it inline so the road stays clear.
@@ -894,9 +882,12 @@ private struct KitSummaryCard: View {
 
 // ─── Card Surface ────────────────────────────────────────────────────────────
 
-/// Unified clear Liquid Glass backdrop behind `TicketCard`: pure native
-/// `.glassEffect(.regular)` on iOS 26+, and translucent frosted glass on
-/// iOS 18–25 / macOS previews.
+/// Unified frosted glass backdrop behind `TicketCard`.
+///
+/// WidgetKit archives widgets as static snapshots where SwiftUI's interactive
+/// `.glassEffect()` evaluates to blank/transparent on iOS 26/27; `.ultraThinMaterial`
+/// paired with a translucent veil and specular rim blurs the hills and road
+/// reliably on every iOS version.
 private struct TicketGlassBackdrop<S: InsettableShape>: View {
   let shape: S
   let paper: Color
@@ -907,37 +898,23 @@ private struct TicketGlassBackdrop<S: InsettableShape>: View {
     if !fullColor {
       shape.fill(.white.opacity(0.14))
     } else {
-      #if os(iOS)
-        if #available(iOS 26.0, *) {
-          Color.clear.glassEffect(.regular, in: shape)
-        } else {
-          fallbackGlass
-        }
-      #else
-        fallbackGlass
-      #endif
-    }
-  }
-
-  private var fallbackGlass: some View {
-    ZStack {
-      shape.fill(.ultraThinMaterial)
-      shape.fill(paper.opacity(dark ? 0.44 : 0.62))
-      shape.fill(
-        LinearGradient(
-          colors: [.white.opacity(dark ? 0.14 : 0.34), .white.opacity(0.04), .clear],
-          startPoint: .topLeading,
-          endPoint: .bottomTrailing
+      ZStack {
+        shape.fill(.ultraThinMaterial)
+        shape.fill(paper.opacity(dark ? 0.46 : 0.64))
+        shape.fill(
+          LinearGradient(
+            colors: [.white.opacity(dark ? 0.14 : 0.36), .white.opacity(0.04), .clear],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+          )
         )
-      )
+      }
     }
   }
 }
 
-/// A clear Liquid Glass card surface with concentric corners: pure native
-/// `.glassEffect(.regular)` on iOS 26+ so colors stay crisp in focal accents
-/// (beacon bar, star pill, hour strip), with a frosted specular fallback on
-/// iOS 18–25 and macOS previews.
+/// A frosted glass card surface with concentric corners, specular rim, and a
+/// behind-card silhouette shadow so text stays razor sharp in WidgetKit.
 private struct CardSurface: View {
   let fill: Color
   let look: WidgetLook
@@ -949,44 +926,31 @@ private struct CardSurface: View {
       shape.fill(.white.opacity(0.14))
         .overlay(shape.strokeBorder(.white.opacity(0.24), lineWidth: 1))
     } else {
-      #if os(iOS)
-        if #available(iOS 26.0, *) {
-          Color.clear.glassEffect(.regular, in: shape)
-        } else {
-          fallbackSurface(shape: shape, dark: dark)
-        }
-      #else
-        fallbackSurface(shape: shape, dark: dark)
-      #endif
-    }
-  }
-
-  private func fallbackSurface(shape: ContainerRelativeShape, dark: Bool) -> some View {
-    ZStack {
-      // Soft silhouette shadow strictly behind the glass shape so text stays razor sharp.
-      shape
-        .fill(Color.black.opacity(dark ? 0.32 : 0.14))
-        .blur(radius: 6)
-        .offset(y: 3)
-      shape.fill(.ultraThinMaterial)
-      shape.fill(fill.opacity(dark ? 0.44 : 0.62))
-      shape.fill(
-        LinearGradient(
-          colors: [.white.opacity(dark ? 0.14 : 0.34), .white.opacity(0.04), .clear],
-          startPoint: .topLeading,
-          endPoint: .bottomTrailing
+      ZStack {
+        // Soft silhouette shadow strictly behind the glass shape so text stays razor sharp.
+        shape
+          .fill(Color.black.opacity(dark ? 0.32 : 0.14))
+          .blur(radius: 6)
+          .offset(y: 3)
+        shape.fill(.ultraThinMaterial)
+        shape.fill(fill.opacity(dark ? 0.46 : 0.64))
+        shape.fill(
+          LinearGradient(
+            colors: [.white.opacity(dark ? 0.14 : 0.36), .white.opacity(0.04), .clear],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+          )
         )
-      )
+      }
+      .glassCardRim(shape: shape, fullColor: true, dark: dark)
     }
-    .glassCardRim(shape: shape, fullColor: true, dark: dark)
   }
 }
 
 extension View {
-  /// Silhouette shadow + specular rim only where native iOS 26+ `.glassEffect`
-  /// isn't providing its own chrome (iOS 18–25, macOS previews, and Tinted/Clear).
+  /// Behind-card silhouette shadow + specular rim for clipped glass cards (`TicketCard`).
   @ViewBuilder
-  fileprivate func fallbackGlassChrome<S: InsettableShape>(
+  fileprivate func glassCardChrome<S: InsettableShape>(
     shape: S,
     fullColor: Bool,
     dark: Bool
@@ -994,29 +958,14 @@ extension View {
     if !fullColor {
       self.overlay(shape.strokeBorder(.white.opacity(0.24), lineWidth: 1))
     } else {
-      #if os(iOS)
-        if #available(iOS 26.0, *) {
-          self
-        } else {
-          self
-            .background {
-              shape
-                .fill(Color.black.opacity(dark ? 0.32 : 0.14))
-                .blur(radius: 6)
-                .offset(y: 3)
-            }
-            .glassCardRim(shape: shape, fullColor: true, dark: dark)
+      self
+        .background {
+          shape
+            .fill(Color.black.opacity(dark ? 0.32 : 0.14))
+            .blur(radius: 6)
+            .offset(y: 3)
         }
-      #else
-        self
-          .background {
-            shape
-              .fill(Color.black.opacity(dark ? 0.32 : 0.14))
-              .blur(radius: 6)
-              .offset(y: 3)
-          }
-          .glassCardRim(shape: shape, fullColor: true, dark: dark)
-      #endif
+        .glassCardRim(shape: shape, fullColor: true, dark: dark)
     }
   }
 

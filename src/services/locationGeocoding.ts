@@ -2,7 +2,11 @@ import { Platform } from 'react-native';
 
 import { fetchWithTimeout } from './http';
 
-import { formatPlaceLabel, isGenericNeighborhood } from '@/utils/locationTitle';
+import {
+  allowsNeighborhoodForCity,
+  formatPlaceLabel,
+  isGenericNeighborhood,
+} from '@/utils/locationTitle';
 import type { LocationSearchResult } from '@/types/weather';
 
 interface NominatimResult {
@@ -43,7 +47,9 @@ async function parseNominatimSearchResponse(res: Response): Promise<LocationSear
       const city =
         a.city ?? a.town ?? a.village ?? a.hamlet ?? a.suburb ?? a.county ?? a.municipality;
       const neighborhood =
-        city && isGenericNeighborhood(rawNeighborhood) ? undefined : rawNeighborhood;
+        city && (!allowsNeighborhoodForCity(city) || isGenericNeighborhood(rawNeighborhood))
+          ? undefined
+          : rawNeighborhood;
       const region = a.state ?? a.region ?? a.country;
       const primary = neighborhood ?? city;
       const distinctCity =

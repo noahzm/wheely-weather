@@ -232,14 +232,34 @@ struct SceneBackdrop: View {
           path.addLine(to: point(0.426, 1.4))
           path.addLine(to: point(0.395, 1.4))
           path.closeSubpath()
-          path.move(to: point(0.354, 15.5))
-          path.addLine(to: point(0.391, 15.5))
-          path.addLine(to: point(0.352, 35.0))
-          path.addLine(to: point(0.304, 35.0))
-          path.closeSubpath()
         }
         .fill(SceneColor.roadMarking)
         .opacity(wet ? 0.8 : 1)
+        // Softened dashes continuing beneath the frosted glass card so the road
+        // reads continuously down to the bottom edge without competing with copy.
+        Path { path in
+          let w = size.width
+          func point(_ x: CGFloat, _ dy: CGFloat) -> CGPoint {
+            CGPoint(x: w * x, y: ground + dy * 0.6)
+          }
+          path.move(to: point(0.362, 18.5))
+          path.addLine(to: point(0.390, 18.5))
+          path.addLine(to: point(0.362, 40.0))
+          path.addLine(to: point(0.322, 40.0))
+          path.closeSubpath()
+          path.move(to: point(0.292, 64.0))
+          path.addLine(to: point(0.338, 64.0))
+          path.addLine(to: point(0.318, 96.0))
+          path.addLine(to: point(0.258, 96.0))
+          path.closeSubpath()
+          path.move(to: point(0.232, 128.0))
+          path.addLine(to: point(0.302, 128.0))
+          path.addLine(to: point(0.288, 170.0))
+          path.addLine(to: point(0.204, 170.0))
+          path.closeSubpath()
+        }
+        .fill(SceneColor.roadMarking)
+        .opacity(wet ? 0.36 : 0.48)
         if wet {
           Path { path in
             let w = size.width
@@ -285,8 +305,8 @@ private struct Hills: Shape {
   }
 }
 
-/// The same widening bend as the app, extending cleanly behind the verdict card
-/// across small, medium, and large widget heights without poking past its bottom.
+/// The same widening bend as the app, extending smoothly all the way to the
+/// widget's bottom edge so it never stops abruptly behind the frosted card.
 private struct SceneRoad: Shape {
   let ground: CGFloat
 
@@ -295,12 +315,23 @@ private struct SceneRoad: Shape {
     func point(_ x: CGFloat, _ dy: CGFloat) -> CGPoint {
       CGPoint(x: w * x, y: ground + dy * 0.6)
     }
+    let bottomDy = max((rect.maxY - ground) / 0.6, 80)
+    let span = bottomDy - 10
+    let t = span / 170
+    let leftBottom = max(0.23 - 0.45 * t, -0.35)
+    let rightBottom = min(0.55 + 0.28 * t, 0.95)
     var path = Path()
     path.move(to: point(0.488, -44))
     path.addCurve(to: point(0.23, 10), control1: point(0.445, -26), control2: point(0.345, -8))
-    path.addCurve(to: point(0.09, 54), control1: point(0.17, 22), control2: point(0.12, 38))
-    path.addLine(to: point(0.585, 54))
-    path.addCurve(to: point(0.55, 10), control1: point(0.575, 38), control2: point(0.562, 22))
+    path.addCurve(
+      to: CGPoint(x: w * leftBottom, y: rect.maxY),
+      control1: point(0.23 + (leftBottom - 0.23) * 0.34, 10 + span * 0.22),
+      control2: point(0.23 + (leftBottom - 0.23) * 0.72, 10 + span * 0.62))
+    path.addLine(to: CGPoint(x: w * rightBottom, y: rect.maxY))
+    path.addCurve(
+      to: point(0.55, 10),
+      control1: point(0.55 + (rightBottom - 0.55) * 0.62, 10 + span * 0.64),
+      control2: point(0.55 + (rightBottom - 0.55) * 0.26, 10 + span * 0.26))
     path.addCurve(to: point(0.512, -44), control1: point(0.535, -8), control2: point(0.525, -26))
     path.closeSubpath()
     return path

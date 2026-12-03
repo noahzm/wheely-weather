@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { THRESHOLDS, formatIssuesAsSentence, getMessage, getOverallStatus } from '@/domain';
 import type { ForecastSnapshot } from '@/services/forecastSnapshot';
@@ -157,18 +157,25 @@ describe('buildWidgetSnapshot', () => {
   });
 
   it('includes compact kit items for the large widget and respects gearMode', () => {
-    const restCasual = buildWidgetSnapshot(buildSnapshot('rest'), 'fahrenheit', 'casual');
-    const restPro = buildWidgetSnapshot(buildSnapshot('rest'), 'fahrenheit', 'pro');
-    expect(restCasual?.kit.length).toBeGreaterThan(0);
-    expect(restCasual?.kit.length).toBeLessThanOrEqual(5);
-    expect(restCasual?.kit.some((item) => item.kind === 'pack')).toBe(true);
-    expect(restPro?.kit.map((item) => item.label)).not.toEqual(
-      restCasual?.kit.map((item) => item.label),
-    );
+    vi.useFakeTimers();
+    try {
+      // Pin midday local time so mock scenarios always evaluate a daylight window.
+      vi.setSystemTime(new Date(2026, 6, 15, 11, 0, 0));
+      const restCasual = buildWidgetSnapshot(buildSnapshot('rest'), 'fahrenheit', 'casual');
+      const restPro = buildWidgetSnapshot(buildSnapshot('rest'), 'fahrenheit', 'pro');
+      expect(restCasual?.kit.length).toBeGreaterThan(0);
+      expect(restCasual?.kit.length).toBeLessThanOrEqual(5);
+      expect(restCasual?.kit.some((item) => item.kind === 'pack')).toBe(true);
+      expect(restPro?.kit.map((item) => item.label)).not.toEqual(
+        restCasual?.kit.map((item) => item.label),
+      );
 
-    const heat = buildWidgetSnapshot(buildSnapshot('heat'), 'fahrenheit');
-    expect(heat?.kit.some((item) => item.kind === 'prep')).toBe(true);
-    expect(heat?.kit.some((item) => item.symbol === 'sunglasses.fill')).toBe(true);
+      const heat = buildWidgetSnapshot(buildSnapshot('heat'), 'fahrenheit');
+      expect(heat?.kit.some((item) => item.kind === 'prep')).toBe(true);
+      expect(heat?.kit.some((item) => item.symbol === 'sunglasses.fill')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('formats stable coordinate-based place IDs for pinned widgets', () => {
