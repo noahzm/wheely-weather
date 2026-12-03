@@ -19,13 +19,8 @@ import {
   chartScrollOffsetOrInitial,
 } from '@/utils/hourlyChart';
 
-import {
-  BURST_CHIP_SIZES,
-  BURST_PATH,
-  BURST_SHADOW_PATH,
-  BURST_VIEWBOX,
-  burstChipStyles,
-} from './primitives';
+import { BURST_CHIP_SIZES, BURST_PATH, BURST_VIEWBOX, burstChipStyles } from './primitives';
+import { withAlpha } from '@/utils/colors';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedText = Animated.createAnimatedComponent(Text);
@@ -272,17 +267,10 @@ function AnimatedConditionChipWeb({
             height={appearance.height}
           >
             <Path
-              d={BURST_SHADOW_PATH}
-              fill={c.shadow}
-              stroke={c.shadow}
-              strokeWidth={1.5}
-              strokeLinejoin="round"
-            />
-            <Path
               d={BURST_PATH}
               fill={appearance.fill}
-              stroke={c.border}
-              strokeWidth={2.5}
+              stroke={withAlpha(c.paper, 0.72)}
+              strokeWidth={1.5}
               strokeLinejoin="round"
             />
           </Svg>
@@ -332,18 +320,11 @@ function AnimatedConditionChipNative({
       >
         <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
           <Svg viewBox={BURST_VIEWBOX} preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
-            <Path
-              d={BURST_SHADOW_PATH}
-              fill={c.shadow}
-              stroke={c.shadow}
-              strokeWidth={1.5}
-              strokeLinejoin="round"
-            />
             <AnimatedPath
               d={BURST_PATH}
               animatedProps={burstProps}
-              stroke={c.border}
-              strokeWidth={2.5}
+              stroke={withAlpha(c.paper, 0.72)}
+              strokeWidth={1.5}
               strokeLinejoin="round"
             />
           </Svg>

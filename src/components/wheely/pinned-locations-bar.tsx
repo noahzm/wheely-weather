@@ -16,7 +16,8 @@ import {
   FontWeightSemibold,
 } from '@/constants/theme';
 import type { RecentLocation, SavedLocation } from '@/services/locationStorage';
-import { brutalShadow, HapticPressable, PlatformIcon } from './primitives';
+import { withAlpha } from '@/utils/colors';
+import { HapticPressable, PlatformIcon } from './primitives';
 
 function makeStyles(c: WheelyPalette) {
   return StyleSheet.create({
@@ -35,18 +36,24 @@ function makeStyles(c: WheelyPalette) {
       alignItems: 'center',
       gap: 6,
       minHeight: 36,
-      backgroundColor: c.paper,
-      borderWidth: 1.5,
-      borderColor: c.border,
+      backgroundColor: withAlpha(c.paper, 0.72),
+      borderWidth: 1,
+      borderColor: withAlpha(c.paper, 0.6),
       borderRadius: Radius.pill,
-      paddingHorizontal: Spacing.two,
+      paddingHorizontal: Spacing.two + 2,
       paddingVertical: 6,
-      ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null),
+      ...(Platform.OS === 'web'
+        ? ({
+            cursor: 'pointer',
+            backdropFilter: 'blur(14px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(14px) saturate(180%)',
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
+          } as object)
+        : null),
     },
     pillActive: {
       backgroundColor: c.primary,
-      borderColor: c.border,
-      ...brutalShadow(c.shadow, 2),
+      borderColor: withAlpha(c.primary, 0.8),
     },
     pillPressed: {
       opacity: 0.85,

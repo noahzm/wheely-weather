@@ -4,6 +4,7 @@ import {
   cityFromLocation,
   formatPlaceLabel,
   formatWidgetLocation,
+  isGenericNeighborhood,
   resolveHomeCity,
   resolveLocationChipName,
 } from './locationTitle';
@@ -170,5 +171,61 @@ describe('formatWidgetLocation', () => {
     expect(formatWidgetLocation('SoHo, New York, NY')).toBe('SoHo');
     expect(formatWidgetLocation('Upper West Side, New York, NY')).toBe('Upper West Side');
     expect(formatWidgetLocation('Shoreditch, London, England')).toBe('Shoreditch');
+  });
+
+  it('falls back to City, ST when a cached three-part label has a generic neighborhood', () => {
+    expect(formatWidgetLocation('Downtown, Raleigh, NC')).toBe('Raleigh, NC');
+    expect(formatWidgetLocation('Central Business District, New Orleans, LA')).toBe(
+      'New Orleans, LA',
+    );
+    expect(formatWidgetLocation('District 3, Zurich, Switzerland')).toBe('Zurich, Switzerland');
+  });
+});
+
+describe('generic neighborhood filtering', () => {
+  it('detects generic urban-core, directional, and numbered division names', () => {
+    expect(isGenericNeighborhood('Downtown')).toBe(true);
+    expect(isGenericNeighborhood('  city   center ')).toBe(true);
+    expect(isGenericNeighborhood('Northside')).toBe(true);
+    expect(isGenericNeighborhood('District 2')).toBe(true);
+    expect(isGenericNeighborhood('Ward 5')).toBe(true);
+    expect(isGenericNeighborhood('SoHo')).toBe(false);
+    expect(isGenericNeighborhood('Upper West Side')).toBe(false);
+    expect(isGenericNeighborhood('Downtown Raleigh')).toBe(false);
+    expect(isGenericNeighborhood(null)).toBe(false);
+  });
+
+  it('drops generic neighborhoods in formatPlaceLabel when a city is present', () => {
+    expect(
+      formatPlaceLabel({
+        neighborhood: 'Downtown',
+        city: 'Raleigh',
+        region: 'North Carolina',
+        countryCode: 'US',
+      }),
+    ).toBe('Raleigh, NC');
+    expect(
+      formatPlaceLabel({
+        neighborhood: 'City Center',
+        city: 'Durham',
+        region: 'NC',
+        countryCode: 'US',
+      }),
+    ).toBe('Durham, NC');
+    // Still keeps the neighborhood if no parent city exists.
+    expect(
+      formatPlaceLabel({
+        neighborhood: 'Downtown',
+        city: null,
+        region: 'NC',
+        countryCode: 'US',
+      }),
+    ).toBe('Downtown, NC');
+  });
+
+  it('skips generic neighborhoods in cityFromLocation and resolveHomeCity for cached labels', () => {
+    expect(cityFromLocation('Downtown, Raleigh, NC')).toBe('Raleigh');
+    expect(resolveHomeCity('Downtown, Raleigh, NC', null)).toBe('Raleigh');
+    expect(resolveHomeCity(null, 'Central, Austin, TX')).toBe('Austin');
   });
 });

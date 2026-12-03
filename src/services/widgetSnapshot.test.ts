@@ -7,7 +7,12 @@ import { DEFAULT_EXPOSURE_LEVEL } from '@/types/settings';
 
 import { buildWeatherFromData, type OpenMeteoData } from '@/services/weatherParsing';
 
-import { buildWidgetSnapshot, upcomingForecasts, WIDGET_HOURS_AHEAD } from './widgetSnapshot';
+import {
+  buildWidgetSnapshot,
+  upcomingForecasts,
+  WIDGET_HOURS_AHEAD,
+  widgetPlaceId,
+} from './widgetSnapshot';
 
 const FETCHED_AT = new Date('2026-09-23T14:00:00Z');
 
@@ -130,6 +135,44 @@ describe('buildWidgetSnapshot', () => {
       weather: { ...buildSnapshot('ride').weather, weatherCode: 95 },
     });
     expect(buildWidgetSnapshot(snapshot, 'fahrenheit')?.symbol).toBe('cloud.bolt.fill');
+  });
+
+  it('builds a concise shortDetail for small widgets without multi-issue chains', () => {
+    const mixed = buildWidgetSnapshot(buildSnapshot('maybe'), 'fahrenheit');
+    expect(mixed?.shortDetail.length).toBeGreaterThan(0);
+    expect(mixed?.shortDetail.length).toBeLessThanOrEqual(mixed?.detail.length ?? 0);
+
+    const waiting = buildWidgetSnapshot(buildSnapshot('wait'), 'fahrenheit');
+    expect(waiting?.shortDetail).toBe('Rain expected (95%)');
+
+    const ride = buildWidgetSnapshot(buildSnapshot('ride'), 'fahrenheit');
+    expect(ride?.shortDetail).toBe(ride?.detail);
+  });
+
+  it('includes a 0–5 star rating matching the ride score', () => {
+    const ride = buildWidgetSnapshot(buildSnapshot('ride'), 'fahrenheit');
+    const rest = buildWidgetSnapshot(buildSnapshot('rest'), 'fahrenheit');
+    expect(ride?.stars).toBe(5);
+    expect(rest?.stars).toBe(0.5);
+  });
+
+  it('includes compact kit items for the large widget and respects gearMode', () => {
+    const restCasual = buildWidgetSnapshot(buildSnapshot('rest'), 'fahrenheit', 'casual');
+    const restPro = buildWidgetSnapshot(buildSnapshot('rest'), 'fahrenheit', 'pro');
+    expect(restCasual?.kit.length).toBeGreaterThan(0);
+    expect(restCasual?.kit.length).toBeLessThanOrEqual(5);
+    expect(restCasual?.kit.some((item) => item.kind === 'pack')).toBe(true);
+    expect(restPro?.kit.map((item) => item.label)).not.toEqual(
+      restCasual?.kit.map((item) => item.label),
+    );
+
+    const heat = buildWidgetSnapshot(buildSnapshot('heat'), 'fahrenheit');
+    expect(heat?.kit.some((item) => item.kind === 'prep')).toBe(true);
+    expect(heat?.kit.some((item) => item.symbol === 'sunglasses.fill')).toBe(true);
+  });
+
+  it('formats stable coordinate-based place IDs for pinned widgets', () => {
+    expect(widgetPlaceId({ lat: 37.774_929, lon: -122.419_416 })).toBe('37.7749,-122.4194');
   });
 });
 
@@ -299,5 +342,34 @@ describe('upcoming verdicts', () => {
     const widget = buildWidgetSnapshot(snapshot, 'fahrenheit');
     // 8 PM (upcoming[5]): instead of moving on to Tomorrow, tonight is still open.
     expect(widget?.upcoming[5]?.detail).not.toMatch(/^Tomorrow/);
+  });
+
+  it('emits ISO window bounds and span so the hour strip can outline the ride window', () => {
+    const widget = buildWidgetSnapshot(snapshotFromForecast(makeForecastData()), 'fahrenheit');
+    // Today's window is 4 PM–7 PM UTC.
+    expect(widget?.windowSpan).toBe('4 PM–7 PM');
+    expect(widget?.windowStart).toBe('2026-09-23T16:00:00.000Z');
+    expect(widget?.windowEnd).toBe('2026-09-23T19:00:00.000Z');
+    // After sunset (upcoming[5] = 8 PM), window moves to tomorrow 7 AM–10 AM.
+    expect(widget?.upcoming[5]?.windowSpan).toBe('Tomorrow 7 AM–10 AM');
+    expect(widget?.upcoming[5]?.windowStart).toBe('2026-09-24T07:00:00.000Z');
+    expect(widget?.upcoming[5]?.windowEnd).toBe('2026-09-24T10:00:00.000Z');
+  });
+
+  it('omits window bounds on no-go forecasts', () => {
+    const data = makeForecastData();
+    const stormy: OpenMeteoData = {
+      ...data,
+      hourly: {
+        ...data.hourly,
+        precipitation_probability: data.hourly.time.map(() => 95),
+        precipitation: data.hourly.time.map(() => 5),
+        weather_code: data.hourly.time.map(() => 95),
+      },
+    };
+    const widget = buildWidgetSnapshot(snapshotFromForecast(stormy), 'fahrenheit');
+    expect(widget?.status).toBe('no');
+    expect(widget?.windowStart).toBeNull();
+    expect(widget?.windowEnd).toBeNull();
   });
 });

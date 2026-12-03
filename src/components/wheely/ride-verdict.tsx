@@ -9,6 +9,7 @@ import { useWheelyColors } from '@/hooks/use-theme';
 import {
   Fonts,
   PosterText,
+  Radius,
   Spacing,
   Type,
   WheelyTheme,
@@ -19,7 +20,8 @@ import { formatHourSpan } from '@/utils/timeFormat';
 import { scoreToStars } from '@/utils/starRating';
 import type { Condition, VerdictMessage } from '@/types/weather';
 import { formatIssuesAsSentence, formatVerdictDetail } from '@/domain';
-import { BrutalCard, StickerTag, brutalShadow, stickerFrame } from './primitives';
+import { withAlpha } from '@/utils/colors';
+import { BrutalCard, StickerTag } from './primitives';
 import { StarRating } from './star-rating';
 
 // The stickers land once Home's entrance has slapped the card down (its
@@ -87,7 +89,19 @@ function makeStyles(c: WheelyPalette) {
       paddingBottom: Spacing.four + Spacing.two,
       paddingHorizontal: Spacing.four,
     },
+    verdictRow: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      gap: Spacing.three,
+    },
+    statusBeacon: {
+      width: 5,
+      borderRadius: Radius.pill,
+      marginVertical: 2,
+    },
     textColumn: {
+      flex: 1,
+      minWidth: 0,
       gap: Spacing.one,
     },
     leadText: {
@@ -125,11 +139,18 @@ function formatRecommendedTime(
   rideWindow: { startHour: number; endHour: number; tomorrow?: boolean } | null | undefined,
   waiting: boolean,
   timing?: string | null,
+  ratedWindow?: { startHour: number; endHour: number; tomorrow?: boolean } | null,
 ): string | null {
-  if (!rideWindow) return null;
-  if (waiting && timing) return timing;
-  const timeLabel = rideWindow.tomorrow ? 'Tomorrow' : 'Best riding';
-  return `${timeLabel} · ${formatHourSpan(rideWindow.startHour, rideWindow.endHour)}`;
+  if (rideWindow) {
+    if (waiting && timing) return timing;
+    const timeLabel = rideWindow.tomorrow ? 'Tomorrow' : 'Best riding';
+    return `${timeLabel} · ${formatHourSpan(rideWindow.startHour, rideWindow.endHour)}`;
+  }
+  if (!timing && ratedWindow) {
+    const prefix = ratedWindow.tomorrow ? 'Tomorrow' : 'Rated window';
+    return `${prefix} · ${formatHourSpan(ratedWindow.startHour, ratedWindow.endHour)}`;
+  }
+  return null;
 }
 
 const BY_STATUS = {
@@ -147,8 +168,11 @@ export function RideVerdict({
   waiting = false,
   entrance = true,
   rideWindow,
+  ratedWindow,
 }: Readonly<{
   rideWindow?: { startHour: number; endHour: number; tomorrow?: boolean } | null;
+  /** The hours the verdict was rated over (used to label no-go windows cleanly). */
+  ratedWindow?: { startHour: number; endHour: number; tomorrow?: boolean } | null;
   status: VerdictStatus;
   /** The rating behind `status`; colors the card like the week list. Defaults per status. */
   condition?: Condition;
@@ -179,7 +203,7 @@ export function RideVerdict({
   const issuesSentence = formatIssuesAsSentence(message.issues);
   // Without a label the lead is the headline, so it isn't repeated below.
   const detailSentence = label ? formatVerdictDetail(status, message) : issuesSentence;
-  const recommendedTime = formatRecommendedTime(rideWindow, waiting, message.timing);
+  const recommendedTime = formatRecommendedTime(rideWindow, waiting, message.timing, ratedWindow);
   const hasBottomBadge = !recommendedTime && message.timing != null;
   const cardPaddingBottom = hasBottomBadge ? Spacing.four + Spacing.two : Spacing.four;
 
@@ -203,19 +227,14 @@ export function RideVerdict({
       {/* Top Floating Badge (Score) */}
       {score != null && scoreToStars(score) > 0 && (
         <View style={styles.badgeGroup}>
-          {/* The entrance animates `transform`, so the tilt lives on an inner
-              view: on the same view the animation overwrote it mid-entrance. */}
           <Animated.View
             entering={entrance ? ZoomIn.delay(STARS_POP_DELAY_MS).springify() : undefined}
           >
-            <StickerTag
-              tilt={1}
-              style={[styles.scoreTag, { backgroundColor: chrome.paper, ...stickerFrame(chrome) }]}
-            >
+            <StickerTag solidColor={meta.bg} style={styles.scoreTag}>
               <StarRating
                 rating={scoreToStars(score)}
-                color={chrome.ink}
-                emptyColor={chrome.border}
+                color={meta.ink}
+                emptyColor={withAlpha(meta.ink, 0.34)}
               />
             </StickerTag>
           </Animated.View>
@@ -224,34 +243,43 @@ export function RideVerdict({
 
       <BrutalCard
         variant="featured"
+        glassColorScheme={waiting ? undefined : 'light'}
         style={[
           styles.verdictCard,
           {
-            backgroundColor: meta.bg,
-            borderColor: chrome.border,
             paddingBottom: cardPaddingBottom,
-            ...brutalShadow(chrome.shadow, 6),
           },
         ]}
       >
-        <View style={styles.textColumn}>
-          <ThemedText
-            accessibilityHint={meta.defaultLabel}
-            style={[styles.leadText, { color: meta.ink }]}
-          >
-            {preventOrphans(headlineText)}
-          </ThemedText>
+        <View style={styles.verdictRow}>
+          <View
+            style={[styles.statusBeacon, { backgroundColor: meta.bg }]}
+            accessible={false}
+            importantForAccessibility="no"
+          />
+          <View style={styles.textColumn}>
+            <ThemedText
+              accessibilityHint={meta.defaultLabel}
+              style={[styles.leadText, { color: chrome.ink }]}
+            >
+              {preventOrphans(headlineText)}
+            </ThemedText>
 
-          {recommendedTime && (
-            <ThemedText style={[styles.timingTagText, { color: meta.ink, marginTop: Spacing.two }]}>
-              {preventOrphans(recommendedTime)}
-            </ThemedText>
-          )}
-          {detailSentence.length > 0 && (
-            <ThemedText style={[styles.issueSentenceText, { color: meta.ink }]}>
-              {preventOrphans(detailSentence)}
-            </ThemedText>
-          )}
+            {recommendedTime && (
+              <ThemedText
+                style={[styles.timingTagText, { color: chrome.ink, marginTop: Spacing.two }]}
+              >
+                {preventOrphans(recommendedTime)}
+              </ThemedText>
+            )}
+            {detailSentence.length > 0 && (
+              <ThemedText
+                style={[styles.issueSentenceText, { color: withAlpha(chrome.ink, 0.84) }]}
+              >
+                {preventOrphans(detailSentence)}
+              </ThemedText>
+            )}
+          </View>
         </View>
       </BrutalCard>
 
@@ -259,10 +287,7 @@ export function RideVerdict({
       {hasBottomBadge && (
         <View style={styles.bottomBadgeGroup}>
           <Animated.View entering={entrance ? FadeInDown.delay(TIMING_TAG_DELAY_MS) : undefined}>
-            <StickerTag
-              tilt={-1}
-              style={[styles.timingTag, { backgroundColor: chrome.paper, ...stickerFrame(chrome) }]}
-            >
+            <StickerTag glassColorScheme={waiting ? undefined : 'light'} style={styles.timingTag}>
               {Platform.OS === 'ios' ? (
                 <SymbolView name="clock.fill" size={14} tintColor={chrome.ink} />
               ) : (

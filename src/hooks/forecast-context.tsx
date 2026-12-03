@@ -26,7 +26,7 @@ export function ForecastProvider({ children }: Readonly<{ children: ReactNode }>
   const [latchedMock, setLatchedMock] = useState(paramMock);
   if (paramMock && paramMock !== latchedMock) setLatchedMock(paramMock);
   const forecast = useWeatherForecast(paramMock ?? latchedMock);
-  useWidgetSync(forecast.snapshot);
+  useWidgetSync(forecast.snapshot, forecast.savedLocation, forecast.pinnedLocations);
   return <ForecastContext.Provider value={forecast}>{children}</ForecastContext.Provider>;
 }
 

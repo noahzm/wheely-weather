@@ -7,8 +7,6 @@ import {
   type PressableProps,
   type StyleProp,
   type TextStyle,
-  type ViewProps,
-  type ViewStyle,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import {
@@ -24,7 +22,7 @@ import {
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 
 import { ThemedText } from '@/components/themed-text';
-import { useColorSchemeName, useWheelyColors } from '@/hooks/use-theme';
+import { useWheelyColors } from '@/hooks/use-theme';
 import {
   Fonts,
   LabelText,
@@ -33,7 +31,6 @@ import {
   Radius,
   Spacing,
   Type,
-  WheelyTheme,
   type WheelyPalette,
   FontWeightSemibold,
 } from '@/constants/theme';
@@ -192,69 +189,16 @@ export function brutalShadow(color: string, width: number, height = width) {
 
 const ButtonRadius = Radius.card;
 
-// ─── Stickers ────────────────────────────────────────────────────────────────
-// Two sticker shapes, one job each: the burst rates conditions, and the tilted
-// tag carries notes, times and the star score. Both share this outline and
-// hard shadow, and their text is regular weight.
-
-export const StickerOutlineWidth = 1.5;
-export const StickerShadowOffset = 2;
-
-/** The outline and offset shadow every sticker shares. */
-export function stickerFrame(c: WheelyPalette) {
-  return {
-    borderWidth: StickerOutlineWidth,
-    borderColor: c.border,
-    ...brutalShadow(c.shadow, StickerShadowOffset),
-  };
-}
-
-/** A square-cornered paper tag, tilted a degree or two as if stuck on by hand. */
-export function StickerTag({
-  children,
-  tilt = -1,
-  style,
-  ...accessibility
-}: Readonly<
-  { children: ReactNode; tilt?: number; style?: StyleProp<ViewStyle> } & Pick<
-    ViewProps,
-    'accessibilityRole' | 'accessibilityLabel'
-  >
->) {
-  const c = useWheelyColors();
-  return (
-    <View
-      {...accessibility}
-      style={[
-        stickerTagStyles.tag,
-        { backgroundColor: c.paper, ...stickerFrame(c), transform: [{ rotate: `${tilt}deg` }] },
-        style,
-      ]}
-    >
-      {children}
-    </View>
-  );
-}
-
-const stickerTagStyles = StyleSheet.create({
-  tag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-    borderRadius: Radius.none,
-    paddingHorizontal: Spacing.two + Spacing.half,
-    paddingVertical: Spacing.one,
-  },
-});
-
-export const CardBorderWidth = 2;
-
-/**
- * Concentric radius for edge-to-edge children that clip themselves inside a
- * BrutalCard: the card's radius minus its border width, so clipped content
- * follows the border's inner curve instead of poking past it at the corners.
- */
-export const CardInnerRadius = Radius.card - CardBorderWidth;
+// ─── Glass Pills & Cards ─────────────────────────────────────────────────────
+export {
+  BrutalCard,
+  CardBorderWidth,
+  CardInnerRadius,
+  StickerOutlineWidth,
+  StickerShadowOffset,
+  StickerTag,
+  stickerFrame,
+} from './glass-chrome';
 
 /** Shared pressed-state feedback opacity for every Pressable in the app. */
 export const PressedOpacity = 0.85;
@@ -302,7 +246,7 @@ export function makeButtonStyles(c: WheelyPalette) {
       justifyContent: 'center',
       gap: Spacing.two,
       borderRadius: ButtonRadius,
-      borderWidth: 2,
+      borderWidth: 1,
       borderColor: c.border,
       paddingHorizontal: Spacing.three,
       paddingVertical: Spacing.two,
@@ -666,7 +610,7 @@ export function ConditionPill({
     <View
       style={{
         alignSelf: 'flex-start',
-        borderRadius: Radius.none,
+        borderRadius: 6,
         backgroundColor: colors.bg,
         paddingHorizontal: 7,
         paddingVertical: 3,
@@ -683,60 +627,4 @@ export function ConditionPill({
       </ThemedText>
     </View>
   );
-}
-
-// ─── BrutalCard ──────────────────────────────────────────────────────────────
-
-function makeCardStyles(c: WheelyPalette) {
-  return StyleSheet.create({
-    featured: {
-      backgroundColor: c.paper,
-      borderWidth: CardBorderWidth,
-      borderColor: c.border,
-      borderRadius: ButtonRadius,
-      padding: Spacing.three,
-      ...brutalShadow(c.shadow, 6),
-      gap: Spacing.three,
-    },
-    standard: {
-      backgroundColor: c.paper,
-      borderWidth: CardBorderWidth,
-      borderColor: c.border,
-      borderRadius: ButtonRadius,
-      padding: Spacing.three,
-      ...brutalShadow(c.shadow, 3),
-      gap: Spacing.three,
-    },
-    subtle: {
-      backgroundColor: c.paper,
-      borderWidth: CardBorderWidth,
-      borderColor: c.border,
-      borderRadius: ButtonRadius,
-      padding: Spacing.three,
-    },
-  });
-}
-
-function useCardStyles() {
-  // Cards use the active scheme's paper surface (native grouped-list style):
-  // white cards on the gray page in light mode, elevated gray on black in dark.
-  const scheme = useColorSchemeName();
-  const styles = makeCardStyles(WheelyTheme[scheme]);
-  return { styles };
-}
-
-export function BrutalCard({
-  children,
-  small = false,
-  variant,
-  style,
-}: Readonly<{
-  children: ReactNode;
-  small?: boolean;
-  variant?: 'featured' | 'standard' | 'subtle';
-  style?: object;
-}>) {
-  const { styles } = useCardStyles();
-  const resolvedVariant = variant ?? (small ? 'subtle' : 'standard');
-  return <View style={[styles[resolvedVariant], style]}>{children}</View>;
 }

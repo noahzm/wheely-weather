@@ -51,7 +51,6 @@ const TIMELINE_LINE_TOP = Type.micro.lineHeight + Spacing.one + 2 + DOT_BOX / 2 
 const ICON_SIZE = 28;
 // Wide enough for "Before you go" to wrap as two words.
 const ZONE_LABEL_WIDTH = 62;
-const STICKER_TILTS = [-1.5, 1, -1, 1.5];
 
 const REASON_GLYPHS: Record<KitReason['kind'], { icon: IconComponent; sf: SFSymbol }> = {
   cold: { icon: Thermometer, sf: 'thermometer.medium' },
@@ -173,7 +172,7 @@ function makeRowStyles(c: WheelyPalette) {
       borderColor: c.divider,
     },
     shelfRow: {
-      backgroundColor: c.background,
+      backgroundColor: withAlpha(c.ink, 0.035),
     },
     zoneLabel: {
       width: ZONE_LABEL_WIDTH,
@@ -224,7 +223,6 @@ function makeRowStyles(c: WheelyPalette) {
       ...Type.micro,
     },
     timingSticker: {
-      backgroundColor: c.accent,
       paddingHorizontal: Spacing.two,
       paddingVertical: Spacing.half,
     },
@@ -357,7 +355,6 @@ function KitHeader({
 function KitItemRow({
   item,
   unit,
-  tilt,
   delay,
   animate,
   c,
@@ -365,7 +362,6 @@ function KitItemRow({
 }: Readonly<{
   item: KitPlanItem;
   unit: TempUnit;
-  tilt: number;
   delay: number;
   animate: boolean;
   c: WheelyPalette;
@@ -394,7 +390,7 @@ function KitItemRow({
               </View>
             )}
             {timing && (
-              <StickerTag tilt={tilt} style={styles.timingSticker}>
+              <StickerTag solidColor={c.accent} style={styles.timingSticker}>
                 <ThemedText style={styles.timingText}>{timing}</ThemedText>
               </StickerTag>
             )}
@@ -408,11 +404,11 @@ function KitItemRow({
 interface ZoneRowData {
   key: string;
   label: string;
-  items: { item: KitPlanItem; tilt: number; delay: number }[];
+  items: { item: KitPlanItem; delay: number }[];
   shelf: boolean;
 }
 
-/** The card's rows: body zones, then the shelves, each item with its sticker tilt and entry delay. */
+/** The card's rows: body zones, then the shelves, each item with its entry delay. */
 function buildRows(plan: ReturnType<typeof getKitPlan>): ZoneRowData[] {
   const groups = [
     ...plan.zones.map((zone) => ({
@@ -424,15 +420,13 @@ function buildRows(plan: ReturnType<typeof getKitPlan>): ZoneRowData[] {
     { key: 'pack', label: KIT_ZONE_LABELS.pack, items: plan.pack, shelf: true },
     { key: 'prep', label: KIT_ZONE_LABELS.prep, items: plan.prep, shelf: true },
   ].filter((group) => group.items.length > 0);
-  let stickers = 0;
   let delay = 0;
   const rows: ZoneRowData[] = [];
   for (const group of groups) {
     const items = [];
     for (const item of group.items) {
       delay += 30;
-      items.push({ item, tilt: STICKER_TILTS[stickers % STICKER_TILTS.length] ?? -1, delay });
-      if (item.timing) stickers += 1;
+      items.push({ item, delay });
     }
     rows.push({ ...group, items });
   }
@@ -496,13 +490,12 @@ export function KitGuide({
             <View key={row.key} style={[styles.zoneRow, divider, row.shelf && styles.shelfRow]}>
               <ThemedText style={styles.zoneLabel}>{row.label}</ThemedText>
               <View style={styles.zoneItems}>
-                {row.items.map(({ item, tilt, delay }) => (
+                {row.items.map(({ item, delay }) => (
                   <KitItemRow
                     // Remount on a rider-style switch so the new kit animates in.
                     key={`${mode}-${item.icon}-${item.label}`}
                     item={item}
                     unit={unit}
-                    tilt={tilt}
                     delay={delay}
                     animate={animateModeSwitch}
                     c={c}

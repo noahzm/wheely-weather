@@ -69,8 +69,9 @@ lighthouse-report.json
 # Claude Code local config (tool-generated, untracked by design)
 .claude/
 
-# App Store listing (holds App Review contact details)
+# App Store listing (holds App Review contact details) and local screenshots
 store.config.json
+app-store-screenshots/
 
 # Cloudflare Wrangler local state
 .wrangler/

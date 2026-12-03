@@ -5,6 +5,7 @@ import { Star } from './icons';
 
 import { useWheelyColors } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
+import { withAlpha } from '@/utils/colors';
 import { starFillAt, STAR_COUNT, type StarFill } from '@/utils/starRating';
 
 const styles = StyleSheet.create({
@@ -88,7 +89,7 @@ export function StarRating({
 }: Readonly<{ rating: number; size?: number; color?: string; emptyColor?: string }>) {
   const c = useWheelyColors();
   const starColor = color ?? c.ink;
-  const starEmptyColor = emptyColor ?? c.border;
+  const starEmptyColor = emptyColor ?? withAlpha(starColor, 0.32);
   const stars = Array.from({ length: STAR_COUNT }, (_, i) => starFillAt(i, rating));
   return (
     <View style={styles.row} accessible={true} accessibilityLabel={`${rating} out of 5 stars`}>

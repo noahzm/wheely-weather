@@ -1,7 +1,12 @@
 import {
   formatIssuesAsSentence,
+  formatKitReason,
+  formatKitTiming,
+  getKitPlan,
   getRideVerdict,
   getRideVerdictLabel,
+  type KitPlanItem,
+  type RideHours,
   type RideVerdict,
 } from '@/domain';
 import { applyAirQualityToToday } from '@/domain/air-quality';
@@ -9,12 +14,40 @@ import type { Thresholds } from '@/domain/constants';
 import { getVerdictSky, type Sky } from '@/domain/weather-codes';
 import type { ForecastSnapshot } from '@/services/forecastSnapshot';
 import { buildWeatherFromData, forecastFromHour } from '@/services/weatherParsing';
-import { DEFAULT_NIGHT_RIDING, DEFAULT_RIDE_DURATION, RIDE_DURATION_HOURS } from '@/types/settings';
+import {
+  DEFAULT_NIGHT_RIDING,
+  DEFAULT_RIDE_DURATION,
+  RIDE_DURATION_HOURS,
+  type GearMode,
+} from '@/types/settings';
 import type { Condition, RideStatus, Weather } from '@/types/weather';
 
 import { formatWidgetLocation } from '@/utils/locationTitle';
+import { scoreToStars } from '@/utils/starRating';
 import { formatTemperature, type TempUnit } from '@/utils/temperature';
+import { formatHourSpan } from '@/utils/timeFormat';
 import { weatherSfSymbol } from '@/utils/weatherSymbols';
+
+export type WidgetKitKind = 'wear' | 'pack' | 'prep';
+
+/** One clothing or gear item shown in the large home screen widget. */
+export interface WidgetKitItem {
+  label: string;
+  symbol: string;
+  kind: WidgetKitKind;
+  note?: string;
+}
+
+/** A pinned place offered in the widget's Edit Widget picker. */
+export interface WidgetPinnedPlace {
+  id: string;
+  name: string;
+}
+
+/** Stable identifier shared between pinned-place widgets and stored snapshots. */
+export function widgetPlaceId(coords: { lat: number; lon: number }): string {
+  return `${coords.lat.toFixed(4)},${coords.lon.toFixed(4)}`;
+}
 
 /** One verdict as the widget shows it. */
 interface WidgetVerdict {
@@ -23,12 +56,23 @@ interface WidgetVerdict {
   condition: Condition;
   headline: string;
   detail: string;
+  /** Shorter 1-line detail for the small widget, avoiding mid-word truncation. */
+  shortDetail: string;
+  /** 0–5 star rating matching the home screen's verdict sticker. */
+  stars: number;
   temperature: string;
   symbol: string;
   /** Bad now but good later today, so the widget uses the wait color. */
   waiting: boolean;
   /** The home screen's sky for this verdict, painted behind the widget; null keeps the plain page. */
   sky: Sky | null;
+  /** Human-readable span of the rated ride window ("2 PM–5 PM"), for the large widget's kit header. */
+  windowSpan: string | null;
+  /** Recommended ride window bounds (ISO 8601) for highlighting the medium/large hour strip. */
+  windowStart: string | null;
+  windowEnd: string | null;
+  /** Compact kit summary for the large widget. */
+  kit: WidgetKitItem[];
 }
 
 /** A verdict the widget switches to at `at` (ISO 8601). */
@@ -71,8 +115,94 @@ export const WIDGET_HOURS_AHEAD = 18;
 // Each projected verdict only inspects today and tomorrow (`getRideVerdict`).
 const WIDGET_PROJECTION_DAYS = 2;
 const HOUR_MS = 60 * 60 * 1000;
+const MAX_WIDGET_KIT_ITEMS = 5;
 
-/** The one line of reasoning a small widget has room for. */
+const KIT_SF_SYMBOLS: Readonly<Record<string, string>> = {
+  WoolCap: 'thermometer.snowflake',
+  Balaclava: 'thermometer.snowflake',
+  Glasses: 'sunglasses.fill',
+  CyclingGlasses: 'sunglasses.fill',
+  Gilet: 'wind',
+  Windbreaker: 'wind',
+  Jacket: 'wind',
+  Layers: 'wind',
+  Hand: 'hand.raised.fill',
+  CyclingGloves: 'hand.raised.fill',
+  Pants: 'figure.outdoor.cycle',
+  Shorts: 'figure.outdoor.cycle',
+  CasualShorts: 'figure.outdoor.cycle',
+  BibShorts: 'figure.outdoor.cycle',
+  BibTights: 'figure.outdoor.cycle',
+  KneeWarmers: 'figure.outdoor.cycle',
+  ShoeCovers: 'shoe.fill',
+  Footprints: 'shoe.fill',
+  Sunscreen: 'sun.max.fill',
+  RainJacket: 'umbrella.fill',
+  Umbrella: 'umbrella.fill',
+  CloudRain: 'umbrella.fill',
+  Wind: 'wind',
+  Sun: 'sun.max.fill',
+  Thermometer: 'thermometer.medium',
+  Snowflake: 'snowflake',
+};
+
+function kitSfSymbol(icon: string, kind: WidgetKitKind): string {
+  const mapped = KIT_SF_SYMBOLS[icon];
+  if (mapped) return mapped;
+  if (kind === 'pack') return 'umbrella.fill';
+  if (kind === 'prep') return 'sun.max.fill';
+  return 'tshirt.fill';
+}
+
+function toWidgetKitItem(
+  item: KitPlanItem,
+  kind: WidgetKitKind,
+  tempUnit: TempUnit,
+): WidgetKitItem {
+  let note: string | undefined;
+  if (item.timing) note = formatKitTiming(item.timing);
+  else if (item.reason) note = formatKitReason(item.reason, tempUnit);
+  return {
+    label: item.label,
+    symbol: kitSfSymbol(item.icon, kind),
+    kind,
+    ...(note ? { note } : {}),
+  };
+}
+
+function buildWidgetKit(
+  weather: Weather,
+  verdict: RideVerdict,
+  options: {
+    thresholds: Thresholds;
+    tempUnit: TempUnit;
+    gearMode: GearMode;
+    windowHours?: number;
+  },
+): WidgetKitItem[] {
+  const rideHours: RideHours | null = verdict.window
+    ? { ...verdict.window, tomorrow: verdict.when === 'tomorrow' }
+    : null;
+  const plan = getKitPlan(
+    weather,
+    options.gearMode,
+    rideHours,
+    options.thresholds,
+    options.windowHours,
+  );
+  const pack = plan.pack.map((item) => toWidgetKitItem(item, 'pack', options.tempUnit));
+  const prep = plan.prep.map((item) => toWidgetKitItem(item, 'prep', options.tempUnit));
+  const worn = plan.zones.flatMap((zone) =>
+    zone.items.map((item) => toWidgetKitItem(item, 'wear', options.tempUnit)),
+  );
+  // Reserve room for pack/prep essentials so rain gear and sunscreen aren't
+  // crowded out by multi-layer cold kits.
+  const extras = [...pack.slice(0, 1), ...prep.slice(0, 1)];
+  const wornBudget = Math.max(0, MAX_WIDGET_KIT_ITEMS - extras.length);
+  return [...worn.slice(0, wornBudget), ...extras].slice(0, MAX_WIDGET_KIT_ITEMS);
+}
+
+/** The one line of reasoning a widget has room for. */
 function widgetDetail(verdict: RideVerdict): string {
   const { status, message, rated } = verdict;
   // Waiting, the headline already says when ("Wait till 2 PM"), so the line
@@ -86,19 +216,73 @@ function widgetDetail(verdict: RideVerdict): string {
     : formatIssuesAsSentence(message.issues) || message.lead;
 }
 
-function buildVerdict(
+/** Shorter detail for the small widget so 2-line headlines don't truncate numbers. */
+function widgetShortDetail(verdict: RideVerdict): string {
+  const { status, message, rated } = verdict;
+  if (message.now) return message.now;
+  if (message.timing) return message.timing;
+  if (status === 'yes') return rated.condition;
+  const primary = message.issues[0];
+  return primary ?? message.lead;
+}
+
+function localDateKey(date: Date | string | undefined): string | null {
+  if (!date) return null;
+  if (typeof date === 'string') return date.slice(0, 10);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function windowBoundsIso(
   weather: Weather,
-  location: string,
-  thresholds: Thresholds,
-  tempUnit: TempUnit,
-): WidgetVerdict {
-  const verdict = getRideVerdict(weather, thresholds, tempUnit);
+  verdict: RideVerdict,
+  utcOffsetSeconds: number | undefined,
+): { windowStart: string | null; windowEnd: string | null } {
+  if (verdict.status === 'no' || !verdict.window || utcOffsetSeconds == null) {
+    return { windowStart: null, windowEnd: null };
+  }
+  const day = verdict.when === 'tomorrow' ? weather.daily[1] : weather.daily[0];
+  const dateStr = localDateKey(day?.date);
+  if (!dateStr) return { windowStart: null, windowEnd: null };
+  const midnightMs = Date.parse(`${dateStr}T00:00:00Z`);
+  if (!Number.isFinite(midnightMs)) return { windowStart: null, windowEnd: null };
+  const { startHour, endHour } = verdict.window;
+  const adjustedEnd = endHour <= startHour ? endHour + 24 : endHour;
+  const offsetMs = utcOffsetSeconds * 1000;
+  return {
+    windowStart: new Date(midnightMs + startHour * HOUR_MS - offsetMs).toISOString(),
+    windowEnd: new Date(midnightMs + adjustedEnd * HOUR_MS - offsetMs).toISOString(),
+  };
+}
+
+function formatWindowSpan(verdict: RideVerdict): string | null {
+  if (!verdict.window) return null;
+  const span = formatHourSpan(verdict.window.startHour, verdict.window.endHour);
+  return verdict.when === 'tomorrow' ? `Tomorrow ${span}` : span;
+}
+
+interface BuildVerdictOptions {
+  location: string;
+  thresholds: Thresholds;
+  tempUnit: TempUnit;
+  gearMode: GearMode;
+  windowHours?: number;
+  utcOffsetSeconds?: number;
+}
+
+function buildVerdict(weather: Weather, options: BuildVerdictOptions): WidgetVerdict {
+  const verdict = getRideVerdict(weather, options.thresholds, options.tempUnit);
+  const { windowStart, windowEnd } = windowBoundsIso(weather, verdict, options.utcOffsetSeconds);
   return {
     status: verdict.status,
     condition: verdict.condition,
-    headline: getRideVerdictLabel(verdict, location),
+    headline: getRideVerdictLabel(verdict, options.location),
     detail: widgetDetail(verdict),
-    temperature: formatTemperature(weather.temperature, tempUnit),
+    shortDetail: widgetShortDetail(verdict),
+    stars: scoreToStars(verdict.score),
+    temperature: formatTemperature(weather.temperature, options.tempUnit),
     symbol: weatherSfSymbol(verdict.weatherCode),
     waiting: verdict.when === 'wait',
     sky: getVerdictSky(
@@ -106,8 +290,12 @@ function buildVerdict(
       verdict.when === 'wait',
       verdict.weatherCode,
       verdict.rated,
-      thresholds,
+      options.thresholds,
     ),
+    windowSpan: formatWindowSpan(verdict),
+    windowStart,
+    windowEnd,
+    kit: buildWidgetKit(weather, verdict, options),
   };
 }
 
@@ -167,18 +355,28 @@ export function upcomingForecasts(
 export function buildWidgetSnapshot(
   snapshot: ForecastSnapshot,
   tempUnit: TempUnit,
+  gearMode: GearMode = 'casual',
 ): WidgetSnapshot | null {
   if (snapshot.mockScenario) return null;
   const { weather, location } = snapshot;
   const { thresholds } = snapshot.acclimatization;
+  const windowHours = RIDE_DURATION_HOURS[snapshot.rideDuration ?? DEFAULT_RIDE_DURATION];
+  const options: BuildVerdictOptions = {
+    location,
+    thresholds,
+    tempUnit,
+    gearMode,
+    windowHours,
+    utcOffsetSeconds: snapshot.forecastData?.utc_offset_seconds,
+  };
   return {
-    ...buildVerdict(weather, location, thresholds, tempUnit),
+    ...buildVerdict(weather, options),
     location: formatWidgetLocation(location),
     isCurrentLocation: snapshot.isDeviceLocation,
     updatedAt: snapshot.lastUpdated.toISOString(),
     upcoming: upcomingForecasts(snapshot).map(({ at, weather: later }) => ({
       at: at.toISOString(),
-      ...buildVerdict(later, location, thresholds, tempUnit),
+      ...buildVerdict(later, options),
       // The forecast's first hour is the one starting at `at`.
       hourCondition: later.hourly[0]?.condition ?? null,
     })),

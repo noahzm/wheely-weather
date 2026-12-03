@@ -60,7 +60,7 @@ export async function refreshWidgetInBackground(
     settings.tempUnit === 'auto'
       ? (getLocales()[0].temperatureUnit ?? 'fahrenheit')
       : settings.tempUnit;
-  const widget = buildWidgetSnapshot(complete, tempUnit);
+  const widget = buildWidgetSnapshot(complete, tempUnit, settings.gearMode);
   if (widget) publishWidgetSnapshot(widget);
   return 'refreshed';
 }

@@ -121,11 +121,18 @@ export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKe
     activeRideDuration,
   ].join('|');
   const [selectedHourlyIdx, setSelectedHourlyIdx] = useState<number | null>(null);
+  const [resetCount, setResetCount] = useState(0);
   const [shownSelectionKey, setShownSelectionKey] = useState(selectionKey);
   if (shownSelectionKey !== selectionKey) {
     setShownSelectionKey(selectionKey);
     setSelectedHourlyIdx(null);
   }
+  const isCustomSelection = selectedHourlyIdx !== null;
+  const resetSelection = () => {
+    setSelectedHourlyIdx(null);
+    setResetCount((count) => count + 1);
+  };
+  const resetLabel = openingIdx === nowIdx ? 'Back to now' : 'Back to best';
 
   const windowHours = RIDE_DURATION_HOURS[activeRideDuration];
   const customRideHours =
@@ -160,7 +167,10 @@ export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKe
     activeDaylightWarning,
     activeSpecs,
     hourlyChart,
-    selectionKey,
+    selectionKey: `${selectionKey}|${resetCount}`,
     setSelectedHourlyIdx,
+    isCustomSelection,
+    resetSelection,
+    resetLabel,
   };
 }

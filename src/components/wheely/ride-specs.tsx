@@ -79,9 +79,13 @@ function windQualifier(weather: Weather, formatWind: (mph: number) => string): s
   if (weather.windGust != null && Math.round(weather.windGust) > Math.round(weather.windSpeed)) {
     parts.push(`gusts ${formatWind(weather.windGust)}`);
   }
-  // Each part holds together, so a narrow cell wraps at the dot rather than
-  // leaving "mph" alone on the last line.
-  return parts.length > 0 ? parts.map((part) => part.replaceAll(' ', '\u00A0')).join(' · ') : null;
+  // Glue "from SW" and number+unit ("11 mph"), while letting "gusts" break
+  // cleanly onto the second line so compact cells never orphan "mph" alone.
+  return parts.length > 0
+    ? parts
+        .map((part) => part.replace(/^from /, 'from\u00A0').replace(/ (\S+)$/, '\u00A0$1'))
+        .join(' · ')
+    : null;
 }
 
 const HOLDS_RIDE_BACK: ReadonlySet<Condition> = new Set(['marginal', 'poor', 'bad']);
@@ -371,7 +375,7 @@ function MetricCell({
         <View style={styles.metricFooter}>
           {!!qualifier && (
             <ThemedText style={[styles.muted, isSelected && { color: c.accentInk }]}>
-              {compact ? qualifier.replaceAll('\u00A0', ' ') : qualifier}
+              {qualifier}
             </ThemedText>
           )}
           {showChip && (
@@ -554,7 +558,9 @@ export function RideSpecs({
             <ThemedText style={styles.muted}>
               {moreOpen ? 'Fewer weather details' : 'More weather details'}
             </ThemedText>
-            {!!concerns && <ThemedText style={styles.muted}>{concerns}</ThemedText>}
+            <ThemedText style={styles.muted}>
+              {concerns || 'Tap any metric for rider tips'}
+            </ThemedText>
           </View>
           <PlatformIcon
             icon={ChevronDown}

@@ -1,3 +1,4 @@
+import AppIntents
 import os
 import SwiftUI
 import WidgetKit
@@ -8,6 +9,14 @@ import WidgetKit
 // src/services/widgetSnapshot.ts. The layouts live in WidgetViews.swift, the
 // painted sky in WidgetScene.swift and the app's colors and type in
 // WidgetTheme.swift.
+
+struct WidgetKitItemPayload: Decodable {
+  let label: String
+  let symbol: String
+  let kind: String
+  let note: String?
+}
+
 struct Verdict: Decodable {
   let status: String
   // The five-level rating (good…bad) behind `status`, so the widget's color
@@ -15,20 +24,26 @@ struct Verdict: Decodable {
   let condition: String?
   let headline: String
   let detail: String
+  let shortDetail: String?
+  let stars: Double?
   let temperature: String
   let symbol: String
   // Bad now, good later today: shown in the accent pink. Optional like above.
   let waiting: Bool?
   // The home screen's sky (`SceneSky`); null while waiting. Optional like above.
   let sky: String?
+  let windowSpan: String?
+  let windowStart: Date?
+  let windowEnd: Date?
+  let kit: [WidgetKitItemPayload]?
 }
 
 /// A verdict the app rated ahead of time, shown from `at` on.
 struct UpcomingVerdict: Decodable {
   let at: Date
   let verdict: Verdict
-  // The hour rated on its own, for the medium widget's hour strip. Optional
-  // so older payloads still decode.
+  // The hour rated on its own, for the medium/large widget's hour strip.
+  // Optional so older payloads still decode.
   let hourCondition: String?
 
   private enum CodingKeys: String, CodingKey { case at, hourCondition }
@@ -70,7 +85,7 @@ struct WidgetSnapshot: Decodable {
     upcoming?.last(where: { $0.at <= date })?.verdict ?? verdict
   }
 
-  /// Future hourly verdicts after `date`, for the medium widget's strip.
+  /// Future hourly verdicts after `date`, for the medium/large widget's strip.
   func upcoming(after date: Date, limit: Int) -> [UpcomingVerdict] {
     Array((upcoming ?? []).filter { $0.at > date }.prefix(limit))
   }
@@ -83,16 +98,19 @@ struct WidgetSnapshot: Decodable {
   }
 }
 
+struct StoredPinnedPlace: Decodable {
+  let id: String
+  let name: String
+}
+
 enum SnapshotStore {
   static let appGroup = "group.app.wheelyweather"
   static let key = "widgetSnapshot"
+  static let pinnedPlacesKey = "widgetPinnedPlaces"
+  static let placeSnapshotPrefix = "widgetPlace:"
   private static let logger = Logger(subsystem: "app.wheelyweather.widget", category: "SnapshotStore")
 
-  static func load() -> WidgetSnapshot? {
-    guard
-      let json = UserDefaults(suiteName: appGroup)?.string(forKey: key),
-      let data = json.data(using: .utf8)
-    else { return nil }
+  private static func makeDecoder() -> JSONDecoder {
     let decoder = JSONDecoder()
     // JS `toISOString()` includes milliseconds, which `.iso8601` rejects.
     let formatter = ISO8601DateFormatter()
@@ -105,44 +123,111 @@ enum SnapshotStore {
       }
       return date
     }
+    return decoder
+  }
+
+  static func load(placeId: String? = nil) -> WidgetSnapshot? {
+    let storageKey = placeId.map { "\(placeSnapshotPrefix)\($0)" } ?? key
+    guard
+      let json = UserDefaults(suiteName: appGroup)?.string(forKey: storageKey),
+      let data = json.data(using: .utf8)
+    else { return nil }
     do {
-      return try decoder.decode(WidgetSnapshot.self, from: data)
+      return try makeDecoder().decode(WidgetSnapshot.self, from: data)
     } catch {
       logger.error("Failed to decode widget snapshot: \(error.localizedDescription, privacy: .public)")
       return nil
     }
   }
+
+  static func loadPinnedPlaces() -> [StoredPinnedPlace] {
+    guard
+      let json = UserDefaults(suiteName: appGroup)?.string(forKey: pinnedPlacesKey),
+      let data = json.data(using: .utf8)
+    else { return [] }
+    return (try? JSONDecoder().decode([StoredPinnedPlace].self, from: data)) ?? []
+  }
 }
+
+// ─── Configurable City (AppIntents) ──────────────────────────────────────────
+
+struct WidgetPlaceEntity: AppEntity {
+  let id: String
+  let name: String
+
+  static var typeDisplayRepresentation: TypeDisplayRepresentation { "Location" }
+  static var defaultQuery = WidgetPlaceQuery()
+
+  var displayRepresentation: DisplayRepresentation {
+    DisplayRepresentation(title: "\(name)")
+  }
+}
+
+struct WidgetPlaceQuery: EntityQuery {
+  func entities(for identifiers: [String]) async throws -> [WidgetPlaceEntity] {
+    let places = SnapshotStore.loadPinnedPlaces()
+    return identifiers.compactMap { id in
+      guard let match = places.first(where: { $0.id == id }) else { return nil }
+      return WidgetPlaceEntity(id: match.id, name: match.name)
+    }
+  }
+
+  func suggestedEntities() async throws -> [WidgetPlaceEntity] {
+    SnapshotStore.loadPinnedPlaces().map { WidgetPlaceEntity(id: $0.id, name: $0.name) }
+  }
+
+  func defaultResult() async -> WidgetPlaceEntity? { nil }
+}
+
+struct SelectLocationIntent: WidgetConfigurationIntent {
+  static var title: LocalizedStringResource = "Ride Location"
+  static var description = IntentDescription(
+    "Choose a pinned city, or leave empty to follow the place you’re viewing in the app."
+  )
+
+  @Parameter(title: "Location")
+  var place: WidgetPlaceEntity?
+}
+
+// ─── Timeline ────────────────────────────────────────────────────────────────
 
 struct VerdictEntry: TimelineEntry {
   let date: Date
   let snapshot: WidgetSnapshot?
+  /// Configured pinned place name when its snapshot hasn't loaded yet.
+  let configuredPlaceName: String?
   /// Past the last verdict: shown gray, with the fetch time instead.
   let isStale: Bool
-  /// The forecast is a while old: the footer says when it's from.
+  /// The forecast is a while old: the header says when it's from.
   let isOldForecast: Bool
 }
 
-struct VerdictProvider: TimelineProvider {
+struct VerdictProvider: AppIntentTimelineProvider {
   // A fetch-time verdict describes conditions then; past this, a payload with
   // no upcoming verdicts stops presenting it as current, and one with them
   // says the forecast is from earlier.
   static let staleAfter: TimeInterval = 3 * 60 * 60
 
   func placeholder(in context: Context) -> VerdictEntry {
-    VerdictEntry(date: .now, snapshot: nil, isStale: false, isOldForecast: false)
+    VerdictEntry(
+      date: .now, snapshot: nil, configuredPlaceName: nil, isStale: false, isOldForecast: false)
   }
 
-  func getSnapshot(in context: Context, completion: @escaping (VerdictEntry) -> Void) {
-    completion(entry(at: .now, snapshot: SnapshotStore.load()))
+  func snapshot(for configuration: SelectLocationIntent, in context: Context) async -> VerdictEntry {
+    let place = configuration.place
+    return entry(at: .now, snapshot: SnapshotStore.load(placeId: place?.id), placeName: place?.name)
   }
 
   // The app reloads the timeline whenever it writes a new verdict, so the only
   // scheduled changes are the upcoming verdicts, the forecast aging, and the
   // stale look once the verdicts run out.
-  func getTimeline(in context: Context, completion: @escaping (Timeline<VerdictEntry>) -> Void) {
-    let snapshot = SnapshotStore.load()
-    var entries = [entry(at: .now, snapshot: snapshot)]
+  func timeline(
+    for configuration: SelectLocationIntent,
+    in context: Context
+  ) async -> Timeline<VerdictEntry> {
+    let place = configuration.place
+    let snapshot = SnapshotStore.load(placeId: place?.id)
+    var entries = [entry(at: .now, snapshot: snapshot, placeName: place?.name)]
     if let snapshot {
       let changes =
         (snapshot.upcoming ?? []).map(\.at) + [
@@ -150,22 +235,29 @@ struct VerdictProvider: TimelineProvider {
           snapshot.coveredUntil,
         ]
       for date in Set(changes).filter({ $0 > .now }).sorted() {
-        entries.append(entry(at: date, snapshot: snapshot))
+        entries.append(entry(at: date, snapshot: snapshot, placeName: place?.name))
       }
     }
-    completion(Timeline(entries: entries, policy: .never))
+    return Timeline(entries: entries, policy: .never)
   }
 
-  private func entry(at date: Date, snapshot: WidgetSnapshot?) -> VerdictEntry {
+  private func entry(
+    at date: Date,
+    snapshot: WidgetSnapshot?,
+    placeName: String?
+  ) -> VerdictEntry {
     VerdictEntry(
       date: date,
       snapshot: snapshot,
+      configuredPlaceName: placeName,
       isStale: snapshot.map { date >= $0.coveredUntil } ?? false,
       isOldForecast: snapshot.map { date.timeIntervalSince($0.updatedAt) >= Self.staleAfter }
         ?? false
     )
   }
 }
+
+// ─── Root View ───────────────────────────────────────────────────────────────
 
 struct WheelyWidgetView: View {
   let entry: VerdictEntry
@@ -209,15 +301,18 @@ struct WheelyWidgetView: View {
       let display = display(for: snapshot)
       let look = self.look.over(display.sky)
       Group {
-        if family == .systemMedium {
+        switch family {
+        case .systemLarge:
+          LargeVerdictView(display: display, look: look)
+        case .systemMedium:
           MediumVerdictView(display: display, look: look)
-        } else {
+        default:
           SmallVerdictView(display: display, look: look)
         }
       }
       .containerBackground(for: .widget) { background(display.sky) }
     } else {
-      EmptyVerdictView(look: look.over(.clear))
+      EmptyVerdictView(look: look.over(.clear), placeName: entry.configuredPlaceName)
         .containerBackground(for: .widget) { background(.clear) }
     }
   }
@@ -226,9 +321,17 @@ struct WheelyWidgetView: View {
   @ViewBuilder
   private func background(_ sky: SceneSky?) -> some View {
     if let sky {
-      SceneBackdrop(sky: sky)
+      SceneBackdrop(sky: sky, horizon: skyHorizon)
     } else {
       look.palette.background
+    }
+  }
+
+  private var skyHorizon: CGFloat {
+    switch family {
+    case .systemLarge: return 0.34
+    case .systemMedium: return 0.49
+    default: return 0.56
     }
   }
 
@@ -237,34 +340,10 @@ struct WheelyWidgetView: View {
   @ViewBuilder
   private var rectangularContent: some View {
     if let snapshot = entry.snapshot {
-      let verdict = snapshot.verdict(at: entry.date)
-      VStack(alignment: .leading, spacing: 0) {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-          Image(systemName: statusSymbol(verdict))
-            .font(.system(size: 13, weight: .bold))
-            .accessibilityHidden(true)
-          Text(keepTogether(verdict.headline))
-            .font(WidgetType.poster(17))
-            .textCase(.uppercase)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-          Spacer(minLength: 4)
-          Text(verdict.temperature)
-            .font(WidgetType.posterLight(17))
-        }
-        .widgetAccentable()
-        Text(keepTogether(verdict.detail))
-          .font(.caption)
-          .lineLimit(1)
-        PlaceLabel(place: placeLine(snapshot), plain: true)
-          .font(.caption2)
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      RectangularVerdictView(display: display(for: snapshot))
     } else {
       VStack(alignment: .leading, spacing: 2) {
-        Label("Wheely Weather", systemImage: "bicycle")
+        Label(entry.configuredPlaceName ?? "Wheely Weather", systemImage: "bicycle")
           .font(WidgetType.poster(17))
           .textCase(.uppercase)
         Text("Open app to load ride verdict")
@@ -275,22 +354,13 @@ struct WheelyWidgetView: View {
     }
   }
 
+  @ViewBuilder
   private var circularContent: some View {
-    ZStack {
-      AccessoryWidgetBackground()
-      if let snapshot = entry.snapshot {
-        let verdict = snapshot.verdict(at: entry.date)
-        VStack(spacing: 0) {
-          Image(systemName: statusSymbol(verdict))
-            .font(.caption.weight(.bold))
-            .widgetAccentable()
-          Text(verdict.temperature)
-            .font(WidgetType.posterLight(20))
-            .minimumScaleFactor(0.7)
-          Image(systemName: verdict.symbol)
-            .font(.caption2)
-        }
-      } else {
+    if let snapshot = entry.snapshot {
+      CircularVerdictView(display: display(for: snapshot))
+    } else {
+      ZStack {
+        AccessoryWidgetBackground()
         Image(systemName: "bicycle")
           .font(.title3)
       }
@@ -304,25 +374,42 @@ struct WheelyWidgetView: View {
     let waiting = verdict.waiting == true
     // A payload from before skies were sent paints the home screen's fallback.
     let sky = verdict.sky.flatMap(SceneSky.init(rawValue:)) ?? .fallback(status: verdict.status)
+    let detail = keepTogether(verdict.detail)
+    let shortDetail = keepTogether(verdict.shortDetail ?? verdict.detail)
     return VerdictDisplay(
       headline: keepTogether(verdict.headline),
-      detail: keepTogether(verdict.detail),
+      detail: detail,
+      shortDetail: shortDetail,
+      stars: verdict.stars,
       temperature: verdict.temperature,
       statusSymbol: statusSymbol(verdict),
-      place: placeLine(snapshot),
+      weatherSymbol: verdict.symbol,
+      placeName: snapshot.location,
+      isCurrentLocation: snapshot.isCurrentLocation == true,
+      updatedAt: snapshot.updatedAt,
+      isStale: entry.isStale,
+      isOldForecast: entry.isOldForecast,
       fill: entry.isStale ? nil : statusColor(verdict),
       sky: entry.isStale || waiting ? nil : sky,
+      windowSpan: verdict.windowSpan.map(keepTogether),
       hours: snapshot.upcoming(after: entry.date, limit: 6).map { item in
-        VerdictDisplay.Hour(at: item.at, condition: item.hourCondition)
+        let inWindow: Bool =
+          if let start = verdict.windowStart, let end = verdict.windowEnd {
+            item.at >= start && item.at < end
+          } else {
+            false
+          }
+        return VerdictDisplay.Hour(at: item.at, condition: item.hourCondition, inWindow: inWindow)
+      },
+      kit: (verdict.kit ?? []).map { item in
+        VerdictDisplay.KitItem(
+          label: item.label,
+          symbol: item.symbol,
+          kind: item.kind,
+          note: item.note.map(keepTogether)
+        )
       }
     )
-  }
-
-  private func placeLine(_ snapshot: WidgetSnapshot) -> VerdictDisplay.PlaceLine {
-    if entry.isStale { return .updated(snapshot.updatedAt) }
-    // Hours on, the verdicts are still the morning's forecast; say so.
-    if entry.isOldForecast { return .asOf(snapshot.updatedAt) }
-    return .place(snapshot.location, isCurrentLocation: snapshot.isCurrentLocation == true)
   }
 
   private func statusSymbol(_ verdict: Verdict) -> String {
@@ -358,16 +445,18 @@ struct WheelyWidget: Widget {
   let kind = "WheelyWidget"
 
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: kind, provider: VerdictProvider()) { entry in
+    AppIntentConfiguration(kind: kind, intent: SelectLocationIntent.self, provider: VerdictProvider()) {
+      entry in
       WheelyWidgetView(entry: entry)
     }
     .configurationDisplayName("Ride Verdict")
     // The home screen sizes set their own margins, so the sky reaches the edges.
     .contentMarginsDisabled()
-    .description("Today’s ride verdict for the place you’re viewing in the app.")
+    .description("Today’s ride verdict, hourly outlook, and kit for your active or pinned city.")
     .supportedFamilies([
       .systemSmall,
       .systemMedium,
+      .systemLarge,
       .accessoryRectangular,
       .accessoryCircular,
     ])

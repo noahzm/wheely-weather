@@ -34,8 +34,8 @@ struct Palette {
     paper: .white,
     ink: .black,
     mutedInk: Color(hex: 0x3A3A3C),
-    border: .black,
-    divider: .black,
+    border: Color(hex: 0xC7C7CC),
+    divider: Color(hex: 0xD1D1D6),
     shadow: .black
   )
 
@@ -84,6 +84,18 @@ enum RideColor {
     case "marginal": return 0.6
     case "poor": return 0.4
     default: return 0.25
+    }
+  }
+
+  /// Stepped bar height for Tinted and Clear home screens (where color is
+  /// removed), so `good` and `fair` read distinctly at a glance.
+  static func barHeight(_ condition: String?) -> CGFloat {
+    switch condition {
+    case "good": return 8
+    case "fair": return 6.5
+    case "marginal": return 5
+    case "poor": return 3.5
+    default: return 2.5
     }
   }
 }

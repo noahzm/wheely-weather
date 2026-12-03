@@ -115,7 +115,7 @@ function HazardStripe({ extreme }: Readonly<{ extreme?: boolean }>) {
           <Rect width="100%" height={10} fill={`url(#${patternId})`} />
         </Svg>
       </View>
-      <View style={{ height: 2, backgroundColor: c.ink }} />
+      <View style={{ height: 1, backgroundColor: withAlpha(c.ink, 0.14) }} />
     </>
   );
 }

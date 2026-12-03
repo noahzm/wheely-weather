@@ -77,11 +77,23 @@ private enum SceneColor {
   static let snowHillsBottom = Color(hex: 0xB8C2DA)
 }
 
-/// Text on the sky: the light palette's inks in both color schemes, since the
-/// scene stays in daylight.
+/// Text on the sky: dark ink on bright daylight skies, and crisp light ink on
+/// dark storm skies so small place labels hold strong contrast.
 enum SceneInk {
   static let ink = Palette.light.ink
   static let muted = Palette.light.mutedInk
+
+  static func primary(for sky: SceneSky?) -> Color {
+    sky == .storm ? .white : ink
+  }
+
+  static func secondary(for sky: SceneSky?) -> Color {
+    switch sky {
+    case .storm: return .white.opacity(0.88)
+    case .rain, .drizzle, .overcast: return ink
+    default: return muted
+    }
+  }
 }
 
 private struct SkyPalette {
@@ -205,7 +217,6 @@ struct SceneBackdrop: View {
         let wet = sky == .rain || sky == .drizzle || sky == .storm
         SceneRoad(ground: ground)
           .fill(wet ? SceneColor.wetRoad : SceneColor.road)
-          .mask(alignment: .top) { Rectangle().frame(height: ground + 14) }
         Path { path in
           let w = size.width
           func point(_ x: CGFloat, _ dy: CGFloat) -> CGPoint {
@@ -221,6 +232,11 @@ struct SceneBackdrop: View {
           path.addLine(to: point(0.426, 1.4))
           path.addLine(to: point(0.395, 1.4))
           path.closeSubpath()
+          path.move(to: point(0.354, 15.5))
+          path.addLine(to: point(0.391, 15.5))
+          path.addLine(to: point(0.352, 35.0))
+          path.addLine(to: point(0.304, 35.0))
+          path.closeSubpath()
         }
         .fill(SceneColor.roadMarking)
         .opacity(wet ? 0.8 : 1)
@@ -229,8 +245,8 @@ struct SceneBackdrop: View {
             let w = size.width
             path.move(to: CGPoint(x: w * 0.492, y: ground - 19.2))
             path.addQuadCurve(
-              to: CGPoint(x: w * 0.425, y: ground - 1.2),
-              control: CGPoint(x: w * 0.465, y: ground - 10.8))
+              to: CGPoint(x: w * 0.39, y: ground + 14.0),
+              control: CGPoint(x: w * 0.455, y: ground - 3.0))
           }
           .stroke(SceneColor.roadReflection.opacity(0.2), lineWidth: 2)
         }
@@ -269,7 +285,8 @@ private struct Hills: Shape {
   }
 }
 
-/// The same widening bend as the app, visible above the verdict's foreground card.
+/// The same widening bend as the app, extending cleanly behind the verdict card
+/// across small, medium, and large widget heights without poking past its bottom.
 private struct SceneRoad: Shape {
   let ground: CGFloat
 
@@ -281,7 +298,9 @@ private struct SceneRoad: Shape {
     var path = Path()
     path.move(to: point(0.488, -44))
     path.addCurve(to: point(0.23, 10), control1: point(0.445, -26), control2: point(0.345, -8))
-    path.addLine(to: point(0.55, 10))
+    path.addCurve(to: point(0.09, 54), control1: point(0.17, 22), control2: point(0.12, 38))
+    path.addLine(to: point(0.585, 54))
+    path.addCurve(to: point(0.55, 10), control1: point(0.575, 38), control2: point(0.562, 22))
     path.addCurve(to: point(0.512, -44), control1: point(0.535, -8), control2: point(0.525, -26))
     path.closeSubpath()
     return path
@@ -296,9 +315,11 @@ private struct SkyArt: View {
   let ground: CGFloat
 
   var body: some View {
-    let k = size.height / 170
+    // Scale to the sky band rather than the whole height so Large widgets
+    // don't blow up the sun and clouds to 2.25x and sink them into the hills.
+    let k = min(size.height / 170, 1.32)
     let w = size.width
-    let wide = w > size.height * 1.5
+    let wide = w > size.height * 1.5 || w > 300
     ZStack(alignment: .topLeading) {
       switch sky {
       case .heat:

@@ -3,7 +3,6 @@ import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, {
   Circle,
-  ClipPath,
   Defs,
   G,
   LinearGradient,
@@ -437,26 +436,45 @@ function Hills({
           <Stop offset={0} stopColor={palette.hillsTop} />
           <Stop offset={1} stopColor={palette.hillsBottom} />
         </LinearGradient>
-        <ClipPath id={`${id}roadClip`}>
-          <Rect width={width} height={y(10)} />
-        </ClipPath>
       </Defs>
       <Path d={hills} fill={`url(#${id})`} />
-      {/* Both edges widen continuously from the horizon saddle; horizontal
-          tangents at the saddle avoid a V-cusp behind the road. */}
-      <G clipPath={`url(#${id}roadClip)`}>
+      {/* Both edges widen continuously from the horizon saddle down past the
+          PageFade floor (y(176)) so the road flows smoothly behind the
+          translucent Liquid Glass verdict card without ever cutting off. */}
+      <G>
         <Path
-          d={`M${w * 0.488},${y(-44)} C${w * 0.445},${y(-26)} ${w * 0.345},${y(-8)} ${w * 0.23},${y(10)} H${w * 0.55} C${w * 0.535},${y(-8)} ${w * 0.525},${y(-26)} ${w * 0.512},${y(-44)} Z`}
+          d={
+            `M${w * 0.488},${y(-44)}` +
+            ` C${w * 0.445},${y(-26)} ${w * 0.345},${y(-8)} ${w * 0.23},${y(10)}` +
+            ` C${w * 0.08},${y(34)} ${w * -0.08},${y(104)} ${w * -0.22},${y(180)}` +
+            ` H${w * 0.78}` +
+            ` C${w * 0.68},${y(124)} ${w * 0.595},${y(64)} ${w * 0.55},${y(10)}` +
+            ` C${w * 0.535},${y(-8)} ${w * 0.525},${y(-26)} ${w * 0.512},${y(-44)} Z`
+          }
           fill={wet ? SceneColors.wetRoad : SceneColors.road}
         />
         <Path
-          d={`M${w * 0.4825},${y(-33)} H${w * 0.4905} L${w * 0.4745},${y(-23.5)} H${w * 0.4615} Z M${w * 0.434},${y(-12.7)} H${w * 0.454} L${w * 0.426},${y(1.4)} H${w * 0.395} Z`}
+          d={
+            `M${w * 0.4825},${y(-33)} H${w * 0.4905} L${w * 0.4745},${y(-23.5)} H${w * 0.4615} Z` +
+            ` M${w * 0.434},${y(-12.7)} H${w * 0.454} L${w * 0.426},${y(1.4)} H${w * 0.395} Z`
+          }
           fill={SceneColors.roadMarking}
           opacity={wet ? 0.8 : 1}
         />
+        {/* Continue the centerline dashes softly beneath the glass verdict card
+            so the road flows continuously without competing with card copy. */}
+        <Path
+          d={
+            `M${w * 0.362},${y(18.5)} H${w * 0.39} L${w * 0.362},${y(40)} H${w * 0.322} Z` +
+            ` M${w * 0.292},${y(64)} H${w * 0.338} L${w * 0.318},${y(96)} H${w * 0.258} Z` +
+            ` M${w * 0.232},${y(128)} H${w * 0.302} L${w * 0.288},${y(170)} H${w * 0.204} Z`
+          }
+          fill={SceneColors.roadMarking}
+          opacity={wet ? 0.36 : 0.48}
+        />
         {wet && (
           <Path
-            d={`M${w * 0.492},${y(-32)} Q${w * 0.465},${y(-18)} ${w * 0.425},${y(-2)}`}
+            d={`M${w * 0.492},${y(-32)} Q${w * 0.44},${y(10)} ${w * 0.34},${y(90)}`}
             fill="none"
             stroke={SceneColors.roadReflection}
             strokeWidth={2.5}

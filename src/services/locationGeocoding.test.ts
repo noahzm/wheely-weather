@@ -257,14 +257,24 @@ describe('fetchLocationName', () => {
 
     stubFetchJson({
       address: {
-        quarter: 'Midtown',
+        quarter: 'Chelsea',
         suburb: 'Manhattan',
         city: 'New York',
         state: 'New York',
         country_code: 'us',
       },
     });
-    await expect(fetchLocationName(40.755, -73.984)).resolves.toBe('Midtown, New York, NY');
+    await expect(fetchLocationName(40.746, -74.001)).resolves.toBe('Chelsea, New York, NY');
+
+    stubFetchJson({
+      address: {
+        neighbourhood: 'Downtown',
+        city: 'Raleigh',
+        state: 'North Carolina',
+        country_code: 'us',
+      },
+    });
+    await expect(fetchLocationName(35.779, -78.638)).resolves.toBe('Raleigh, NC');
 
     stubFetchJson({
       address: {

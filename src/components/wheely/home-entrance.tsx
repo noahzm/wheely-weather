@@ -86,6 +86,12 @@ export function Stagger({
 
   const style = useAnimatedStyle(() => {
     const p = progress.value;
+    // Clear the identity transform once settled: an active CSS `transform`
+    // creates a WebKit backdrop root that blocks `backdrop-filter` blur on
+    // Liquid Glass cards inside `Stagger`.
+    if (p >= 1) {
+      return { opacity: 1, transform: [] };
+    }
     if (slap) {
       // Lands a touch big and tilted, overshoots, then settles flat.
       return {
@@ -98,6 +104,10 @@ export function Stagger({
     }
     return { opacity: p, transform: [{ translateY: (1 - p) * STAGGER_RISE }] };
   });
+
+  if (!animate) {
+    return <>{children}</>;
+  }
 
   return <Animated.View style={style}>{children}</Animated.View>;
 }

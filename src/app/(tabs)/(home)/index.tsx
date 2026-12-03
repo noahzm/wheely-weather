@@ -47,6 +47,7 @@ import {
   useWebTitleCollapse,
 } from '@/components/wheely/web-screen-header';
 import { PlatformIcon, SectionTitle } from '@/components/wheely/primitives';
+import { PreviewResetButton } from '@/components/wheely/preview-reset-button';
 import { ThemedText } from '@/components/themed-text';
 import { getVerdictSky } from '@/domain/weather-codes';
 import type { AcclimatizationContext } from '@/services/forecastSnapshot';
@@ -248,6 +249,9 @@ function HomeSections({
     hourlyChart,
     selectionKey,
     setSelectedHourlyIdx,
+    isCustomSelection,
+    resetSelection,
+    resetLabel,
   } = useSelectedHomeKit(weather, derived, placeKey);
 
   // Coordinate place-switch fade-in and refresh dimming in one effect so
@@ -280,6 +284,7 @@ function HomeSections({
         <Stagger order={1} variant="slap">
           <RideVerdict
             rideWindow={derived.rideWindow}
+            ratedWindow={derived.kit.rideHours}
             status={derived.status}
             score={derived.score}
             message={derived.message}
@@ -330,7 +335,14 @@ function HomeSections({
 
       <Stagger order={5}>
         <View style={styles.section}>
-          <SectionTitle title={activeSpecs.title} />
+          <SectionTitle
+            title={activeSpecs.title}
+            rightAccessory={
+              isCustomSelection ? (
+                <PreviewResetButton label={resetLabel} onPress={resetSelection} />
+              ) : null
+            }
+          />
           <RideSpecs weather={activeSpecs.weather} thresholds={thresholds} />
         </View>
       </Stagger>
