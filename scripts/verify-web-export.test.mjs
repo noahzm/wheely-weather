@@ -74,6 +74,21 @@ describe('findExportProblems', () => {
       `index.html: inline <script> hash '${hash}' is missing from CSP script-src`,
     ]);
   });
+
+  it('matches script tags regardless of case or end-tag spacing', () => {
+    const inline = 'globalThis.__EXPO_ROUTER_HYDRATE__=true;';
+    const hash = sha256ScriptHash(inline);
+    const pages = [
+      page(
+        'index.html',
+        `<SCRIPT SRC="${SCRIPT}" defer></SCRIPT><Script Src="/theme-bootstrap.js"></Script><SCRIPT>${inline}</SCRIPT >`,
+      ),
+    ];
+    expect(findExportProblems(pages, (src) => src !== '/theme-bootstrap.js', new Set())).toEqual([
+      'index.html: references missing /theme-bootstrap.js',
+      `index.html: inline <script> hash '${hash}' is missing from CSP script-src`,
+    ]);
+  });
 });
 
 describe('CSP and theme bootstrap alignment', () => {

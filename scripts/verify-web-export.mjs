@@ -13,9 +13,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BUNDLE_SCRIPT_RE = /<script\b[^>]*\bsrc="(\/_expo\/static\/js\/[^"]+\.js)"/g;
-const LOCAL_SCRIPT_RE = /<script\b[^>]*\bsrc="(\/[^"]+)"/g;
-const INLINE_SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/g;
+const BUNDLE_SCRIPT_RE = /<script\b[^>]*\bsrc="(\/_expo\/static\/js\/[^"]+\.js)"/gi;
+const LOCAL_SCRIPT_RE = /<script\b[^>]*\bsrc="(\/[^"]+)"/gi;
+const INLINE_SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
 const SHA256_TOKEN_RE = /'(sha256-[A-Za-z0-9+/=]+)'/g;
 
 /** Computes the CSP `'sha256-...'` token (without quotes) for an inline script body. */
@@ -42,7 +42,7 @@ export function extractCspScriptHashes(headersText) {
 function findInlineScriptProblems(file, html, allowedInlineHashes) {
   const problems = [];
   for (const [, attrs, body] of html.matchAll(INLINE_SCRIPT_RE)) {
-    if (/\bsrc\s*=/.test(attrs) || body.length === 0) continue;
+    if (/\bsrc\s*=/i.test(attrs) || body.length === 0) continue;
     const hash = sha256ScriptHash(body);
     if (!allowedInlineHashes.has(hash)) {
       problems.push(`${file}: inline <script> hash '${hash}' is missing from CSP script-src`);
