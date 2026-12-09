@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const BUNDLE_SCRIPT_RE = /<script\b[^>]*\bsrc="(\/_expo\/static\/js\/[^"]+\.js)"/gi;
 const LOCAL_SCRIPT_RE = /<script\b[^>]*\bsrc="(\/[^"]+)"/gi;
-const INLINE_SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+const INLINE_SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
 const SHA256_TOKEN_RE = /'(sha256-[A-Za-z0-9+/=]+)'/g;
 
 /** Computes the CSP `'sha256-...'` token (without quotes) for an inline script body. */
