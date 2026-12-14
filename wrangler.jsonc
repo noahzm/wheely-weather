@@ -6,7 +6,7 @@
   // checks as CI, then verify that export. Expo Doctor and browser smoke tests
   // run in GitHub CI, where native/SDK checks and Playwright live.
   "build": { "command": "npm run check:deploy" },
-  "compatibility_date": "2026-06-01",
+  "compatibility_date": "2026-12-01",
   "routes": [{ "pattern": "wheelyweather.app", "custom_domain": true }],
   // Workers Logs: without it a failing /api/geocode proxy leaves nothing to inspect.
   // Redact query strings so rider coordinates in /api/forecast and /api/geocode/reverse
