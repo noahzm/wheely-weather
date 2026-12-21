@@ -83,10 +83,33 @@ export interface OpenMeteoData {
   daily: OpenMeteoDaily;
 }
 
+const HOUR_MS = 3_600_000;
+
 /** Normalizes a forecast timestamp down to the hourly format used by hourly.time. */
 function toHourlyTimeKey(timeStr: string | null | undefined): string | null {
   if (!timeStr) return null;
   return `${timeStr.slice(0, 13)}:00`;
+}
+
+/** An hourly row's timestamp moved to the nearest whole clock hour (:30 rounds down). */
+function toWholeHour(time: string): string {
+  const minute = Number.parseInt(time.slice(14, 16), 10);
+  if (Number.isNaN(minute) || minute === 0) return time;
+  const floored = toHourlyTimeKey(time) ?? time;
+  if (minute <= 30) return floored;
+  return new Date(Date.parse(`${floored}:00Z`) + HOUR_MS).toISOString().slice(0, 16);
+}
+
+/**
+ * WeatherKit's hours are whole in UTC, so in zones offset by a half or quarter
+ * hour (India, Newfoundland, Nepal) the rows read "10:30". The app rates and
+ * labels whole clock hours, and matching them against those rows found no
+ * current hour at all, so "now" fell back to the first row, hours in the past.
+ */
+function alignHourlyTimes(data: OpenMeteoData): OpenMeteoData {
+  const { hourly } = data;
+  if (hourly.time.every((time) => toWholeHour(time) === time)) return data;
+  return { ...data, hourly: { ...hourly, time: hourly.time.map((time) => toWholeHour(time)) } };
 }
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -138,8 +161,6 @@ function buildHourRecord(
     ),
   };
 }
-
-const HOUR_MS = 3_600_000;
 
 /**
  * Finds `currentHourStr` in `hourly.time`. When an observation timestamp lags
@@ -584,10 +605,11 @@ function dailyFrom(daily: OpenMeteoDaily, start: number, maxDays?: number): Open
  * forecast itself. Null when the hourly data doesn't reach that far.
  */
 export function forecastFromHour(
-  data: OpenMeteoData,
+  rawData: OpenMeteoData,
   hoursAhead: number,
   maxDays?: number,
 ): OpenMeteoData | null {
+  const data = alignHourlyTimes(rawData);
   const { current, hourly } = data;
   if (!current) return null;
   const nowIdx = resolveCurrentHourIndex(
@@ -629,11 +651,12 @@ export function forecastFromHour(
  * against the given thresholds. Secondary enrichments (AQI, alerts) arrive later.
  */
 export function buildWeatherFromData(
-  data: OpenMeteoData,
+  rawData: OpenMeteoData,
   thresholds: Thresholds,
   rideWindowHours?: number,
   nightRiding = false,
 ): Weather {
+  const data = alignHourlyTimes(rawData);
   if (!data.current) throw new Error('Weather API missing current data');
 
   // Align with the forecast location's timezone rather than the browser's local timezone.

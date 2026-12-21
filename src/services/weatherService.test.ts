@@ -315,6 +315,41 @@ describe('buildWeatherFromData — observed hazards in ride windows', () => {
   );
 });
 
+describe('half- and quarter-hour time zones', () => {
+  // WeatherKit's hours are whole in UTC, so these zones get rows off the clock hour.
+  const rows = (minutes: string) =>
+    Array.from({ length: 24 }, (_, i) => `2024-01-15T${String(i).padStart(2, '0')}:${minutes}`);
+
+  it.each([
+    // [zone, row minutes, observation, expected Now hour, its row]
+    ['India', '30', '2024-01-15T10:40', 10, 10],
+    ['India, early in the hour', '30', '2024-01-15T10:10', 10, 10],
+    ['Nepal rounds 9:45 up', '45', '2024-01-15T10:05', 10, 9],
+  ])('%s: Now is the current hour', (_zone, minutes, time, hour, row) => {
+    const data = makeOpenMeteoData({
+      current: { time },
+      hourly: {
+        time: rows(minutes),
+        precipitation_probability: Array.from({ length: 24 }, (_, i) => i),
+      },
+    });
+    const weather = buildWeatherFromData(data, THRESHOLDS);
+    expect(weather.hourly[0]?.hour).toBe(hour);
+    expect(weather.rainChance).toBe(row);
+    expect(weather.pastHourly.at(-1)?.hour).toBe(hour - 1);
+    expect(weather.daily[0]?.daylight).toHaveLength(11);
+    expect(forecastFromHour(data, 1)?.current?.time).toBe(hourTime('2024-01-15', hour + 1));
+  });
+
+  it('carries a row rounded up past midnight onto the next date', () => {
+    const data = makeOpenMeteoData({
+      current: { time: '2024-01-15T22:05' },
+      hourly: { time: rows('45') },
+    });
+    expect(forecastFromHour(data, 2)?.current?.time).toBe(hourTime('2024-01-16', 0));
+  });
+});
+
 describe('buildWeatherFromData — past hourly window', () => {
   it('clips past hours at the start of the array when fewer than the requested count are available', () => {
     const hourlyTime = Array.from({ length: 6 }, (_, i) => hourTime('2024-01-15', i));
