@@ -299,7 +299,6 @@ struct WheelyWidgetView: View {
   private var homeScreenContent: some View {
     if let snapshot = entry.snapshot {
       let display = display(for: snapshot)
-      let look = self.look.over(display.sky)
       Group {
         switch family {
         case .systemLarge:
@@ -310,20 +309,10 @@ struct WheelyWidgetView: View {
           SmallVerdictView(display: display, look: look)
         }
       }
-      .containerBackground(for: .widget) { background(display.sky) }
+      .containerBackground(for: .widget) { look.palette.background }
     } else {
-      EmptyVerdictView(look: look.over(.clear), placeName: entry.configuredPlaceName)
-        .containerBackground(for: .widget) { SceneSky.clear.color }
-    }
-  }
-
-  /// The painted sky, or the plain page where the home screen shows none.
-  @ViewBuilder
-  private func background(_ sky: SceneSky?) -> some View {
-    if sky != nil {
-      Palette.light.background
-    } else {
-      look.palette.background
+      EmptyVerdictView(look: look, placeName: entry.configuredPlaceName)
+        .containerBackground(for: .widget) { SceneSky.clear.color(for: colorScheme) }
     }
   }
 

@@ -1,4 +1,4 @@
-# Opens a mock scenario. Locally (`npm run e2e:ios`) it first loads the JS
+# Opens a mock scenario. Locally (`npm run test:ios`) it first loads the JS
 # bundle from Metro in the dev client; with MAESTRO_RELEASE_BUILD=true (the EAS
 # e2e build) the app has its bundle built in, so it's launched directly, with
 # location denied so a fresh install shows no permission prompt.
@@ -11,10 +11,19 @@ appId: app.wheelyweather
       # typeof keeps an unset variable (every local run) from throwing.
       true: ${typeof MAESTRO_RELEASE_BUILD === 'undefined' || MAESTRO_RELEASE_BUILD !== 'true'}
     commands:
-      - openLink: exp+wheely-weather://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081
+      # The local runner launches the installed client directly against Metro.
       - extendedWaitUntil:
-          visible: 'Hour by hour|Where are you riding\?|Forecast unavailable|Something went sideways'
+          visible: 'Hour by hour|Where are you riding\?|Forecast unavailable|Something went sideways|Don.t Allow'
           timeout: 60000
+      # A fresh dev client can request location before it receives the mock link.
+      - runFlow:
+          when:
+            visible: 'Allow .*Wheely Weather.* to use your location\?'
+          commands:
+            - tapOn: 'Don.t Allow'
+            - extendedWaitUntil:
+                visible: 'Where are you riding\?|Forecast unavailable|Hour by hour'
+                timeout: 10000
 - runFlow:
     when:
       true: ${typeof MAESTRO_RELEASE_BUILD !== 'undefined' && MAESTRO_RELEASE_BUILD === 'true'}

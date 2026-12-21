@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { repairLegacyLocationLabel } from './locationLabelRepair';
 import { captureError } from './telemetry';
 import {
   DEFAULT_SETTINGS,
@@ -44,12 +45,31 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+async function repairSavedName(location: SavedLocation | null): Promise<SavedLocation | null> {
+  if (!location?.name) return location;
+  return { ...location, name: await repairLegacyLocationLabel(location, location.name) };
+}
+
+async function repairListLabels(places: RecentLocation[]): Promise<RecentLocation[]> {
+  return Promise.all(
+    places.map(async (place) => ({
+      ...place,
+      label: await repairLegacyLocationLabel(place, place.label),
+    })),
+  );
+}
+
 // Read failures propagate: swallowing them into `null` was indistinguishable
 // from "no location saved", which flipped the app to the location-prompt screen
 // and latched it there with every automatic recovery path gated off. Callers
 // catch and capture with their own context.
 /** Reads the active saved location (device or manual) from storage. */
 export async function loadSavedLocation() {
+  return repairSavedName(await readStoredLocation());
+}
+
+/** Cache hydration must finish without waiting for Apple's geocoder. */
+export async function readStoredLocation() {
   const raw = await AsyncStorage.getItem(LOCATION_KEY);
   return normalizeLocationRecord(raw ? JSON.parse(raw) : null);
 }
@@ -110,7 +130,16 @@ export function normalizeRecentLocation(value: unknown): RecentLocation | null {
 /** Reads the list of recently picked locations from storage (capped at RECENTS_MAX). */
 export async function loadRecentLocations() {
   try {
-    const raw = await AsyncStorage.getItem(RECENTS_KEY);
+    return await repairListLabels(await readRecentLocations());
+  } catch (error) {
+    captureError(error, { where: 'loadRecentLocations' });
+    return [];
+  }
+}
+
+async function readRecentLocations() {
+  const raw = await AsyncStorage.getItem(RECENTS_KEY);
+  try {
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
     return parsed
@@ -123,17 +152,39 @@ export async function loadRecentLocations() {
   }
 }
 
+// A removal and a new selection can overlap. Finish each read/modify/write
+// before the next one reads, even when an earlier write fails.
+let recentWrites: Promise<unknown> = Promise.resolve();
+
+function updateRecentLocations(update: (current: RecentLocation[]) => RecentLocation[]) {
+  const write = recentWrites.then(async () => {
+    const current = await readRecentLocations();
+    const next = update(current);
+    if (next !== current) await AsyncStorage.setItem(RECENTS_KEY, JSON.stringify(next));
+    return next;
+  });
+  recentWrites = write.catch(() => null);
+  return write;
+}
+
 /** Prepend a place to the recents list, deduplicating coordinates and capping length. */
 export async function saveRecentLocation(place: RecentLocation) {
   const normalized = normalizeRecentLocation(place);
   if (!normalized) return [];
-  const current = await loadRecentLocations();
-  const next = [
-    normalized,
-    ...current.filter((saved) => saved.lat !== normalized.lat || saved.lon !== normalized.lon),
-  ].slice(0, RECENTS_MAX);
-  await AsyncStorage.setItem(RECENTS_KEY, JSON.stringify(next));
-  return next;
+  return updateRecentLocations((current) =>
+    [
+      normalized,
+      ...current.filter((saved) => saved.lat !== normalized.lat || saved.lon !== normalized.lon),
+    ].slice(0, RECENTS_MAX),
+  );
+}
+
+/** Removes a place from Recent by coordinates. */
+export async function removeRecentLocation(place: { lat: number; lon: number }) {
+  await updateRecentLocations((current) => {
+    const next = current.filter((saved) => saved.lat !== place.lat || saved.lon !== place.lon);
+    return next.length === current.length ? current : next;
+  });
 }
 
 const EXPOSURE_LEVEL_KEY = 'ww_exposure_level';
@@ -198,6 +249,10 @@ export async function loadAllSettings(): Promise<PersistedSettings> {
 
 /** Reads the list of pinned locations from storage (capped at PINS_MAX). */
 export async function loadPinnedLocations(): Promise<RecentLocation[]> {
+  return repairListLabels(await readPinnedLocations());
+}
+
+async function readPinnedLocations(): Promise<RecentLocation[]> {
   try {
     const raw = await AsyncStorage.getItem(PINS_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
@@ -216,19 +271,19 @@ export async function loadPinnedLocations(): Promise<RecentLocation[]> {
 export async function addPinnedLocation(place: RecentLocation): Promise<RecentLocation[]> {
   const normalized = normalizeRecentLocation(place);
   if (!normalized) return [];
-  const current = await loadPinnedLocations();
+  const current = await readPinnedLocations();
   const next = [
     normalized,
     ...current.filter((saved) => saved.lat !== normalized.lat || saved.lon !== normalized.lon),
   ].slice(0, PINS_MAX);
   await AsyncStorage.setItem(PINS_KEY, JSON.stringify(next));
-  return next;
+  return repairListLabels(next);
 }
 
 /** Removes a location from the pinned locations list by coordinates. */
 export async function removePinnedLocation(lat: number, lon: number): Promise<RecentLocation[]> {
-  const current = await loadPinnedLocations();
+  const current = await readPinnedLocations();
   const next = current.filter((saved) => saved.lat !== lat || saved.lon !== lon);
   await AsyncStorage.setItem(PINS_KEY, JSON.stringify(next));
-  return next;
+  return repairListLabels(next);
 }

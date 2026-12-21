@@ -5,6 +5,7 @@ import AppleLocationSearchModule from '../../modules/apple-location-search/src/A
 import type { ResolvedCoordinates } from '../../modules/apple-location-search/src/AppleLocationSearch.types';
 import type { RowItem } from '@/utils/locationRows';
 import { withTimeout } from './http';
+import { lookUpAppleLocationLabel } from './locationLabelRepair.ios';
 
 const SEARCH_TIMEOUT_MS = 8000;
 
@@ -56,9 +57,13 @@ export async function searchLocations(
   }));
 }
 
-export async function resolveSuggestion(id: string): Promise<ResolvedCoordinates | null> {
+export async function resolveSuggestion(
+  id: string,
+): Promise<(ResolvedCoordinates & { label?: string }) | null> {
   if (!AppleLocationSearchModule) {
     throw new Error('MapKit search not available — rebuild the native app.');
   }
-  return withTimeout(AppleLocationSearchModule.resolve(id), SEARCH_TIMEOUT_MS);
+  const place = await withTimeout(AppleLocationSearchModule.resolve(id), SEARCH_TIMEOUT_MS);
+  if (!place) return null;
+  return { ...place, label: await lookUpAppleLocationLabel(place) };
 }

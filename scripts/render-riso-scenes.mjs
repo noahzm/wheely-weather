@@ -3,8 +3,6 @@
 import sharp from 'sharp';
 import { passes, printFrame, writeSheet } from './riso-print.mjs';
 
-const width = 336;
-const height = 168;
 const columns = 4;
 const rows = 5;
 const ink = '#191716';
@@ -469,10 +467,6 @@ function horizon({ cold, kind, tick }) {
 function sky(scene) {
   const { kind, tick, moving } = scene;
   const drift = Math.round(4 * Math.sin((tick * Math.PI) / 10));
-  const puff = group(
-    'translate(324 37) scale(.56)',
-    pen(cloudShape, cream, 4) + pen('M-44 -9Q-41 -19 -31 -18M17 10q13 7 26 0', 'none', 3),
-  );
   if (kind === 'heat')
     return (
       group('translate(84 53) scale(1.1)', sun(scene)) +
@@ -501,7 +495,7 @@ function sky(scene) {
       breeze +
       (kind === 'fog' ? pen(`M${94 + drift} 143h64M66 151h58M122 159h30`, 'none', 4, cream) : '')
     );
-  return primary + puff;
+  return primary;
 }
 
 function precipitation({ kind, tick, cold, wet }) {
@@ -540,7 +534,73 @@ function raindrop({ x, y, i, step, mist }) {
       : pen('M3 -5L-3 6', 'none', weight, cream),
   );
 }
-async function render(kind) {
+// The cloud bank continues beyond the right edge. Its near edge recedes
+// behind the rider and the rain runs all the way down to the hills.
+function upperSky(scene) {
+  const { kind, tick } = scene;
+  const drift = Math.round(4 * Math.sin((tick * Math.PI) / 10));
+  if (kind === 'clear' || kind === 'partly') {
+    const fair =
+      pen(
+        'M242 59Q224 67 202 61Q184 69 164 61Q144 67 121 62Q100 66 79 62C56 65 51 53 69 49Q76 42 94 44Q97 31 117 34C124 17 145 20 152 29C165 9 192 5 205 29Q230 25 242 41Z',
+        cream,
+      ) + pen('M105 43q4-5 12-4M164 28q8-11 20-8M192 56l5-4M201 56l4-4', 'none', 1.9);
+    const breeze = pen('M33 71h42M82 71h8M105 78h62q17 0 12-8', 'none', 2, cream);
+    return group(
+      `translate(${drift} 0)`,
+      kind === 'partly' ? fair + breeze : group('translate(39 7) scale(.9)', fair),
+    );
+  }
+  const bank =
+    'M247 15Q218 3 198 24C180 3 144 12 139 34Q109 22 91 44C77 38 58 45 57 58Q31 54 25 68C12 69 12 84 35 83Q50 88 69 81Q83 87 99 82Q124 90 143 80Q164 87 178 81Q200 86 218 77L246 80Z';
+  const under =
+    'M17 75Q36 80 49 69Q59 76 73 70Q91 80 108 69C132 80 148 61 151 55Q172 69 191 52Q215 58 236 41V75L218 77Q200 86 178 81Q164 87 143 80Q124 90 99 82Q83 87 69 81Q50 88 35 83Q16 83 17 75Z';
+  const detail = pen(
+    'M65 58q3-10 16-9M100 45q9-12 24-8M150 34q6-14 24-13M118 77l6-5M128 76l5-4M46 79l4-4',
+    'none',
+    2,
+  );
+  const cloudBank = group(
+    'scale(1 .86)',
+    pen(bank, cream) + pen(under, blue, 0) + pen(bank) + detail,
+  );
+  if (kind === 'fog')
+    return group(
+      `translate(${drift} 0)`,
+      cloudBank + pen('M27 97h81M120 97h28M62 110h109M142 120h70', 'none', 3, cream),
+    );
+  if (kind === 'overcast') return group(`translate(${drift} 0)`, cloudBank);
+  return bankPrecipitation(scene) + cloudBank;
+}
+
+function bankPrecipitation({ kind, tick, cold }) {
+  const mist = kind === 'drizzle';
+  const count = { drizzle: 6, storm: 19 }[kind] ?? 12;
+  let art = '';
+  for (let i = 0; i < count; i++) {
+    const step = (tick * (cold ? 1 : 2) + i * 7) % 20;
+    const x = 4 + ((i * 109) % 199);
+    const y = 68 + step * 5;
+    if (cold && (kind === 'snow' || i % 2 === 0)) {
+      art += snowflake(x + 22, y, i, step);
+    } else {
+      // Follow the same wind and ink as the drops around the bicycle.
+      const fall = 7 + (step * 5) / 9;
+      art += raindrop({ x: x + 18, y, i, step: fall, mist });
+    }
+  }
+  return art;
+}
+
+function riderScene(scene) {
+  const pose = scene.moving ? group('translate(134 11)', riding(scene)) : parked(scene);
+  return precipitation(scene) + sky(scene) + pose + horizon(scene);
+}
+
+async function render(kind, upper = false) {
+  const width = upper ? 216 : 336;
+  const height = 168;
+  const box = upper ? '0 0 216 168' : '0 0 384 192';
   const frames = [];
   const moving = ['clear', 'partly', 'overcast', 'fog'].includes(kind);
   for (let tick = 0; tick < rows * columns; tick++) {
@@ -554,12 +614,8 @@ async function render(kind) {
       cold: kind === 'snow' || kind === 'sleet',
       startled: kind === 'storm' && tick < 4,
     };
-    const art =
-      precipitation(scene) +
-      sky(scene) +
-      (moving ? group('translate(134 11)', riding(scene)) : parked(scene)) +
-      horizon(scene);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 192" width="${width * 3}" height="${height * 3}" shape-rendering="crispEdges" stroke-linejoin="round" stroke-linecap="round">${art}</svg>`;
+    const art = upper ? upperSky(scene) : riderScene(scene);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="${width * 3}" height="${height * 3}" shape-rendering="crispEdges" stroke-linejoin="round" stroke-linecap="round">${art}</svg>`;
     const data = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer();
     frames.push({
       input: printFrame(data, pass, width, height),
@@ -582,7 +638,7 @@ async function render(kind) {
   const sheetWidth = width * columns;
   const sheetHeight = height * rows;
   await writeSheet(
-    kind,
+    upper ? `sky-${kind}` : kind,
     sharp(sheet, { raw: { width: sheetWidth, height: sheetHeight, channels: 4 } }),
     sheetWidth,
     sheetHeight,
@@ -600,5 +656,7 @@ for (const kind of [
   'fog',
   'drizzle',
   'sleet',
-])
+]) {
   await render(kind);
+  if (kind !== 'heat') await render(kind, true);
+}

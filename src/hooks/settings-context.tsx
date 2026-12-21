@@ -16,6 +16,7 @@ import {
   type PersistedSettings,
   type SavedLocation,
 } from '@/services/locationStorage';
+import { repairLegacyLocationLabel } from '@/services/locationLabelRepair';
 import { DEFAULT_SETTINGS } from '@/services/settingsCodec';
 import { captureError } from '@/services/telemetry';
 import type {
@@ -176,6 +177,25 @@ export function useAppearance(): SettingTuple<Appearance> {
 
 export function useHomeLocation(): SettingTuple<SavedLocation | null> {
   return useSettings().homeLocation;
+}
+
+// Resolve display names separately so a label change neither holds the splash
+// screen nor changes the home object used to trigger forecast loads.
+export function useHomeLocationLabel(home: SavedLocation | null): string | null {
+  const [resolved, setResolved] = useState<{ home: SavedLocation; label: string } | null>(null);
+  useEffect(() => {
+    if (!home?.name) return;
+    let cancelled = false;
+    void repairLegacyLocationLabel(home, home.name).then((label) => {
+      if (!cancelled && label !== home.name) setResolved({ home, label });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [home]);
+  if (!home) return null;
+  if (resolved?.home === home) return resolved.label;
+  return home.name ?? `${home.lat.toFixed(1)}, ${home.lon.toFixed(1)}`;
 }
 
 /** Everything the one-time home auto-assign needs to decide and act. */

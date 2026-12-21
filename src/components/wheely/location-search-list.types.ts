@@ -8,6 +8,7 @@ export interface LocationSearchListProps {
   message: string;
   /** Why "Use Current Location" failed, shown under that row; empty when it didn't. */
   deviceMessage: string;
+  recentMessage: string;
   isLoading: boolean;
   isSearching: boolean;
   resultsCount: number;
@@ -20,4 +21,5 @@ export interface LocationSearchListProps {
   onSelect: (item: RowItem) => void;
   onTogglePin: (item: RowItem) => void;
   onToggleHome: (item: RowItem) => void;
+  onRemoveRecent?: (item: RowItem) => void;
 }

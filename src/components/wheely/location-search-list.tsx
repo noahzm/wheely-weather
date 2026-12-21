@@ -3,7 +3,7 @@
 import { Fragment } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
-import { Check, House, Navigation, Pin } from './icons';
+import { Check, House, Navigation, Pin, X } from './icons';
 
 import { ThemedText } from '@/components/themed-text';
 import { useWheelyColors } from '@/hooks/use-theme';
@@ -97,6 +97,7 @@ function LocationRow({
   onSelect,
   onTogglePin,
   onToggleHome,
+  onRemoveRecent,
 }: Readonly<{
   item: RowItem;
   isLast: boolean;
@@ -108,6 +109,7 @@ function LocationRow({
   onSelect: () => void;
   onTogglePin: () => void;
   onToggleHome: () => void;
+  onRemoveRecent?: () => void;
 }>) {
   const c = useWheelyColors();
   const listStyles = useGroupedListStyles();
@@ -179,6 +181,20 @@ function LocationRow({
         </HapticPressable>
         {!isAction && <HomeButton home={home} onPress={onToggleHome} />}
         {!isAction && <PinButton pinned={pinned} onPress={onTogglePin} />}
+        {onRemoveRecent && (
+          <HapticPressable
+            onPress={onRemoveRecent}
+            style={({ pressed }) => [
+              pinButtonStyles.fallback,
+              pressed && { backgroundColor: withAlpha(c.ink, 0.08) },
+            ]}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${item.label} from Recent`}
+          >
+            <PlatformIcon icon={X} size={16} color={c.mutedInk} />
+          </HapticPressable>
+        )}
       </View>
       {!isLast && <View style={listStyles.separator} />}
     </Fragment>
@@ -190,6 +206,7 @@ export function LocationSearchList({
   busy,
   message,
   deviceMessage,
+  recentMessage,
   isLoading,
   isSearching,
   resultsCount: _resultsCount,
@@ -200,6 +217,7 @@ export function LocationSearchList({
   onSelect,
   onTogglePin,
   onToggleHome,
+  onRemoveRecent,
 }: Readonly<LocationSearchListProps>) {
   const c = useWheelyColors();
   const listStyles = useGroupedListStyles();
@@ -256,6 +274,13 @@ export function LocationSearchList({
                     onToggleHome={() => {
                       onToggleHome(item);
                     }}
+                    onRemoveRecent={
+                      section.id === 'recent' && onRemoveRecent
+                        ? () => {
+                            onRemoveRecent(item);
+                          }
+                        : undefined
+                    }
                   />
                 </Animated.View>
               ))}
@@ -266,6 +291,14 @@ export function LocationSearchList({
                 accessibilityLiveRegion="polite"
               >
                 {deviceMessage}
+              </ThemedText>
+            )}
+            {section.id === 'recent' && !!recentMessage && (
+              <ThemedText
+                style={[styles.deviceMessage, { color: c.mutedInk }]}
+                accessibilityLiveRegion="polite"
+              >
+                {recentMessage}
               </ThemedText>
             )}
           </Animated.View>

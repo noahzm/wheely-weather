@@ -1,3 +1,4 @@
+import { needsLocationLabelRepair } from '@/utils/locationTitle';
 import { resolveThresholds } from '../domain/acclimatization';
 
 import {
@@ -176,11 +177,16 @@ export function decodeForecastCache(
   if (!sameLocation(parsed.location, currentLocation)) return null;
 
   const { homeBaseline, homeLocation, exposureLevel, rideDuration, nightRiding } = parsed;
+  // A successful Apple lookup can be newer than the original name still
+  // on disk. Keep that correction offline; accept explicit new labels.
+  const currentName = currentLocation.name;
+  const useCurrent =
+    currentName && currentName !== parsed.location.name && !needsLocationLabelRepair(currentName);
   return {
-    savedLocation: parsed.location,
+    savedLocation: useCurrent ? currentLocation : parsed.location,
     snapshot: {
       weather: parsed.weather,
-      location: parsed.locationName,
+      location: useCurrent ? currentName : parsed.locationName,
       lastUpdated: new Date(parsed.fetchedAt),
       isManualLocation: parsed.source === 'manual',
       isDeviceLocation: parsed.source === 'device',

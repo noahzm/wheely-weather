@@ -66,6 +66,13 @@ export function abbreviateUSState(state: string): string {
   return US_STATE_ABBREVIATIONS[state] ?? state;
 }
 
+const US_STATE_CODES: ReadonlySet<string> = new Set(Object.values(US_STATE_ABBREVIATIONS));
+
+/** Whether a region is a USPS state name or abbreviation. */
+export function isUSState(region: string): boolean {
+  return US_STATE_CODES.has(abbreviateUSState(region));
+}
+
 /**
  * Rewrites a "City, Full State" label to "City, ST", matching on an exact US
  * state name only — a trailing segment that is not an exact match (a country,

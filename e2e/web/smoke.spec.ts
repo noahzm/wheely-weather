@@ -53,6 +53,41 @@ test('ride settings update the forecast and persist across reloads', async ({ pa
   await expect(page.getByRole('button', { name: 'Riding for: 1 hour', exact: true })).toBeVisible();
 });
 
+test('Search can remove a recent place and remembers the removal', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('ww_recent_locations') === null) {
+      localStorage.setItem(
+        'ww_recent_locations',
+        JSON.stringify([
+          { lat: 35.8, lon: -78.63, label: 'Raleigh, NC' },
+          { lat: 36, lon: -78.9, label: 'Durham, NC' },
+        ]),
+      );
+      localStorage.setItem(
+        'ww_pinned_locations',
+        JSON.stringify([{ lat: 35.99, lon: -78.78, label: 'Research Triangle Park, NC' }]),
+      );
+    }
+  });
+  await page.goto('/?mock=ride');
+  await page.getByRole('tab', { name: 'Search', exact: true }).click();
+  const removeRaleigh = page.getByRole('button', { name: 'Remove Raleigh, NC from Recent' });
+  // A latched preview may display real history, but cannot delete it.
+  await expect(page.getByRole('button', { name: 'Raleigh, NC', exact: true })).toBeVisible();
+  await expect(removeRaleigh).toHaveCount(0);
+
+  await page.goto('/location');
+  await removeRaleigh.click();
+  await expect(removeRaleigh).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Remove Durham, NC from Recent' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Research Triangle Park, NC', exact: true }),
+  ).toBeVisible();
+  await expect(removeRaleigh).toHaveCount(0);
+});
+
 test('collapsed alerts and forecast details are absent from the accessibility tree', async ({
   page,
 }) => {
@@ -252,9 +287,14 @@ test('dry heat and heavy rain keep distinct verdict landscapes', async ({ page }
   await page.goto('/?mock=heat');
   await expect(page.getByRole('heading', { name: /Location: Mock: Hot Day/ })).toBeVisible();
   await expect(page.getByTestId('verdict-scene-heat')).toBeVisible();
+  await expect(page.getByTestId('riso-upper-sky')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Best ride', exact: true })).toHaveCount(0);
   await page.goto('/?mock=rest');
   await expect(page.getByTestId('verdict-scene-rain')).toBeVisible();
+  await expect(page.getByTestId('riso-upper-sky').locator('img')).toHaveAttribute(
+    'src',
+    /sky-rain/,
+  );
 });
 
 test('unknown routes render the custom not-found screen and recover cleanly without CSP errors', async ({

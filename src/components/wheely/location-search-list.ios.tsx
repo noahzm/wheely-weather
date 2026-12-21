@@ -128,6 +128,7 @@ function PinnableRow({
   onSelect,
   onTogglePin,
   onToggleHome,
+  onRemoveRecent,
 }: Readonly<{
   item: RowItem;
   busy: boolean;
@@ -138,6 +139,7 @@ function PinnableRow({
   onSelect: () => void;
   onTogglePin: () => void;
   onToggleHome: () => void;
+  onRemoveRecent?: () => void;
 }>) {
   const c = useWheelyColors();
   const scheme = useColorSchemeName();
@@ -209,6 +211,19 @@ function PinnableRow({
         ]}
         onPress={onTogglePin}
       />
+      {onRemoveRecent && (
+        <Button
+          label={`Remove ${item.label} from Recent`}
+          systemImage="minus.circle"
+          modifiers={[
+            labelStyle('iconOnly'),
+            buttonStyle('plain'),
+            disabled(busy),
+            foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+          ]}
+          onPress={onRemoveRecent}
+        />
+      )}
     </HStack>
   );
 }
@@ -271,6 +286,7 @@ function LocationSectionView({
   busy,
   message,
   deviceMessage,
+  recentMessage,
   pinnedLocations,
   homeLocation,
   activeLocation,
@@ -278,11 +294,13 @@ function LocationSectionView({
   onSelect,
   onTogglePin,
   onToggleHome,
+  onRemoveRecent,
 }: Readonly<{
   section: LocationSection;
   busy: boolean;
   message: string;
   deviceMessage: string;
+  recentMessage: string;
   pinnedLocations: LocationSearchListProps['pinnedLocations'];
   homeLocation: LocationSearchListProps['homeLocation'];
   activeLocation: LocationSearchListProps['activeLocation'];
@@ -290,6 +308,7 @@ function LocationSectionView({
   onSelect: (item: RowItem) => void;
   onTogglePin: (item: RowItem) => void;
   onToggleHome: (item: RowItem) => void;
+  onRemoveRecent?: (item: RowItem) => void;
 }>) {
   if (section.id === 'options') {
     return (
@@ -315,7 +334,10 @@ function LocationSectionView({
   }
 
   return (
-    <Section title={section.title}>
+    <Section
+      title={section.title}
+      footer={section.id === 'recent' && recentMessage ? <Text>{recentMessage}</Text> : undefined}
+    >
       <List.ForEach data={section.data} keyExtractor={placeKey} recycling={false}>
         {({ item }) => (
           <PinnableRow
@@ -334,6 +356,13 @@ function LocationSectionView({
             onToggleHome={() => {
               onToggleHome(item);
             }}
+            onRemoveRecent={
+              section.id === 'recent' && onRemoveRecent
+                ? () => {
+                    onRemoveRecent(item);
+                  }
+                : undefined
+            }
           />
         )}
       </List.ForEach>
@@ -349,6 +378,7 @@ export function LocationSearchList({
   busy,
   message,
   deviceMessage,
+  recentMessage,
   isLoading,
   isSearching,
   resultsCount,
@@ -359,6 +389,7 @@ export function LocationSearchList({
   onSelect,
   onTogglePin,
   onToggleHome,
+  onRemoveRecent,
 }: Readonly<LocationSearchListProps>) {
   const showProgress = isSearching && isLoading;
   // ContentUnavailableView is for "nothing to show" — no matches, or a failed
@@ -398,6 +429,7 @@ export function LocationSearchList({
               busy={busy}
               message={isLoading ? '' : message}
               deviceMessage={deviceMessage}
+              recentMessage={recentMessage}
               pinnedLocations={pinnedLocations}
               homeLocation={homeLocation}
               activeLocation={activeLocation}
@@ -405,6 +437,7 @@ export function LocationSearchList({
               onSelect={onSelect}
               onTogglePin={onTogglePin}
               onToggleHome={onToggleHome}
+              onRemoveRecent={onRemoveRecent}
             />
           ))}
         </List>

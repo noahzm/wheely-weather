@@ -39,7 +39,7 @@ const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
     'Could go either way',
     'Rideable, barely',
     'Your call',
-    'Rider’s choice',
+    'Your choice',
     'Sketchy but doable',
     'Character building',
     'Flip a coin',

@@ -45,29 +45,38 @@ Built with Expo SDK 58, Expo Router, React Native 0.88, and React 19 (React Comp
 
 ## Getting started
 
-Requires Node 26+. iOS needs Xcode, since WeatherKit and MapKit don't run in Expo Go.
+Use Node 26 to match CI and EAS. iOS needs Xcode, since WeatherKit and MapKit don't run in Expo Go.
 
 ```bash
-npm install
+npm ci
 cp .env.example .env   # optional: Sentry DSN
 npm run web            # or: npm run ios / npm run android
 ```
 
 ## Commands
 
-| Command                  | What it does                                                         |
-| ------------------------ | -------------------------------------------------------------------- |
-| `npm run check`          | Format, lint, types, coverage, web export, Doctor and Worker runtime |
-| `npm test`               | Unit tests                                                           |
-| `npm run test:coverage`  | Unit tests with coverage floors                                      |
-| `npm run test:web`       | Chromium and mobile WebKit smoke tests against `dist/`               |
-| `npm run doctor`         | Expo SDK dependency and project compatibility checks                 |
-| `npm run check:deploy`   | Code, coverage, export and compatibility gate before deploying       |
-| `npm run e2e:ios`        | iOS end-to-end flows (Maestro, needs the simulator and Metro)        |
-| `npm run verify:worker`  | Worker runtime, SQLite object and cache with mocked APIs             |
-| `npm run preflight:ios`  | Read-only simulator, dev-client, Metro, Java and Maestro checks      |
-| `npm run references:web` | Regenerate the light/dark mobile web reference screenshots           |
-| `npm run ios:clean`      | Regenerate the native iOS project and run                            |
+Use `npm run check:code` for a quick review and `npm run check` for the full local checks.
+Both generate Expo route types once, during lint. Standalone `npm run typecheck` also
+generates them.
+
+| Command                  | What it does                                                        |
+| ------------------------ | ------------------------------------------------------------------- |
+| `npm run check:code`     | Check formatting, lint, types and unit test coverage                |
+| `npm run check`          | Run check:code, build and verify web, run Doctor and verify Worker  |
+| `npm run check:deploy`   | Run check:code and verify the existing web export for Cloudflare    |
+| `npm test`               | Run unit tests                                                      |
+| `npm run test:coverage`  | Run unit tests with coverage floors                                 |
+| `npm run doctor`         | Check Expo SDK dependencies and project compatibility               |
+| `npm run build:web`      | Export the web app to `dist/`                                       |
+| `npm run verify:web`     | Check exported pages for missing scripts and CSP violations         |
+| `npm run test:web`       | Run Chromium and mobile WebKit smoke tests against `dist/`          |
+| `npm run references:web` | Regenerate light and dark mobile web screenshots from `dist/`       |
+| `npm run verify:worker`  | Test the Worker runtime, SQLite object and cache with mocked APIs   |
+| `npm run preflight:ios`  | Check simulator, dev client, Metro, Java and Maestro readiness      |
+| `npm run ios`            | Build or reinstall the iOS development client                       |
+| `npm run dev:ios`        | Open the installed client and start or reuse Metro                  |
+| `npm run test:ios`       | Prepare the simulator, run Maestro and clean up temporary resources |
+| `npm run ios:clean`      | Regenerate the native iOS project and run it                        |
 
 For browser tests, install the browsers once with `npx playwright install chromium webkit`,
 then run `npm run check` followed by `npm run test:web`. CI installs the browser dependencies

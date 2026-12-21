@@ -6,7 +6,7 @@ import {
   encodeForecastCache,
   type CachedForecast,
 } from './forecastCacheCodec';
-import { loadSavedLocation, type SavedLocation } from './locationStorage';
+import { readStoredLocation, type SavedLocation } from './locationStorage';
 import { captureError } from './telemetry';
 
 import { setMemoryCachedForecast } from './snapshotMemoryCache';
@@ -30,7 +30,7 @@ export async function loadCachedForecast(): Promise<CachedForecast | null> {
   try {
     const [raw, currentLocation] = await Promise.all([
       AsyncStorage.getItem(FORECAST_CACHE_KEY),
-      loadSavedLocation(),
+      readStoredLocation(),
     ]);
     const decoded = decodeForecastCache(raw, currentLocation);
     if (decoded) {

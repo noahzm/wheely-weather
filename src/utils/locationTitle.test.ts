@@ -6,6 +6,7 @@ import {
   formatPlaceLabel,
   formatWidgetLocation,
   isGenericNeighborhood,
+  needsLocationLabelRepair,
   resolveHomeCity,
   resolveLocationChipName,
 } from './locationTitle';
@@ -259,5 +260,19 @@ describe('generic neighborhood filtering', () => {
     expect(cityFromLocation('Downtown, Raleigh, NC')).toBe('Raleigh');
     expect(resolveHomeCity('Downtown, Raleigh, NC', null)).toBe('Raleigh');
     expect(resolveHomeCity(null, 'Central, Austin, TX')).toBe('Austin');
+  });
+});
+
+describe('needsLocationLabelRepair', () => {
+  it.each([
+    ['Georgetown, Raleigh, USA', true],
+    ['Georgetown, Raleigh, North Carolina', true],
+    ['Downtown, Brooklyn, NY', true],
+    ['Astoria, Queens, NY', false],
+    ['Raleigh, NC', false],
+    ['Toronto, Ontario, Canada', false],
+    ['Raleigh, NC, ', false],
+  ] as const)('checks %s', (label, expected) => {
+    expect(needsLocationLabelRepair(label)).toBe(expected);
   });
 });

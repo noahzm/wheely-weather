@@ -21,7 +21,7 @@ import Animated, {
 import { Stack, useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Head from 'expo-router/head';
-import { Navigation } from '@/components/wheely/icons';
+import { HomeCityHeading, skyInk, WEB_SKY_ROOM } from '@/components/wheely/home-city-heading';
 
 import {
   CurrentLocationBadge,
@@ -36,8 +36,6 @@ import {
   RideVerdict,
   StaleDataNotice,
   WeatherAlerts,
-  WebScreenHeader,
-  WebScreenTitle,
   bottomNavBarHeight,
 } from '@/components/wheely';
 import { useSceneLayout } from '@/components/wheely/use-scene-layout';
@@ -48,7 +46,7 @@ import {
   WebCompactTitleBar,
   useWebTitleCollapse,
 } from '@/components/wheely/web-screen-header';
-import { PlatformIcon, SectionTitle } from '@/components/wheely/primitives';
+import { SectionTitle } from '@/components/wheely/primitives';
 import { PreviewResetButton } from '@/components/wheely/preview-reset-button';
 import { ThemedText } from '@/components/themed-text';
 import { getVerdictSky } from '@/domain/weather-codes';
@@ -78,28 +76,6 @@ const isWeb = Platform.OS === 'web';
 const isIOS = Platform.OS === 'ios';
 const PLACE_FADE_MS = 260;
 
-/**
- * Web has no navigation bar over its title, so while the scene shows, this
- * keeps the city heading tucked cleanly inside the calm upper-left sky.
- */
-const WEB_SKY_ROOM = Spacing.four;
-
-// Color-free, so it lives outside the palette-driven `makeStyles`.
-const headingStyles = StyleSheet.create({
-  cityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    maxWidth: '100%',
-  },
-  heading: {
-    alignSelf: 'stretch',
-  },
-  skyRoom: {
-    paddingTop: WEB_SKY_ROOM,
-  },
-});
-
 // Home spacing system: 16 (Spacing.three) from any title to its card's edge —
 // stickers and pills that straddle that edge rise into the gap rather than
 // pushing the card down — and SECTION_GAP between sections, measured from the
@@ -107,44 +83,6 @@ const headingStyles = StyleSheet.create({
 // stamps that hang off a card's bottom (the hourly "Poor" burst) need room
 // above the next title.
 const SECTION_GAP = 28;
-
-// Use dark lettering on the lighter inks, including the heat and alert skies.
-function skyInk(scene: SceneKind | null) {
-  if (scene == null) return;
-  return scene === 'heat' || scene === 'partly' || scene === 'storm'
-    ? SceneColors.outline
-    : SceneColors.ink;
-}
-
-function WebCityHeading({
-  city,
-  following,
-  scene = null,
-}: Readonly<{ city: string; following: boolean; scene?: SceneKind | null }>) {
-  const c = useWheelyColors();
-  if (!isWeb || city.length === 0) return null;
-  const ink = skyInk(scene) ?? c.ink;
-  return (
-    <View style={[headingStyles.heading, scene && headingStyles.skyRoom]}>
-      <WebScreenHeader
-        variant="title"
-        withScreenGutter={false}
-        title={
-          <View
-            accessibilityRole="header"
-            accessibilityLabel={
-              following ? `Location: ${city}, following your current location` : `Location: ${city}`
-            }
-            style={headingStyles.cityRow}
-          >
-            <WebScreenTitle color={ink}>{city}</WebScreenTitle>
-            {following && <PlatformIcon icon={Navigation} size={20} color={ink} filled />}
-          </View>
-        }
-      />
-    </View>
-  );
-}
 
 function HomeSceneChrome({
   scene,
@@ -468,7 +406,6 @@ function HomeLocationPromptScreen({
         ]}
       >
         <View style={styles.safeArea}>
-          <WebCityHeading city="" following={false} />
           <View style={styles.content}>
             <LocationPromptState
               busy={locating}
@@ -586,6 +523,7 @@ function HomeContent({
   const scrollRef = useRef<ScrollViewInstance>(null);
   // A repeat Weather tab tap scrolls past the collapsed title's edge to reopen it.
   const sceneLayout = useSceneLayout(onScroll);
+  const [skyWidth, setSkyWidth] = useState(0);
   const scrollProps = useLargeTitleScrollToTop(scrollRef, showRefreshing, sceneLayout.onScroll);
   const titleCollapsed = useWebTitleCollapse(scene ? WEB_SKY_ROOM : 0);
   if (forecast.loading) {
@@ -642,6 +580,7 @@ function HomeContent({
         {scene && (
           <HomeBackdrop
             kind={scene}
+            skyWidth={skyWidth}
             offset={sceneLayout.offset}
             groundTop={sceneLayout.groundTop}
             offscreen={sceneLayout.offscreen}
@@ -656,7 +595,12 @@ function HomeContent({
           style={styles.pageGrain}
         />
         <View style={styles.safeArea}>
-          <WebCityHeading city={city} following={followingDevice} scene={scene} />
+          <HomeCityHeading
+            city={city}
+            following={followingDevice}
+            scene={scene}
+            onSkyWidth={setSkyWidth}
+          />
           <View style={styles.content} onLayout={sceneLayout.onContentLayout}>
             <HomePlaceRow forecast={forecast} followingDevice={followingDevice} scene={scene} />
             {forecast.errorKind && sections && (

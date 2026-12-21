@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import * as labelRepair from './locationLabelRepair';
 import { DEFAULT_SETTINGS } from './settingsCodec';
 import {
   addPinnedLocation,
@@ -10,6 +11,7 @@ import {
   loadSavedLocation,
   normalizeRecentLocation,
   removePinnedLocation,
+  removeRecentLocation,
   saveAppearance,
   saveExposureLevel,
   saveGearMode,
@@ -89,6 +91,26 @@ describe('saved location', () => {
 });
 
 describe('home location', () => {
+  it('hydrates home coordinates, name and auto status without calling the geocoder', async () => {
+    const home = { lat: 35.8, lon: -78.63, name: 'Georgetown, Raleigh, USA', source: 'device' };
+    const stored = JSON.stringify({ version: 1, ...home, auto: true });
+    store.set('ww_home_location', stored);
+    const repair = vi
+      .spyOn(labelRepair, 'repairLegacyLocationLabel')
+      .mockResolvedValueOnce('Raleigh, NC');
+    try {
+      await expect(loadAllSettings()).resolves.toMatchObject({
+        homeLocation: home,
+        homeLocationChosen: true,
+        homeLocationAuto: true,
+      });
+      expect(repair).not.toHaveBeenCalled();
+      expect(store.get('ww_home_location')).toBe(stored);
+    } finally {
+      repair.mockRestore();
+    }
+  });
+
   it('saves and clears', async () => {
     await saveHomeLocation({ lat: 35.78, lon: -78.64, name: 'Raleigh', source: 'manual' });
     await expect(loadAllSettings()).resolves.toMatchObject({
@@ -150,6 +172,26 @@ describe('normalizeRecentLocation', () => {
 });
 
 describe('recent locations', () => {
+  it('removes by coordinates and keeps a concurrent selection', async () => {
+    const raleigh = place(35.8, 'Raleigh, NC');
+    const durham = place(36, 'Durham, NC');
+    await saveRecentLocation(raleigh);
+    await Promise.all([saveRecentLocation(durham), removeRecentLocation(raleigh)]);
+
+    await expect(loadRecentLocations()).resolves.toEqual([durham]);
+  });
+
+  it('keeps the entry when removal fails and allows retry', async () => {
+    const recent = place(35.8, 'Raleigh, NC');
+    await saveRecentLocation(recent);
+    storage.setItem.mockRejectedValueOnce(new Error('disk full'));
+
+    await expect(removeRecentLocation(recent)).rejects.toThrow('disk full');
+    await expect(loadRecentLocations()).resolves.toEqual([recent]);
+    await removeRecentLocation(recent);
+    await expect(loadRecentLocations()).resolves.toEqual([]);
+  });
+
   it('prepends, de-duplicates by coordinates, and caps at four', async () => {
     for (const lat of [1, 2, 3, 4, 5]) await saveRecentLocation(place(lat));
     const next = await saveRecentLocation(place(3, 'Place 3 again'));

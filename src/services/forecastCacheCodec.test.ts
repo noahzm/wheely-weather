@@ -72,6 +72,21 @@ describe('decodeForecastCache', () => {
     expect(decoded?.snapshot.weather.daily).toHaveLength(snapshot.weather.daily.length);
   });
 
+  it('uses a corrected saved label with the existing forecast', () => {
+    const old = {
+      lat: 35.8,
+      lon: -78.63,
+      name: 'Georgetown, Raleigh, USA',
+      source: 'manual',
+    } as const;
+    const corrected = { ...old, name: 'Raleigh, NC' };
+    const encoded = encodeForecastCache(buildSnapshot({ location: old.name }), old);
+    expect(decodeForecastCache(encoded, corrected, NOW + 1000)).toMatchObject({
+      savedLocation: corrected,
+      snapshot: { location: corrected.name },
+    });
+  });
+
   it('revives lastUpdated as a Date preserving the fetch time', () => {
     const encoded = encodeForecastCache(buildSnapshot(), LOCATION);
     const decoded = decodeForecastCache(encoded, LOCATION, NOW + 1000);

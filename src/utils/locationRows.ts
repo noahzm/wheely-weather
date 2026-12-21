@@ -64,7 +64,7 @@ export function isSavablePlace(item: RowItem): boolean {
  */
 export async function resolveSuggestedPlace(
   place: RowItem,
-  resolve: (id: string) => Promise<{ lat: number; lon: number } | null>,
+  resolve: (id: string) => Promise<{ lat: number; lon: number; label?: string } | null>,
 ): Promise<RecentLocation | null> {
   if (!place._completionId) return place;
   const coords = await resolve(place._completionId);
@@ -72,7 +72,7 @@ export async function resolveSuggestedPlace(
   return {
     lat: coords.lat,
     lon: coords.lon,
-    label: place.label,
+    label: coords.label ?? place.label,
     displayName: place.displayName,
   };
 }

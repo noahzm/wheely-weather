@@ -1,6 +1,6 @@
 /** Header title helpers for the weather screen. */
 
-import { abbreviateUSState } from './us-states';
+import { abbreviateUSState, isUSState } from './us-states';
 
 function cleanPart(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
@@ -126,6 +126,18 @@ export function isGenericNeighborhood(name: string | null | undefined): boolean 
   if (!cleaned) return false;
   const normalized = cleaned.toLowerCase().replaceAll(/\s+/g, ' ');
   return GENERIC_NEIGHBORHOODS.has(normalized) || isGenericDivision(normalized);
+}
+
+// A legacy MapKit title may be a neighborhood triplet or include a US
+// country suffix. Only a structured placemark can disambiguate the two.
+export function needsLocationLabelRepair(label: string): boolean {
+  const parts = label.split(',').map((part) => part.trim());
+  const [neighborhood, city, region] = parts;
+  if (parts.length !== 3 || !region) return false;
+  return (
+    /^(?:US|USA|United States(?: of America)?)$/i.test(region) ||
+    (isUSState(region) && (!allowsNeighborhoodForCity(city) || isGenericNeighborhood(neighborhood)))
+  );
 }
 
 function shouldUseNeighborhood(neighborhood: string | null, city: string | null): boolean {

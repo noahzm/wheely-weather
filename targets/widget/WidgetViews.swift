@@ -67,16 +67,6 @@ struct WidgetLook {
   func onSky(_ display: VerdictDisplay) -> Bool {
     display.sky != nil && fullColor && showsBackground
   }
-
-  /// The look over `sky`, the widget's backdrop (nil for the plain page). The
-  /// painted sky is daylight in both color schemes, so the card on it keeps
-  /// light mode's paper, black outline and black shadow; dark mode's grays
-  /// looked muddy against it. The plain page follows the system scheme.
-  func over(_ sky: SceneSky?) -> WidgetLook {
-    let skyShows = sky != nil && fullColor && showsBackground
-    return WidgetLook(
-      fullColor: fullColor, showsBackground: showsBackground, scheme: skyShows ? .light : scheme)
-  }
 }
 
 // ─── Layouts ─────────────────────────────────────────────────────────────────
@@ -92,17 +82,30 @@ struct SmallVerdictView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       VStack(alignment: .leading, spacing: 0) {
-        SmallSkyHeader(display: display, look: look)
-          .padding(.horizontal, cardInset + 4)
-          .padding(.top, 9)
-          // Full size however much the card holds; the card's reason gives way.
-          .fixedSize(horizontal: false, vertical: true)
+        Group {
+          if look.onSky(display) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+              Text(display.temperature)
+                .font(WidgetType.posterLight(24))
+                .padding(.vertical, -5)
+              PlaceLineView(display: display)
+                .minimumScaleFactor(0.65)
+            }
+            .foregroundStyle(look.palette.ink)
+            .lineLimit(1)
+          } else {
+            StackedSkyHeader(display: display, look: look)
+          }
+        }
+        .padding(.horizontal, cardInset + 2)
+        .padding(.top, look.onSky(display) ? 6 : 9)
+        .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 4)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .background {
         if look.onSky(display), let sky = display.sky {
-          SceneBackdrop(sky: sky, fraction: 0.51, clearance: 8)
+          SceneBackdrop(sky: sky, scheme: look.scheme, fraction: 0.86, topClearance: 26)
         }
       }
       VerdictCard(display: display, look: look, compact: true)
@@ -121,14 +124,14 @@ struct MediumVerdictView: View {
       VStack(alignment: .leading, spacing: 0) {
         MediumSkyHeader(display: display, look: look)
           .padding(.horizontal, cardInset + 4)
-          .padding(.top, 9)
+          .padding(.top, 6)
           .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 4)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .background {
         if look.onSky(display), let sky = display.sky {
-          SceneBackdrop(sky: sky, fraction: 0.35, clearance: 0)
+          SceneBackdrop(sky: sky, scheme: look.scheme, fraction: 0.36)
         }
       }
       Group {
@@ -152,16 +155,16 @@ struct LargeVerdictView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       VStack(alignment: .leading, spacing: 0) {
-        LargeSkyHeader(display: display, look: look)
+        StackedSkyHeader(display: display, look: look, large: true)
           .padding(.horizontal, cardInset + 4)
-          .padding(.top, 12)
+          .padding(.top, 9)
           .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 8)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .background {
         if look.onSky(display), let sky = display.sky {
-          SceneBackdrop(sky: sky, fraction: 0.54, clearance: 8)
+          SceneBackdrop(sky: sky, scheme: look.scheme, fraction: 0.52)
         }
       }
       VStack(alignment: .leading, spacing: 10) {
@@ -185,11 +188,10 @@ struct EmptyVerdictView: View {
 
   var body: some View {
     let palette = look.palette
-    let onSky = look.fullColor && look.showsBackground
     VStack(alignment: .leading, spacing: 0) {
       Image(systemName: "bicycle")
         .font(.system(size: 26, weight: .semibold))
-        .foregroundStyle(onSky ? SceneInk.ink : palette.ink)
+        .foregroundStyle(palette.ink)
         .padding(.horizontal, cardInset + 4)
         .padding(.top, 14)
       Spacer(minLength: 4)
@@ -286,34 +288,35 @@ struct CircularVerdictView: View {
 
 // ─── Sky Headers ─────────────────────────────────────────────────────────────
 
-/// Small widget header: big temperature over the place name, with trailing
-/// clearance so long city names never collide with the sun orb.
-private struct SmallSkyHeader: View {
+/// The city gets the full width above the rider on small widgets.
+private struct StackedSkyHeader: View {
   let display: VerdictDisplay
   let look: WidgetLook
+  var large = false
 
   var body: some View {
     let onSky = look.onSky(display)
-    let primary = onSky ? SceneInk.primary(for: display.sky) : look.palette.ink
-    let secondary = onSky ? SceneInk.secondary(for: display.sky) : look.palette.mutedInk
+    let primary = look.palette.ink
+    let secondary = onSky ? primary : look.palette.mutedInk
     HStack(alignment: .top, spacing: 4) {
       VStack(alignment: .leading, spacing: 0) {
+        PlaceLineView(display: display, showTimestampInline: large || !display.isStale)
+          .foregroundStyle(secondary)
+          .lineLimit(1)
+          .minimumScaleFactor(0.72)
         Text(display.temperature)
           .font(WidgetType.posterLight(34))
           .foregroundStyle(primary.opacity(display.isStale ? 0.45 : 1))
           .padding(.vertical, -6)
-        PlaceLineView(display: display, showTimestampInline: !display.isStale)
-          .foregroundStyle(secondary)
           .lineLimit(1)
-          .minimumScaleFactor(0.72)
+          .minimumScaleFactor(0.65)
       }
-      // Keep the city line clear of the sun/storm art on painted skies.
-      .padding(.trailing, onSky ? 66 : 0)
+      .padding(.trailing, onSky && large ? 174 : 0)
       if !onSky {
         Spacer(minLength: 4)
         VStack(alignment: .trailing, spacing: 2) {
           PlainBackdropGlyph(display: display, look: look)
-          if display.isStale {
+          if display.isStale && !large {
             Text(display.updatedAt, style: .time)
               .labelText(8)
               .foregroundStyle(look.fullColor ? look.palette.mutedInk : .secondary)
@@ -335,8 +338,8 @@ private struct MediumSkyHeader: View {
 
   var body: some View {
     let onSky = look.onSky(display)
-    let primary = onSky ? SceneInk.primary(for: display.sky) : look.palette.ink
-    let secondary = onSky ? SceneInk.secondary(for: display.sky) : look.palette.mutedInk
+    let primary = look.palette.ink
+    let secondary = onSky ? primary : look.palette.mutedInk
     HStack(alignment: .firstTextBaseline, spacing: 7) {
       Text(display.temperature)
         .font(WidgetType.posterLight(28))
@@ -352,44 +355,13 @@ private struct MediumSkyHeader: View {
           date: display.updatedAt,
           stale: display.isStale,
           onSky: onSky,
-          sky: display.sky,
           look: look
         )
       } else if !onSky {
         PlainBackdropGlyph(display: display, look: look)
       }
     }
-    .padding(.trailing, onSky ? 106 : 0)
-  }
-}
-
-/// Large widget header: generous poster temperature + city over the tall sky.
-private struct LargeSkyHeader: View {
-  let display: VerdictDisplay
-  let look: WidgetLook
-
-  var body: some View {
-    let onSky = look.onSky(display)
-    let primary = onSky ? SceneInk.primary(for: display.sky) : look.palette.ink
-    let secondary = onSky ? SceneInk.secondary(for: display.sky) : look.palette.mutedInk
-    HStack(alignment: .top, spacing: 8) {
-      VStack(alignment: .leading, spacing: 1) {
-        Text(display.temperature)
-          .font(WidgetType.posterLight(40))
-          .foregroundStyle(primary.opacity(display.isStale ? 0.45 : 1))
-          .padding(.vertical, -7)
-        PlaceLineView(display: display, showTimestampInline: true)
-          .foregroundStyle(secondary)
-          .lineLimit(1)
-          .minimumScaleFactor(0.75)
-      }
-      Spacer(minLength: 8)
-      if !onSky {
-        PlainBackdropGlyph(display: display, look: look)
-          .padding(.top, 4)
-      }
-    }
-    .padding(.trailing, onSky ? 174 : 0)
+    .padding(.trailing, onSky ? 120 : 0)
   }
 }
 
@@ -413,11 +385,10 @@ private struct TimestampBadge: View {
   let date: Date
   let stale: Bool
   let onSky: Bool
-  let sky: SceneSky?
   let look: WidgetLook
 
   var body: some View {
-    let ink = onSky ? SceneInk.secondary(for: sky) : look.palette.mutedInk
+    let ink = onSky ? look.palette.ink : look.palette.mutedInk
     HStack(spacing: 3) {
       if stale {
         Image(systemName: "arrow.clockwise")
@@ -548,10 +519,10 @@ private struct VerdictCard: View {
     .cardPadding(compact: compact)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(CardSurface(fill: look.palette.paper, look: look))
-    .overlay(alignment: .topTrailing) {
+    .overlay(alignment: compact ? .topLeading : .topTrailing) {
       if let stars = display.stars, stars > 0, !display.isStale {
         StarSticker(rating: stars, look: look, fill: display.fill, compact: compact)
-          .offset(x: -10, y: -9)
+          .offset(x: compact ? 10 : -10, y: -6)
       }
     }
     .accessibilityElement(children: .combine)
@@ -611,7 +582,7 @@ private struct TicketCard: View {
       // like the home screen; Medium keeps it inline so the road stays clear.
       if roomy, let stars = display.stars, stars > 0, !display.isStale {
         StarSticker(rating: stars, look: look, fill: display.fill, compact: false)
-          .offset(x: -12, y: -9)
+          .offset(x: -12, y: -6)
       }
     }
   }
