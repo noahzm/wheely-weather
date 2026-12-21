@@ -99,6 +99,8 @@ export function PinnedLocationsBar({
   followingDevice: boolean;
   /** Painted daylight sky behind the bar: keep light-mode chrome in dark mode too. */
   onScene?: boolean;
+  /** iOS only: these pills have their own paper behind the lettering. */
+  sceneInk?: string;
   onSelectCurrentLocation: () => void;
   onSelectPinnedLocation: (place: RecentLocation) => void;
 }>) {

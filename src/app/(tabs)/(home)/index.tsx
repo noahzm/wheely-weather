@@ -494,14 +494,23 @@ function homeRefreshControl({
   refreshing,
   onRefresh,
   title,
+  sceneInk,
   c,
-}: Readonly<{ refreshing: boolean; onRefresh: () => void; title?: string; c: WheelyPalette }>) {
+}: Readonly<{
+  refreshing: boolean;
+  onRefresh: () => void;
+  title?: string;
+  /** Set while the sky is behind the spinner. */
+  sceneInk?: string;
+  c: WheelyPalette;
+}>) {
   return (
     <RefreshControl
       refreshing={refreshing}
       onRefresh={onRefresh}
       title={title}
-      titleColor={c.mutedInk}
+      titleColor={sceneInk ?? c.mutedInk}
+      tintColor={sceneInk}
       colors={[c.primary, c.accent]}
       progressBackgroundColor={c.paper}
     />
@@ -525,6 +534,7 @@ function HomePlaceRow({
         savedLocation={forecast.savedLocation}
         followingDevice={followingDevice}
         onScene={scene != null}
+        sceneInk={skyInk(scene)}
         onSelectCurrentLocation={() => {
           void forecast.useDeviceLocation();
         }}
@@ -615,8 +625,11 @@ function HomeContent({
     forecast.snapshot,
     forecast.statusMessage,
   );
+  const sceneInk = skyInk(scene);
   const headerContent: ReactNode = headerText ? (
-    <ThemedText style={styles.statusMessage}>{headerText}</ThemedText>
+    <ThemedText style={[styles.statusMessage, sceneInk != null && { color: sceneInk }]}>
+      {headerText}
+    </ThemedText>
   ) : null;
 
   const scrollHostStyle = isWeb ? styles.scrollHost : undefined;
@@ -632,6 +645,7 @@ function HomeContent({
           refreshing: showRefreshing,
           onRefresh: forecast.refresh,
           title: refreshTitle,
+          sceneInk,
           c,
         })}
         contentContainerStyle={[

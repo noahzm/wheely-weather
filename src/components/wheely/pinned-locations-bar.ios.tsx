@@ -33,6 +33,7 @@ export function PinnedLocationsBar({
   savedLocation,
   followingDevice,
   onScene = false,
+  sceneInk,
   onSelectCurrentLocation,
   onSelectPinnedLocation,
 }: Readonly<{
@@ -41,12 +42,15 @@ export function PinnedLocationsBar({
   followingDevice: boolean;
   /** Painted daylight sky behind the bar: keep light-mode contrast in dark mode too. */
   onScene?: boolean;
+  /** Lettering readable on that sky: these pills are translucent, so it shows through them. */
+  sceneInk?: string;
   onSelectCurrentLocation: () => void;
   onSelectPinnedLocation: (place: RecentLocation) => void;
 }>) {
   const c = useWheelyColors();
   const scheme = useColorSchemeName();
   const palette = onScene ? WheelyTheme.light : c;
+  const inactiveInk = sceneInk ?? palette.ink;
   const hostScheme = onScene ? 'light' : scheme;
 
   if (pinnedLocations.length === 0) {
@@ -77,8 +81,8 @@ export function PinnedLocationsBar({
                 buttonStyle(followingDevice ? 'borderedProminent' : 'bordered'),
                 buttonBorderShape('capsule'),
                 controlSize('small'),
-                tint(followingDevice ? palette.primary : palette.ink),
-                foregroundStyle(followingDevice ? palette.primaryInk : palette.ink),
+                tint(followingDevice ? palette.primary : inactiveInk),
+                foregroundStyle(followingDevice ? palette.primaryInk : inactiveInk),
                 accessibilityLabel('Current location'),
                 ...(followingDevice ? [accessibilityAddTraits(['isSelected'])] : []),
               ]}
@@ -100,8 +104,8 @@ export function PinnedLocationsBar({
                     buttonStyle(active ? 'borderedProminent' : 'bordered'),
                     buttonBorderShape('capsule'),
                     controlSize('small'),
-                    tint(active ? palette.primary : palette.ink),
-                    foregroundStyle(active ? palette.primaryInk : palette.ink),
+                    tint(active ? palette.primary : inactiveInk),
+                    foregroundStyle(active ? palette.primaryInk : inactiveInk),
                     accessibilityLabel(`Location: ${name}`),
                     ...(active ? [accessibilityAddTraits(['isSelected'])] : []),
                   ]}

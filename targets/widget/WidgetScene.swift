@@ -29,7 +29,7 @@ extension SceneSky {
 enum SceneInk {
   static let ink = Palette.light.paper
   static func primary(for sky: SceneSky?) -> Color {
-    sky == .heat || sky == .storm ? Palette.light.ink : ink
+    sky == .heat || sky == .partly || sky == .storm ? Palette.light.ink : ink
   }
   static func secondary(for sky: SceneSky?) -> Color { primary(for: sky) }
 }
