@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { ALL_DAY_RIDE_HOURS } from './ride-window';
-import { describeTiming, getKitPlan, labelTimelineHours, smoothNeeded } from './kit-plan';
+import {
+  describeTiming,
+  getKitPlan,
+  ignoreSmallSwings,
+  labelTimelineHours,
+  smoothNeeded,
+} from './kit-plan';
 import type { KitPlan, KitPlanItem } from './kit-plan';
 import { makeHour, makeWeather } from '@/test-utils/weather';
 import type { HourlyWeather } from '@/types/weather';
@@ -254,5 +260,41 @@ describe('labelTimelineHours', () => {
     }));
     // The change at 1 sits next to the start, so the warmest hour (4) is labeled instead.
     expect(labelTimelineHours(long)).toEqual([true, false, false, false, true, false, false, true]);
+  });
+});
+
+describe('ignoreSmallSwings', () => {
+  const below46 = (_: number, temperature: number) => temperature < 46;
+
+  it('keeps a piece on through hours within a couple of degrees of ones that need it', () => {
+    expect(ignoreSmallSwings([true, true, false], [45.4, 44.6, 46], below46)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(ignoreSmallSwings([false, true], [46.5, 45], below46)).toEqual([true, true]);
+  });
+
+  it('lets a piece come off once it is properly warmer, or for another reason', () => {
+    expect(ignoreSmallSwings([true, false], [45, 52], below46)).toEqual([true, false]);
+    // A slow climb ends well above where the piece was needed.
+    expect(ignoreSmallSwings([true, false, false], [45, 46, 49], below46)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    // The wind dropped, so the temperature isn't what took it off.
+    expect(ignoreSmallSwings([true, false], [45, 45], () => false)).toEqual([true, false]);
+  });
+
+  it('gives no timing on a ride whose temperature barely moves', () => {
+    const steady = makeWeather({
+      hourly: hoursFrom(7, [45.4, 44.6, 46, 46], () => ({ dewpoint: 30 })),
+    });
+    for (const mode of ['casual', 'pro'] as const) {
+      const plan = getKitPlan(steady, mode, { startHour: 7, endHour: 10 });
+      const timings = plan.zones.flatMap((zone) => zone.items.map((entry) => entry.timing));
+      expect(timings.filter(Boolean)).toEqual([]);
+    }
   });
 });

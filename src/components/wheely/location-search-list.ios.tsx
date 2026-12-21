@@ -10,6 +10,7 @@ import {
   ProgressView,
   Section,
   Spacer,
+  SwipeActions,
   Text,
   VStack,
 } from '@expo/ui/swift-ui';
@@ -18,6 +19,7 @@ import {
   accessibilityHidden,
   Animation,
   animation,
+  background,
   bold,
   buttonStyle,
   contentShape,
@@ -27,6 +29,7 @@ import {
   labelStyle,
   lineLimit,
   listStyle,
+  scrollContentBackground,
   scrollDismissesKeyboard,
   shapes,
   tag,
@@ -116,7 +119,9 @@ function PlaceVerdictBadge({ verdict }: Readonly<{ verdict: PlaceVerdict | null 
  * managed (as on web), and Settings › Home climate links back to it. Both stay
  * inline rather than behind a swipe because a swipe action's glyph is forced
  * white by SwiftUI, and white cannot sit on the accent (1.6:1); on the row
- * itself the accent reads at ~11.8:1.
+ * itself the accent reads at ~11.8:1. Removing a recent place is a swipe, as
+ * in Apple's lists: white on the system red reads, and a third button left no
+ * room for the verdict.
  */
 function PinnableRow({
   item,
@@ -148,7 +153,7 @@ function PinnableRow({
   // c.ink (#000000) provides crisp 21:1 contrast for active checkmark and pinned pin.
   const activeGlyphColor = scheme === 'dark' ? c.accent : c.ink;
 
-  return (
+  const row = (
     <HStack alignment="center">
       <Button
         modifiers={[
@@ -211,20 +216,22 @@ function PinnableRow({
         ]}
         onPress={onTogglePin}
       />
-      {onRemoveRecent && (
+    </HStack>
+  );
+  if (!onRemoveRecent) return row;
+  return (
+    <SwipeActions>
+      {row}
+      <SwipeActions.Actions edge="trailing">
         <Button
+          role="destructive"
           label={`Remove ${item.label} from Recent`}
-          systemImage="minus.circle"
-          modifiers={[
-            labelStyle('iconOnly'),
-            buttonStyle('plain'),
-            disabled(busy),
-            foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-          ]}
+          systemImage="trash"
+          modifiers={[labelStyle('iconOnly'), disabled(busy)]}
           onPress={onRemoveRecent}
         />
-      )}
-    </HStack>
+      </SwipeActions.Actions>
+    </SwipeActions>
   );
 }
 
@@ -391,6 +398,7 @@ export function LocationSearchList({
   onToggleHome,
   onRemoveRecent,
 }: Readonly<LocationSearchListProps>) {
+  const c = useWheelyColors();
   const showProgress = isSearching && isLoading;
   // ContentUnavailableView is for "nothing to show" — no matches, or a failed
   // search. Using it for the in-flight state made a heavy placeholder card
@@ -403,6 +411,9 @@ export function LocationSearchList({
         <List
           modifiers={[
             listStyle('insetGrouped'),
+            // The app's paper instead of the system's grouped grey.
+            scrollContentBackground('hidden'),
+            background(c.background),
             // Scrolling puts the keyboard away so results under it can be reached;
             // the search field's X would clear the query instead.
             scrollDismissesKeyboard('immediately'),

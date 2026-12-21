@@ -32,7 +32,7 @@ const jerseys = [
   'M54 87C55 65 85 47 109 50L151 78L117 111Q97 105 90 114C70 118 47 109 54 87Z',
 ];
 
-function face({ pass, tick, kind, startled }) {
+function face({ pass, tick, kind, startled, sitOut }) {
   const glance = tick >= 11 && tick < 14 ? -4 : 0;
   const lift = startled ? -8 : 0;
   const pupil = startled ? 7 : 5.6;
@@ -57,7 +57,7 @@ function face({ pass, tick, kind, startled }) {
   }
   let mouth = pen('M182 66Q186 71 192 66', 'none', 2);
   if (startled) mouth = pen('M183 67C183 62 191 62 191 67C191 73 183 73 183 67', ink, 1);
-  else if (!['clear', 'partly', 'snow'].includes(kind))
+  else if (sitOut || !['clear', 'partly', 'snow'].includes(kind))
     mouth = pen('M182 69Q186 64 192 68', 'none', 2);
   return (
     pen(heads[pass], ink) +
@@ -251,6 +251,29 @@ function raincoat(scene) {
   );
 }
 
+// Dry but not worth riding (bitter wind, deep cold, foul air): paws on hips
+// beside the parked bike, looking it over and shaking its head.
+function sittingOut(scene) {
+  const { tick, kind } = scene;
+  const shake = tick >= 4 && tick < 12 ? [-5, 0, 5, 0][tick % 4] : 0;
+  const tap = tick >= 14 && tick % 2 === 0 ? -9 : 0;
+  const curl = [0, 1, 3, 5, 6, 5, 3, 1, 0, -1][tick % 10];
+  const coat = kind === 'partly' ? pink : yellow;
+  const scarf = kind === 'partly' ? yellow : pink;
+  return (
+    pen(`M154 149Q116 ${166 + curl} 115 140Q117 ${126 - curl} ${124 + curl} 133`, 'none', 10) +
+    pen('M157 145L155 182M179 145L185 184', 'none', 13) +
+    shoe(155, 189) +
+    shoe(185, 189, tap) +
+    pen('M140 158Q142 87 184 106L196 158Z', coat) +
+    pen('M141 105Q176 134 192 112L182 101Z', scarf) +
+    pen('M153 116Q121 128 146 145M186 118Q216 130 192 146', 'none', 10) +
+    paw(149, 146) +
+    paw(189, 147) +
+    head(scene, 172 + shake * 0.6, 80, 4 + shake, 0.94)
+  );
+}
+
 function thunder(scene) {
   const { tick } = scene;
   // Crouch, spring, hang for two drawings, then land heels first.
@@ -389,8 +412,13 @@ function parked(scene) {
       pose = winter(scene);
       break;
     }
-    default: {
+    case 'rain':
+    case 'drizzle': {
       pose = raincoat(scene);
+      break;
+    }
+    default: {
+      pose = sittingOut(scene);
     }
   }
   return parkedBike(scene.cold) + pose;
@@ -593,11 +621,12 @@ function bankPrecipitation({ kind, tick, cold }) {
 }
 
 function riderScene(scene) {
-  const pose = scene.moving ? group('translate(134 11)', riding(scene)) : parked(scene);
+  const pose =
+    scene.moving && !scene.sitOut ? group('translate(134 11)', riding(scene)) : parked(scene);
   return precipitation(scene) + sky(scene) + pose + horizon(scene);
 }
 
-async function render(kind, upper = false) {
+async function render(kind, { upper = false, sitOut = false } = {}) {
   const width = upper ? 216 : 336;
   const height = 168;
   const box = upper ? '0 0 216 168' : '0 0 384 192';
@@ -610,6 +639,7 @@ async function render(kind, upper = false) {
       pass,
       kind,
       moving,
+      sitOut,
       wet: kind === 'rain' || kind === 'drizzle',
       cold: kind === 'snow' || kind === 'sleet',
       startled: kind === 'storm' && tick < 4,
@@ -637,8 +667,11 @@ async function render(kind, upper = false) {
     .toBuffer();
   const sheetWidth = width * columns;
   const sheetHeight = height * rows;
+  let name = kind;
+  if (upper) name = `sky-${kind}`;
+  else if (sitOut) name = `parked-${kind}`;
   await writeSheet(
-    upper ? `sky-${kind}` : kind,
+    name,
     sharp(sheet, { raw: { width: sheetWidth, height: sheetHeight, channels: 4 } }),
     sheetWidth,
     sheetHeight,
@@ -658,5 +691,7 @@ for (const kind of [
   'sleet',
 ]) {
   await render(kind);
-  if (kind !== 'heat') await render(kind, true);
+  if (kind !== 'heat') await render(kind, { upper: true });
+  // The dry skies ride; a no-go day under one needs its own parked drawing.
+  if (['clear', 'partly', 'overcast', 'fog'].includes(kind)) await render(kind, { sitOut: true });
 }

@@ -17,6 +17,7 @@ import {
 import {
   accessibilityAddTraits,
   accessibilityHidden,
+  background,
   buttonStyle,
   contentShape,
   disabled,
@@ -24,6 +25,7 @@ import {
   foregroundStyle,
   listStyle,
   pickerStyle,
+  scrollContentBackground,
   shapes,
   tag,
   tint,
@@ -297,7 +299,14 @@ export function SettingsForm({
   return (
     <View style={styles.container}>
       <Host style={styles.listHost}>
-        <List modifiers={[listStyle('insetGrouped')]}>
+        <List
+          modifiers={[
+            listStyle('insetGrouped'),
+            // The app's paper instead of the system's grouped grey.
+            scrollContentBackground('hidden'),
+            background(c.background),
+          ]}
+        >
           <Section title="Appearance">
             <Picker
               label="Appearance"

@@ -72,6 +72,18 @@ describe('decodeForecastCache', () => {
     expect(decoded?.snapshot.weather.daily).toHaveLength(snapshot.weather.daily.length);
   });
 
+  it('keeps the place’s UTC offset, and reads caches without one', () => {
+    const roundTrip = (utcOffsetSeconds?: number) =>
+      decodeForecastCache(
+        encodeForecastCache(buildSnapshot({ utcOffsetSeconds }), LOCATION),
+        LOCATION,
+        NOW + 1000,
+      );
+    expect(roundTrip(-18_000)?.snapshot.utcOffsetSeconds).toBe(-18_000);
+    expect(roundTrip()).not.toBeNull();
+    expect(roundTrip()?.snapshot.utcOffsetSeconds).toBeUndefined();
+  });
+
   it('uses a corrected saved label with the existing forecast', () => {
     const old = {
       lat: 35.8,

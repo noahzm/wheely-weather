@@ -13,6 +13,8 @@ import WidgetKit
 struct WidgetKitItemPayload: Decodable {
   let label: String
   let symbol: String
+  // The app's drawn icon; optional so older payloads still decode.
+  let icon: String?
   let kind: String
   let note: String?
 }
@@ -372,6 +374,7 @@ struct WheelyWidgetView: View {
       isOldForecast: entry.isOldForecast,
       fill: entry.isStale ? nil : statusColor(verdict),
       sky: entry.isStale || waiting ? nil : sky,
+      parked: verdict.status == "no",
       windowSpan: verdict.windowSpan.map(keepTogether),
       hours: snapshot.upcoming(after: entry.date, limit: 6).map { item in
         let inWindow: Bool =
@@ -386,6 +389,7 @@ struct WheelyWidgetView: View {
         VerdictDisplay.KitItem(
           label: item.label,
           symbol: item.symbol,
+          icon: item.icon,
           kind: item.kind,
           note: item.note.map(keepTogether)
         )
@@ -414,9 +418,11 @@ struct WheelyWidgetView: View {
   }
 
   /// Keeps times and units on the line with their numbers, as the app's card
-  /// does (`preventOrphans` in ride-verdict.tsx).
+  /// does (`preventOrphans` in ride-verdict.tsx), and a time range in one piece
+  /// (the word joiners stop a break beside its dash).
   private func keepTogether(_ text: String) -> String {
-    [" AM", " PM", " mph", " km/h"].reduce(text) { result, unit in
+    let ranges = text.replacingOccurrences(of: "–", with: "\u{2060}–\u{2060}")
+    return [" AM", " PM", " mph", " km/h"].reduce(ranges) { result, unit in
       result.replacingOccurrences(of: unit, with: "\u{00A0}" + unit.dropFirst())
     }
   }

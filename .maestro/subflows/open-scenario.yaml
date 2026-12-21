@@ -12,8 +12,10 @@ appId: app.wheelyweather
       true: ${typeof MAESTRO_RELEASE_BUILD === 'undefined' || MAESTRO_RELEASE_BUILD !== 'true'}
     commands:
       # The local runner launches the installed client directly against Metro.
+      # A flow that failed on Search or Settings leaves the app there; the mock
+      # link below brings it home.
       - extendedWaitUntil:
-          visible: 'Hour by hour|Where are you riding\?|Forecast unavailable|Something went sideways|Don.t Allow'
+          visible: 'Hour by hour|Where are you riding\?|Forecast unavailable|Something went sideways|Don.t Allow|Search a city or place|Appearance'
           timeout: 60000
       # A fresh dev client can request location before it receives the mock link.
       - runFlow:

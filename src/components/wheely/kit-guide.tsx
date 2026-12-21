@@ -29,6 +29,7 @@ import {
   FontWeightSemibold,
   LabelText,
   FontWeightBold,
+  LARGE_TEXT_SCALE,
   Radius,
   Spacing,
   Type,
@@ -164,6 +165,10 @@ function makeRowStyles(c: WheelyPalette) {
       paddingHorizontal: Spacing.three,
       paddingVertical: Spacing.two + Spacing.half,
     },
+    // Large text: the zone's name goes above its items; beside them it broke mid-word.
+    zoneRowStacked: { flexDirection: 'column', gap: Spacing.one },
+    zoneLabelStacked: { width: 'auto' },
+    zoneItemsStacked: { flex: 0 },
     zoneRowSoftDivider: {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderColor: withAlpha(c.ink, 0.2),
@@ -212,11 +217,13 @@ function makeRowStyles(c: WheelyPalette) {
       rowGap: Spacing.one + 2,
     },
     reason: {
+      flexShrink: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: Spacing.one,
     },
     reasonText: {
+      flexShrink: 1,
       color: c.mutedInk,
       fontFamily: Fonts.body,
       fontWeight: '400',
@@ -468,6 +475,7 @@ export function KitGuide({
     RIDE_DURATION_HOURS[activeRideDuration],
   );
   const rows = buildRows(plan);
+  const stacked = useWindowDimensions().fontScale > LARGE_TEXT_SCALE;
 
   return (
     <BrutalCard style={styles.cardPanel}>
@@ -487,9 +495,19 @@ export function KitGuide({
             divider =
               row.shelf && !previous.shelf ? styles.zoneRowDivider : styles.zoneRowSoftDivider;
           return (
-            <View key={row.key} style={[styles.zoneRow, divider, row.shelf && styles.shelfRow]}>
-              <ThemedText style={styles.zoneLabel}>{row.label}</ThemedText>
-              <View style={styles.zoneItems}>
+            <View
+              key={row.key}
+              style={[
+                styles.zoneRow,
+                stacked && styles.zoneRowStacked,
+                divider,
+                row.shelf && styles.shelfRow,
+              ]}
+            >
+              <ThemedText style={[styles.zoneLabel, stacked && styles.zoneLabelStacked]}>
+                {row.label}
+              </ThemedText>
+              <View style={[styles.zoneItems, stacked && styles.zoneItemsStacked]}>
                 {row.items.map(({ item, delay }) => (
                   <KitItemRow
                     // Remount on a rider-style switch so the new kit animates in.

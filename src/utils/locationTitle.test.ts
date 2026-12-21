@@ -7,6 +7,7 @@ import {
   formatWidgetLocation,
   isGenericNeighborhood,
   needsLocationLabelRepair,
+  homeTitle,
   resolveHomeCity,
   resolveLocationChipName,
 } from './locationTitle';
@@ -17,6 +18,14 @@ describe('resolveHomeCity', () => {
     expect(resolveHomeCity('Durham, NC', 'Mock: Wait For It', true)).toBe('Mock: Wait For It');
     expect(resolveHomeCity(null, 'Raleigh, NC')).toBe('Raleigh');
     expect(resolveHomeCity(null, 'SoHo, New York, NY')).toBe('SoHo');
+  });
+});
+
+describe('homeTitle', () => {
+  it('leads with the temperature when there is one', () => {
+    expect(homeTitle('Seattle', '64°')).toBe('64° Seattle');
+    expect(homeTitle('Seattle', null)).toBe('Seattle');
+    expect(homeTitle('', '64°')).toBe('');
   });
 });
 

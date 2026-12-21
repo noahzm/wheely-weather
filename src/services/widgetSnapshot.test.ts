@@ -146,7 +146,18 @@ describe('buildWidgetSnapshot', () => {
     expect(waiting?.shortDetail).toBe('Rain expected (95%)');
 
     const ride = buildWidgetSnapshot(buildSnapshot('ride'), 'fahrenheit');
-    expect(ride?.shortDetail).toBe(ride?.detail);
+    // The same words, except that a span may say AM or PM once ("12–3 PM").
+    expect(ride?.shortDetail).toBe(ride?.detail.replace(/ ([AP]M)–(\d+ \1)/, '–$2'));
+  });
+
+  it('names the drawn icon for clothing and leaves weather glyphs to SF Symbols', () => {
+    const kit = ['ride', 'maybe', 'rest', 'heat', 'wait'].flatMap(
+      (scenario) => buildWidgetSnapshot(buildSnapshot(scenario), 'fahrenheit')?.kit ?? [],
+    );
+    const worn = kit.filter((item) => item.kind === 'wear');
+    expect(worn.length).toBeGreaterThan(0);
+    for (const item of worn) expect(item.icon, item.label).toBeTruthy();
+    for (const item of kit) expect(['Umbrella', 'CloudRain', 'Wind']).not.toContain(item.icon);
   });
 
   it('includes a 0–5 star rating matching the ride score', () => {

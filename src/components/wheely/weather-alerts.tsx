@@ -9,15 +9,10 @@ import { ExternalLink } from '@/components/external-link';
 import { useWheelyColors } from '@/hooks/use-theme';
 import { Fonts, Spacing, Type, type WheelyPalette, FontWeightSemibold } from '@/constants/theme';
 import { withAlpha } from '@/utils/colors';
+import { formatAlertExpiry } from '@/utils/timeFormat';
 import type { WeatherAlert } from '@/types/weather';
 import { AnimatedExpand, useExpandAnimation } from './animated-expand';
-import {
-  BrutalCard,
-  CardInnerRadius,
-  formatTime,
-  HapticPressable,
-  PlatformIcon,
-} from './primitives';
+import { BrutalCard, CardInnerRadius, HapticPressable, PlatformIcon } from './primitives';
 
 function makeStyles(c: WheelyPalette) {
   return StyleSheet.create({
@@ -146,12 +141,14 @@ function AlertDetails({
   open,
   openProgress,
   extreme,
+  expires,
   styles,
 }: Readonly<{
   alert: WeatherAlert;
   open: boolean;
   openProgress: SharedValue<number>;
   extreme: boolean;
+  expires: string | null;
   styles: ReturnType<typeof makeStyles>;
 }>) {
   return (
@@ -170,9 +167,9 @@ function AlertDetails({
           {alert.instruction}
         </ThemedText>
       )}
-      {!!alert.expires && (
+      {!!expires && (
         <ThemedText style={[styles.muted, extreme && styles.mutedExtreme]}>
-          Expires: {formatTime(alert.expires)}
+          Expires {expires}
         </ThemedText>
       )}
       {!!alert.detailsUrl && (
@@ -186,7 +183,11 @@ function AlertDetails({
   );
 }
 
-function AlertCard({ alert, primary }: Readonly<{ alert: WeatherAlert; primary: boolean }>) {
+function AlertCard({
+  alert,
+  primary,
+  utcOffsetSeconds,
+}: Readonly<{ alert: WeatherAlert; primary: boolean; utcOffsetSeconds?: number }>) {
   const { c, styles } = useStyles();
   const [open, setOpen] = useState(false);
   const openProgress = useExpandAnimation(open);
@@ -194,8 +195,10 @@ function AlertCard({ alert, primary }: Readonly<{ alert: WeatherAlert; primary: 
   const Icon = alert.icon === 'thermometer' ? Thermometer : AlertTriangle;
   const sfIcon =
     alert.icon === 'thermometer' ? 'thermometer.medium' : 'exclamationmark.triangle.fill';
-  const hasDetails =
-    !!alert.description || !!alert.instruction || !!alert.expires || !!alert.detailsUrl;
+  const expires = alert.expires ? formatAlertExpiry(alert.expires, utcOffsetSeconds) : null;
+  const title = alert.event ?? alert.message;
+  const headline = alert.headline && alert.headline !== alert.event ? alert.headline : null;
+  const hasDetails = !!alert.description || !!alert.instruction || !!expires || !!alert.detailsUrl;
 
   return (
     <BrutalCard style={styles.alertCard}>
@@ -208,6 +211,8 @@ function AlertCard({ alert, primary }: Readonly<{ alert: WeatherAlert; primary: 
           }}
           accessibilityRole={hasDetails ? 'button' : undefined}
           accessibilityState={hasDetails ? { expanded: open } : undefined}
+          // Set, or VoiceOver reads the icons' symbol names out with the text.
+          accessibilityLabel={headline ? `${title}. ${headline}` : title}
           style={({ pressed }) => [
             styles.alertBody,
             extreme && styles.alertExtremeBody,
@@ -218,13 +223,13 @@ function AlertCard({ alert, primary }: Readonly<{ alert: WeatherAlert; primary: 
             <AlertLeadingIcon sfIcon={sfIcon} Icon={Icon} color={c.ink} />
           </View>
           <View style={styles.alertTextWrap}>
-            <ThemedText style={styles.alertTitle}>{alert.event ?? alert.message}</ThemedText>
-            {!!alert.headline && alert.headline !== alert.event && (
+            <ThemedText style={styles.alertTitle}>{title}</ThemedText>
+            {headline && (
               <ThemedText
                 style={[styles.muted, extreme && styles.mutedExtreme]}
                 numberOfLines={open ? undefined : 3}
               >
-                {alert.headline}
+                {headline}
               </ThemedText>
             )}
           </View>
@@ -242,6 +247,7 @@ function AlertCard({ alert, primary }: Readonly<{ alert: WeatherAlert; primary: 
             open={open}
             openProgress={openProgress}
             extreme={extreme}
+            expires={expires}
             styles={styles}
           />
         )}
@@ -258,7 +264,14 @@ function findPrimaryAlertIndex(alerts: WeatherAlert[]): number {
   return extremeIndex === -1 ? 0 : extremeIndex;
 }
 
-export function WeatherAlerts({ alerts }: Readonly<{ alerts: WeatherAlert[] }>) {
+export function WeatherAlerts({
+  alerts,
+  utcOffsetSeconds,
+}: Readonly<{
+  alerts: WeatherAlert[];
+  /** The forecast place's UTC offset; without it, times use the alert's own. */
+  utcOffsetSeconds?: number;
+}>) {
   const { styles } = useStyles();
   if (alerts.length === 0) return null;
   const primaryIndex = findPrimaryAlertIndex(alerts);
@@ -269,6 +282,7 @@ export function WeatherAlerts({ alerts }: Readonly<{ alerts: WeatherAlert[] }>) 
           key={`${alert.type}-${alert.event ?? alert.message}-${index}`}
           alert={alert}
           primary={index === primaryIndex}
+          utcOffsetSeconds={utcOffsetSeconds}
         />
       ))}
     </View>

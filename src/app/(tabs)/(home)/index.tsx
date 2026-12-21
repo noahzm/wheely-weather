@@ -5,6 +5,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -64,11 +65,19 @@ import { useMinimumRefreshing } from '@/hooks/use-minimum-refreshing';
 import { useWheelyColors } from '@/hooks/use-theme';
 import { GearStylePicker } from '@/components/wheely/gear-style-picker';
 import { HourlyNoteStickers } from '@/components/wheely/hourly-note-stickers';
-import { resolveHomeCity } from '@/utils/locationTitle';
+import { homeTitle, resolveHomeCity } from '@/utils/locationTitle';
+import { formatTemperature } from '@/utils/temperature';
 import { formatUpdatedAgo } from '@/utils/timeFormat';
 import type { Weather } from '@/types/weather';
 import { contentColumnStyle, screenGutterStyle } from '@/components/wheely/content-column';
-import { SceneColors, Spacing, TRANSPARENT, Type, type WheelyPalette } from '@/constants/theme';
+import {
+  LARGE_TEXT_SCALE,
+  SceneColors,
+  Spacing,
+  TRANSPARENT,
+  Type,
+  type WheelyPalette,
+} from '@/constants/theme';
 import { isSkyUnderStatusBar } from '@/utils/homeScene';
 import { largeTitleStyle } from '@/utils/large-title-stack-options';
 
@@ -144,6 +153,7 @@ function HomeSections({
   thresholds,
   refreshing = false,
   placeKey,
+  utcOffsetSeconds,
 }: Readonly<{
   weather: Weather;
   derived: HomeState;
@@ -151,11 +161,14 @@ function HomeSections({
   refreshing?: boolean;
   /** The place the forecast is for; a change fades the new place's sections in. */
   placeKey: string;
+  /** The place's UTC offset, so alert times read on its clock. */
+  utcOffsetSeconds?: number;
 }>) {
   const c = useWheelyColors();
   const styles = makeStyles(c);
   const reduceMotion = useReducedMotion();
   const entrance = useHomeEntrance();
+  const stackNotes = useWindowDimensions().fontScale > LARGE_TEXT_SCALE;
   const sectionsOpacity = useSharedValue(1);
   const prevPlaceRef = useRef(placeKey);
 
@@ -193,6 +206,15 @@ function HomeSections({
     opacity: sectionsOpacity.value,
   }));
 
+  const hourlyNotes =
+    weather.hourly.length > 0 ? (
+      <HourlyNoteStickers
+        rainTiming={derived.rainTiming}
+        daylightWarning={activeDaylightWarning}
+        stacked={stackNotes}
+      />
+    ) : null;
+
   return (
     <Animated.View style={[styles.sectionsWrap, animatedStyle]}>
       {/* Alerts belong to the verdict, so they group with it and skip the
@@ -214,7 +236,7 @@ function HomeSections({
         {derived.alerts.length > 0 && (
           <Stagger order={2}>
             <View style={styles.alerts}>
-              <WeatherAlerts alerts={derived.alerts} />
+              <WeatherAlerts alerts={derived.alerts} utcOffsetSeconds={utcOffsetSeconds} />
             </View>
           </Stagger>
         )}
@@ -223,20 +245,12 @@ function HomeSections({
       <Stagger order={3}>
         <View style={styles.section}>
           {/* The notes ride in the title row (like the kit's style picker) and
-              straddle the card's top edge, so they don't push the card down. */}
+              straddle the card's top edge, so they don't push the card down. Large
+              text leaves no room beside the title, so there they get their own row. */}
           <View style={styles.overlappingTitle}>
-            <SectionTitle
-              title="Hour by hour"
-              rightAccessory={
-                weather.hourly.length > 0 ? (
-                  <HourlyNoteStickers
-                    rainTiming={derived.rainTiming}
-                    daylightWarning={activeDaylightWarning}
-                  />
-                ) : null
-              }
-            />
+            <SectionTitle title="Hour by hour" rightAccessory={stackNotes ? null : hourlyNotes} />
           </View>
+          {stackNotes && hourlyNotes}
           <HourlyForecast
             chart={hourlyChart}
             thresholds={thresholds}
@@ -356,6 +370,7 @@ export default function HomeScreen() {
         scene={scene}
         onScroll={sky.onScroll}
         city={city}
+        temperature={weather && formatTemperature(weather.temperature, tempUnit)}
         followingDevice={followingDevice}
         locating={locating}
         setLocating={setLocating}
@@ -431,14 +446,23 @@ function homeRefreshControl({
   refreshing,
   onRefresh,
   title,
+  sceneInk,
   c,
-}: Readonly<{ refreshing: boolean; onRefresh: () => void; title?: string; c: WheelyPalette }>) {
+}: Readonly<{
+  refreshing: boolean;
+  onRefresh: () => void;
+  title?: string;
+  /** Set while the sky is behind the spinner. */
+  sceneInk?: string;
+  c: WheelyPalette;
+}>) {
   return (
     <RefreshControl
       refreshing={refreshing}
       onRefresh={onRefresh}
       title={title}
-      titleColor={c.mutedInk}
+      titleColor={sceneInk ?? c.mutedInk}
+      tintColor={sceneInk}
       colors={[c.primary, c.accent]}
       progressBackgroundColor={c.paper}
     />
@@ -462,6 +486,7 @@ function HomePlaceRow({
         savedLocation={forecast.savedLocation}
         followingDevice={followingDevice}
         onScene={scene != null}
+        sceneInk={skyInk(scene)}
         onSelectCurrentLocation={() => {
           void forecast.useDeviceLocation();
         }}
@@ -499,6 +524,7 @@ function HomeContent({
   scene,
   onScroll,
   city,
+  temperature,
   followingDevice,
   locating,
   setLocating,
@@ -511,6 +537,8 @@ function HomeContent({
   scene: SceneKind | null;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   city: string;
+  /** The current temperature, already in the rider's unit. */
+  temperature: string | null;
   followingDevice: boolean;
   locating: boolean;
   setLocating: (val: boolean) => void;
@@ -553,8 +581,11 @@ function HomeContent({
     forecast.snapshot,
     forecast.statusMessage,
   );
+  const sceneInk = skyInk(scene);
   const headerContent: ReactNode = headerText ? (
-    <ThemedText style={styles.statusMessage}>{headerText}</ThemedText>
+    <ThemedText style={[styles.statusMessage, sceneInk != null && { color: sceneInk }]}>
+      {headerText}
+    </ThemedText>
   ) : null;
 
   const scrollHostStyle = isWeb ? styles.scrollHost : undefined;
@@ -570,6 +601,7 @@ function HomeContent({
           refreshing: showRefreshing,
           onRefresh: forecast.refresh,
           title: refreshTitle,
+          sceneInk,
           c,
         })}
         contentContainerStyle={[
@@ -580,6 +612,7 @@ function HomeContent({
         {scene && (
           <HomeBackdrop
             kind={scene}
+            parked={sections?.derived.status === 'no' || sections?.derived.waiting}
             skyWidth={skyWidth}
             offset={sceneLayout.offset}
             groundTop={sceneLayout.groundTop}
@@ -597,6 +630,7 @@ function HomeContent({
         <View style={styles.safeArea}>
           <HomeCityHeading
             city={city}
+            temperature={temperature}
             following={followingDevice}
             scene={scene}
             onSkyWidth={setSkyWidth}
@@ -615,6 +649,7 @@ function HomeContent({
                   thresholds={sections.thresholds}
                   refreshing={forecast.refreshing}
                   placeKey={`${forecast.snapshot?.mockScenario ?? ''}|${forecast.snapshot?.location ?? ''}`}
+                  utcOffsetSeconds={forecast.snapshot?.utcOffsetSeconds}
                 />
               </View>
             )}
@@ -626,7 +661,9 @@ function HomeContent({
           </View>
         </View>
       </ScrollView>
-      {isWeb && city.length > 0 && <WebCompactTitleBar title={city} visible={titleCollapsed} />}
+      {isWeb && city.length > 0 && (
+        <WebCompactTitleBar title={homeTitle(city, temperature)} visible={titleCollapsed} />
+      )}
     </View>
   );
 }

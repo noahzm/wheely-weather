@@ -17,7 +17,17 @@ name: Tabs keep the mock scenario
     optional: true
 # On iOS 27 the Search tab can fold the bar down to a single collapsed "Weather"
 # button (always on the EAS simulator), so Settings is reached through Weather.
-- tapOn: 'Weather'
+# iOS 27.3 leaves that folded button out of the accessibility tree, so fall back
+# to where it sits.
+- tapOn:
+    text: 'Weather'
+    optional: true
+- runFlow:
+    when:
+      visible: 'Search a city or place'
+    commands:
+      - tapOn:
+          point: '13%,94%'
 - assertVisible: '.*Severe Thunderstorm Warning.*'
 - tapOn: 'Settings'
 - assertVisible: 'Appearance'

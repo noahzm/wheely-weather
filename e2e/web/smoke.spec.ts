@@ -289,6 +289,10 @@ test('dry heat and heavy rain keep distinct verdict landscapes', async ({ page }
   await expect(page.getByTestId('verdict-scene-heat')).toBeVisible();
   await expect(page.getByTestId('riso-upper-sky')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Best ride', exact: true })).toHaveCount(0);
+  // The mock's long title fills a 390-point phone, where the cloud beside it
+  // gives way. Leave it room.
+  const height = page.viewportSize()?.height ?? 800;
+  await page.setViewportSize({ width: 440, height });
   await page.goto('/?mock=rest');
   await expect(page.getByTestId('verdict-scene-rain')).toBeVisible();
   await expect(page.getByTestId('riso-upper-sky').locator('img')).toHaveAttribute(

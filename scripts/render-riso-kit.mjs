@@ -1,6 +1,6 @@
 // Regenerate the kit sheet with node scripts/render-riso-kit.mjs.
 // Draw at 60 units, then snap to a small ink grid like the weather scenes.
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
 const ink = '#191716';
@@ -211,3 +211,29 @@ ${cells.map(({ name }, index) => `  ${name}: ${index},`).join('\n')}
 export type KitIconName = keyof typeof KIT_CELLS;
 `,
 );
+
+// The large widget draws the same icons, one asset each.
+for (const [index, { name }] of cells.entries()) {
+  const dir = `targets/widget/Assets.xcassets/kit-${name}.imageset`;
+  await mkdir(dir, { recursive: true });
+  await sharp(print, { raw: { width, height, channels: 4 } })
+    .extract({
+      left: (index % columns) * cell,
+      top: Math.floor(index / columns) * cell,
+      width: cell,
+      height: cell,
+    })
+    .png({ palette: true, dither: 0 })
+    .toFile(dir + '/1x.png');
+  await writeFile(
+    dir + '/Contents.json',
+    JSON.stringify(
+      {
+        images: [{ idiom: 'universal', scale: '1x', filename: '1x.png' }],
+        info: { version: 1, author: 'expo' },
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+}

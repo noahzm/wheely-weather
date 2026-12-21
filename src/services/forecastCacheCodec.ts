@@ -38,6 +38,7 @@ interface ForecastCachePayload {
   exposureLevel: ExposureLevel;
   rideDuration: RideDuration;
   nightRiding?: boolean;
+  utcOffsetSeconds?: number;
   weather: Weather;
 }
 
@@ -112,6 +113,7 @@ function isForecastCachePayload(value: unknown): value is ForecastCachePayload {
     isExposureLevel(record.exposureLevel) &&
     isRideDuration(record.rideDuration) &&
     (record.nightRiding === undefined || typeof record.nightRiding === 'boolean') &&
+    (record.utcOffsetSeconds === undefined || isFiniteNumber(record.utcOffsetSeconds)) &&
     isWeatherShape(record.weather)
   );
 }
@@ -147,6 +149,7 @@ export function encodeForecastCache(
     exposureLevel: snapshot.acclimatization.exposureLevel,
     rideDuration: snapshot.rideDuration ?? DEFAULT_RIDE_DURATION,
     nightRiding: snapshot.nightRiding ?? DEFAULT_NIGHT_RIDING,
+    utcOffsetSeconds: snapshot.utcOffsetSeconds,
     weather: snapshot.weather,
   };
   return JSON.stringify(payload);
@@ -194,6 +197,7 @@ export function decodeForecastCache(
       source: parsed.source,
       rideDuration,
       nightRiding: nightRiding ?? DEFAULT_NIGHT_RIDING,
+      utcOffsetSeconds: parsed.utcOffsetSeconds,
       acclimatization: {
         homeBaseline,
         homeLocation,

@@ -26,6 +26,10 @@ import wetRidge from '@/assets/images/riso/land-wet-ridge.png';
 import wet from '@/assets/images/riso/land-wet.png';
 import winter from '@/assets/images/riso/land-winter.png';
 import overcast from '@/assets/images/riso/overcast.png';
+import parkedClear from '@/assets/images/riso/parked-clear.png';
+import parkedFog from '@/assets/images/riso/parked-fog.png';
+import parkedOvercast from '@/assets/images/riso/parked-overcast.png';
+import parkedPartly from '@/assets/images/riso/parked-partly.png';
 import partly from '@/assets/images/riso/partly.png';
 import rain from '@/assets/images/riso/rain.png';
 import skyClear from '@/assets/images/riso/sky-clear.png';
@@ -56,6 +60,13 @@ const sheets: Readonly<Record<Sky, ImageSourcePropType>> = {
   heat,
   snow,
   sleet,
+};
+// The dry skies ride unless the verdict is a no-go; the rest are always parked.
+const parkedSheets: Readonly<Partial<Record<Sky, ImageSourcePropType>>> = {
+  clear: parkedClear,
+  partly: parkedPartly,
+  overcast: parkedOvercast,
+  fog: parkedFog,
 };
 const upperSheets: Record<Sky, ImageSourcePropType | null> = {
   heat: null,
@@ -152,10 +163,18 @@ function SceneryStrip({
 
 export function RisoSceneArt({
   kind,
+  parked = false,
   paused,
   skyWidth,
   titleBottom,
-}: Readonly<{ kind: Sky; paused: boolean; skyWidth: number; titleBottom: number }>) {
+}: Readonly<{
+  kind: Sky;
+  /** Not a time to ride: the cat stands by its bike and the scenery holds still. */
+  parked?: boolean;
+  paused: boolean;
+  skyWidth: number;
+  titleBottom: number;
+}>) {
   const { width } = useWindowDimensions();
   const panorama = useRef<ComponentRef<typeof View>>(null);
   const [inView, setInView] = useState(true);
@@ -174,7 +193,9 @@ export function RisoSceneArt({
   }, []);
   const focused = useIsFocused();
   const { field, ridge } = terrain[kind];
-  const fps = ridge ? RIDING_FPS : PARKED_FPS;
+  const riding = ridge != null && !parked;
+  const rider = (parked ? parkedSheets[kind] : undefined) ?? sheets[kind];
+  const fps = riding ? RIDING_FPS : PARKED_FPS;
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (paused || !inView || !focused) return;
@@ -247,14 +268,20 @@ export function RisoSceneArt({
         />
       )}
       {ridge && (
-        <SceneryStrip width={width} layer="moving" source={ridge} pass={pass} distance={tick * 2} />
+        <SceneryStrip
+          width={width}
+          layer="moving"
+          source={ridge}
+          pass={pass}
+          distance={riding ? tick * 2 : undefined}
+        />
       )}
       <SceneryStrip
         width={width}
         source={field}
         layer={ridge ? 'moving' : 'terrain'}
         pass={pass}
-        distance={ridge ? tick * 6 : undefined}
+        distance={riding ? tick * 6 : undefined}
       />
       {ridge && (
         <SceneryStrip
@@ -262,13 +289,13 @@ export function RisoSceneArt({
           layer="gravel"
           source={gravel}
           pass={pass}
-          distance={tick * 12}
+          distance={riding ? tick * 12 : undefined}
         />
       )}
       <View style={[styles.window, { transform: [{ scale }] }]}>
         <Image
           testID="riso-rider"
-          source={sheets[kind]}
+          source={rider}
           resizeMode="stretch"
           fadeDuration={0}
           style={[

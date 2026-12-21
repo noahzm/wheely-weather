@@ -189,6 +189,37 @@ export function smoothNeeded(needed: readonly boolean[]): boolean[] {
   );
 }
 
+// Hours this close (°F) feel the same, whichever side of a kit cutoff they land on.
+const SAME_WARMTH_F = 2;
+
+/**
+ * Keeps a piece on through hours that drop it only because the temperature
+ * crossed a cutoff by a degree or so (45° needs arm warmers, 46° doesn't).
+ * `neededAt` answers whether hour `index` would need it at another temperature.
+ */
+export function ignoreSmallSwings(
+  needed: readonly boolean[],
+  temperatures: readonly number[],
+  neededAt: (index: number, temperature: number) => boolean,
+): boolean[] {
+  const settled = [...needed];
+  for (const [start, end] of neededRuns(needed.map((on) => !on))) {
+    const run = temperatures.slice(start, end);
+    const keepsOn = [start - 1, end].some((neighbor) => {
+      const reference = temperatures[neighbor];
+      return (
+        reference !== undefined &&
+        run.every(
+          (temperature, i) =>
+            Math.abs(temperature - reference) <= SAME_WARMTH_F && neededAt(start + i, reference),
+        )
+      );
+    });
+    if (keepsOn) settled.fill(true, start, end);
+  }
+  return settled;
+}
+
 /** Runs of needed hours, as [start, end) indices. */
 function neededRuns(needed: readonly boolean[]): [number, number][] {
   const runs: [number, number][] = [];
@@ -287,21 +318,27 @@ export function getKitPlan(
   const w = getRideWindow(weather, rideHours, defaultWindowHours);
   const before = selectHoursBeforeRide(weather, rideHours);
   const entries = buildKitEntries(w, tipsSet, weather, before, thresholds);
-  const hourKits = rideHourly.map((hour) =>
-    buildKitEntries(hourWindow(hour), tipsSet, weather, before, thresholds),
-  );
+  const dressFor = (hour: HourlyWeather) =>
+    buildKitEntries(hourWindow(hour), tipsSet, weather, before, thresholds);
+  const hourKits = rideHourly.map((hour) => dressFor(hour));
+  const temperatures = rideHourly.map((hour) => hour.temperature);
   const hourNumbers = rideHourly.map((hour) => hour.hour);
   const when = coldestWhen(rideHourly);
 
   const planned = entries.map((entry) => {
     const placement = placementOf(entry);
     const role = roleOf(entry.item);
+    const wornIn = (kit: KitEntry[]) =>
+      kit.some((other) => placementOf(other) === 'worn' && roleOf(other.item) === role);
     const needed =
       placement === 'worn' && isRemovable(entry.item)
-        ? smoothNeeded(
-            hourKits.map((kit) =>
-              kit.some((other) => placementOf(other) === 'worn' && roleOf(other.item) === role),
-            ),
+        ? ignoreSmallSwings(
+            smoothNeeded(hourKits.map((kit) => wornIn(kit))),
+            temperatures,
+            (index, temperature) => {
+              const hour = rideHourly[index];
+              return hour !== undefined && wornIn(dressFor({ ...hour, temperature }));
+            },
           )
         : null;
     const timing = needed ? describeTiming(needed, hourNumbers) : null;

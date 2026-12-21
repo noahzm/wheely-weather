@@ -244,6 +244,11 @@ export function resolveHomeCity(
   return cityFromLocation(savedName) || cityFromLocation(snapshotLocation);
 }
 
+/** The home title: the temperature now, then the place, as the widget says it ("64° Seattle"). */
+export function homeTitle(city: string, temperature: string | null): string {
+  return city && temperature ? `${temperature} ${city}` : city;
+}
+
 /** Resolves a concise display name for a location chip or pill. */
 export function resolveLocationChipName(place: {
   label?: string | null;

@@ -478,6 +478,7 @@ export const RAIN_MESSAGES = {
 
 export const DAYLIGHT_MESSAGES = {
   DARK_WARNING: 'After dark: lights on',
+  BEFORE_SUNRISE: 'Before sunrise: lights on',
   // The week list's Today pill once no daylight is left to ride in.
   DAY_DONE: 'Done',
   DAY_DONE_A11Y: 'no daylight left to ride',

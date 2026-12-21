@@ -252,4 +252,24 @@ describe('getDaylightWarning', () => {
     expect(getDaylightWarning(hourly, daylight, { startHour: 23, endHour: 2 })).toContain('lights');
     expect(getDaylightWarning(hourly, daylight, { startHour: 6, endHour: 18 })).toBeNull();
   });
+
+  it('stays quiet about good hours after dark when the ride itself is in daylight', () => {
+    const hourly = [
+      { condition: 'good', hour: 20 },
+      { condition: 'marginal', hour: 8 },
+    ] as unknown as HourlyWeather[];
+    const daylight = { sunriseHour: 7, sunsetHour: 17 };
+    expect(getDaylightWarning(hourly, daylight, { startHour: 8, endHour: 11 })).toBeNull();
+  });
+
+  it('says before sunrise only when the dark part is the morning', () => {
+    const hourly = [{ condition: 'good', hour: 5 }] as unknown as HourlyWeather[];
+    const daylight = { sunriseHour: 7, sunsetHour: 17 };
+    const morning = 'Before sunrise: lights on';
+    expect(getDaylightWarning(hourly, daylight, { startHour: 6, endHour: 9 })).toBe(morning);
+    expect(getDaylightWarning(hourly, daylight)).toBe(morning);
+    expect(getDaylightWarning(hourly, daylight, { startHour: 6, endHour: 19 })).not.toBe(morning);
+    expect(getDaylightWarning(hourly, daylight, { startHour: 16, endHour: 19 })).not.toBe(morning);
+    expect(getDaylightWarning(hourly, daylight, { startHour: 23, endHour: 2 })).not.toBe(morning);
+  });
 });

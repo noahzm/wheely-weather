@@ -15,6 +15,15 @@ enum SceneSky: String {
 }
 
 extension SceneSky {
+  /// The scene's asset. Only the dry skies ride, so only they have a second,
+  /// parked drawing; the rest never leave the bike's side.
+  func scene(parked: Bool) -> String {
+    switch self {
+    case .clear, .partly, .overcast, .fog: return (parked ? "parked-" : "ride-") + rawValue
+    default: return "ride-" + rawValue
+    }
+  }
+
   func color(for scheme: ColorScheme) -> Color {
     let dark = scheme == .dark
     switch self {
@@ -30,6 +39,7 @@ extension SceneSky {
 /// Anchor the rider and weather on the right and crop the panorama on the left.
 struct SceneBackdrop: View {
   let sky: SceneSky
+  let parked: Bool
   let scheme: ColorScheme
   let fraction: CGFloat
   var topClearance: CGFloat = 0
@@ -40,7 +50,7 @@ struct SceneBackdrop: View {
       let scale = min(size.width * fraction / 336, max(0, size.height - topClearance) / 202)
       sky.color(for: scheme)
         .overlay(alignment: .bottomTrailing) {
-          Image("ride-" + sky.rawValue)
+          Image(sky.scene(parked: parked))
             .resizable()
             .interpolation(.high)
             .frame(width: 1280 * scale, height: 202 * scale)

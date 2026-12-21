@@ -330,4 +330,7 @@ export const Radius = {
 } as const;
 
 export const MaxContentWidth = 800;
+
+/** Font scale past which side-by-side labels stack, before they break mid-word. */
+export const LARGE_TEXT_SCALE = 1.3;
 export const TRANSPARENT = 'transparent' as const;

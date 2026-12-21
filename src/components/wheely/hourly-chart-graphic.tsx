@@ -5,21 +5,12 @@ import Animated, {
   withSpring,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, {
-  Defs,
-  Line,
-  LinearGradient,
-  Path,
-  Rect,
-  Stop,
-  Text as SvgText,
-} from 'react-native-svg';
+import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { useWheelyColors } from '@/hooks/use-theme';
-import { LabelText, Type, type WheelyPalette } from '@/constants/theme';
+import { type WheelyPalette } from '@/constants/theme';
 import {
   CHART_HEIGHT,
-  CHART_HOUR_LABEL_Y,
   CHART_PLOT_BOTTOM,
   CHART_WINDOW_LABEL_BOTTOM,
   chartCenterXFromClampedScroll,
@@ -40,6 +31,7 @@ import { fullHourLabel } from '@/utils/timeFormat';
 import { withAlpha } from '@/utils/colors';
 
 import { HourlyChartDot } from './hourly-chart-dot';
+import { HourlyChartLabel } from './hourly-chart-label';
 
 const SELECTION_RING_SIZE = 32;
 const SELECTION_RING_RADIUS = SELECTION_RING_SIZE / 2;
@@ -49,15 +41,14 @@ const NOW_LINE_BOTTOM = CHART_PLOT_BOTTOM + 8;
 
 const GRIDLINE_CONDITIONS = ['good', 'fair', 'marginal', 'poor', 'bad'] as const;
 const GRIDLINE_INSET = 12;
-// Plot fade stays narrow so neighboring dots stay crisp; the bottom tick-label
-// row gets a wider fade so edge-clipped times ("AM", "OW", "2 P") dissolve
-// before being sliced mid-character.
+// Covers the plot only and stays narrow so neighboring dots stay crisp. The hour
+// labels below fade themselves out before the edge can slice them.
 const EDGE_FADE_WIDTH = 28;
 const EDGE_FADE_SOLID_STOP = 0.3;
-const LABEL_EDGE_FADE_WIDTH = 56;
-const LABEL_EDGE_SOLID_STOP = 0.62;
-const LABEL_FADE_TOP = CHART_WINDOW_LABEL_BOTTOM + 2;
-const LABEL_FADE_HEIGHT = CHART_HEIGHT - LABEL_FADE_TOP;
+const EDGE_FADE_HEIGHT = CHART_WINDOW_LABEL_BOTTOM + 2;
+// Ticks sit on a 2-hour grid anchored at "Now" so spacing stays even in both
+// directions; off-grid hours never get labels (no forced first/last tick).
+const HOUR_LABEL_EVERY = 2;
 
 function makeStyles(c: WheelyPalette) {
   return StyleSheet.create({
@@ -129,31 +120,6 @@ function dotRadiusForRender(
 ): number {
   if (centerX == null) return chartDotRadius(isNow);
   return chartDotRadiusAtCenter(idx, isNow, centerX, count);
-}
-
-// Ticks sit on a 3-hour grid anchored at "Now" so spacing stays even in both
-// directions; off-grid hours never get labels (no forced first/last tick).
-function hourLabelNode(d: ChartHour, nowIdx: number, labelColor: string) {
-  if ((d.idx - nowIdx) % 3 !== 0) return null;
-  // False positive: react-native-svg's prop types merge SVG text's `x`/`y`
-  // (the real text position) with the deprecated transform shorthands.
-  /* eslint-disable @typescript-eslint/no-deprecated */
-  return (
-    <SvgText
-      key={`label-${d.idx}`}
-      x={chartX(d.idx)}
-      y={CHART_HOUR_LABEL_Y}
-      fontFamily={LabelText.fontFamily}
-      fontSize={Type.micro.fontSize}
-      fontWeight={LabelText.fontWeight}
-      letterSpacing={LabelText.letterSpacing}
-      textAnchor="middle"
-      fill={labelColor}
-    >
-      {(d.idx === nowIdx ? 'Now' : fullHourLabel(d.hour)).toLocaleUpperCase()}
-    </SvgText>
-  );
-  /* eslint-enable @typescript-eslint/no-deprecated */
 }
 
 /**
@@ -259,7 +225,21 @@ export function HourlyChartGraphic({
           count={data.length}
         />
       ))}
-      {data.map((d) => hourLabelNode(d, nowIdx, c.ink))}
+      {data
+        .filter((d) => (d.idx - nowIdx) % HOUR_LABEL_EVERY === 0)
+        .map((d) => (
+          <HourlyChartLabel
+            key={`label-${d.idx}`}
+            idx={d.idx}
+            text={d.idx === nowIdx ? 'Now' : fullHourLabel(d.hour)}
+            fill={c.ink}
+            centerX={webCenterX}
+            scrollX={scrollX}
+            viewportWidth={viewportWidth}
+            initialScrollX={initialScrollX}
+            maxIndex={maxIndex}
+          />
+        ))}
     </Svg>
   );
 }
@@ -297,7 +277,7 @@ export function HourlyChartEdgeFades() {
     <>
       <Svg
         width={EDGE_FADE_WIDTH}
-        height={LABEL_FADE_TOP}
+        height={EDGE_FADE_HEIGHT}
         style={[styles.edgeFadeLeft, { pointerEvents: 'none' }]}
       >
         <Defs>
@@ -307,11 +287,11 @@ export function HourlyChartEdgeFades() {
             <Stop offset="1" stopColor={c.paper} stopOpacity="0" />
           </LinearGradient>
         </Defs>
-        <Rect width={EDGE_FADE_WIDTH} height={LABEL_FADE_TOP} fill="url(#hourlyEdgeFadeL)" />
+        <Rect width={EDGE_FADE_WIDTH} height={EDGE_FADE_HEIGHT} fill="url(#hourlyEdgeFadeL)" />
       </Svg>
       <Svg
         width={EDGE_FADE_WIDTH}
-        height={LABEL_FADE_TOP}
+        height={EDGE_FADE_HEIGHT}
         style={[styles.edgeFadeRight, { pointerEvents: 'none' }]}
       >
         <Defs>
@@ -321,43 +301,7 @@ export function HourlyChartEdgeFades() {
             <Stop offset="1" stopColor={c.paper} stopOpacity="1" />
           </LinearGradient>
         </Defs>
-        <Rect width={EDGE_FADE_WIDTH} height={LABEL_FADE_TOP} fill="url(#hourlyEdgeFadeR)" />
-      </Svg>
-      <Svg
-        width={LABEL_EDGE_FADE_WIDTH}
-        height={LABEL_FADE_HEIGHT}
-        style={[styles.edgeFadeLeft, { top: LABEL_FADE_TOP, pointerEvents: 'none' }]}
-      >
-        <Defs>
-          <LinearGradient id="hourlyLabelFadeL" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={c.paper} stopOpacity="1" />
-            <Stop offset={LABEL_EDGE_SOLID_STOP} stopColor={c.paper} stopOpacity="1" />
-            <Stop offset="1" stopColor={c.paper} stopOpacity="0" />
-          </LinearGradient>
-        </Defs>
-        <Rect
-          width={LABEL_EDGE_FADE_WIDTH}
-          height={LABEL_FADE_HEIGHT}
-          fill="url(#hourlyLabelFadeL)"
-        />
-      </Svg>
-      <Svg
-        width={LABEL_EDGE_FADE_WIDTH}
-        height={LABEL_FADE_HEIGHT}
-        style={[styles.edgeFadeRight, { top: LABEL_FADE_TOP, pointerEvents: 'none' }]}
-      >
-        <Defs>
-          <LinearGradient id="hourlyLabelFadeR" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={c.paper} stopOpacity="0" />
-            <Stop offset={1 - LABEL_EDGE_SOLID_STOP} stopColor={c.paper} stopOpacity="1" />
-            <Stop offset="1" stopColor={c.paper} stopOpacity="1" />
-          </LinearGradient>
-        </Defs>
-        <Rect
-          width={LABEL_EDGE_FADE_WIDTH}
-          height={LABEL_FADE_HEIGHT}
-          fill="url(#hourlyLabelFadeR)"
-        />
+        <Rect width={EDGE_FADE_WIDTH} height={EDGE_FADE_HEIGHT} fill="url(#hourlyEdgeFadeR)" />
       </Svg>
     </>
   );

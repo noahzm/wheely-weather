@@ -19,6 +19,8 @@ struct VerdictDisplay {
   struct KitItem {
     let label: String
     let symbol: String
+    /// The app's drawn icon, as an asset name.
+    let icon: String?
     let kind: String
     let note: String?
   }
@@ -46,6 +48,8 @@ struct VerdictDisplay {
   let fill: Color?
   /// The painted sky; nil for the plain page (waiting or stale), as at home.
   let sky: SceneSky?
+  /// Not a time to ride: the cat stands beside its bike, as at home.
+  let parked: Bool
   /// Human-readable ride window ("2 PM–5 PM") for the large widget's kit header.
   let windowSpan: String?
   /// The next hours, for the medium and large widgets.
@@ -105,7 +109,8 @@ struct SmallVerdictView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .background {
         if look.onSky(display), let sky = display.sky {
-          SceneBackdrop(sky: sky, scheme: look.scheme, fraction: 0.86, topClearance: 26)
+          SceneBackdrop(
+            sky: sky, parked: display.parked, scheme: look.scheme, fraction: 0.86, topClearance: 26)
         }
       }
       VerdictCard(display: display, look: look, compact: true)
@@ -131,7 +136,7 @@ struct MediumVerdictView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .background {
         if look.onSky(display), let sky = display.sky {
-          SceneBackdrop(sky: sky, scheme: look.scheme, fraction: 0.36)
+          SceneBackdrop(sky: sky, parked: display.parked, scheme: look.scheme, fraction: 0.36)
         }
       }
       Group {
@@ -164,7 +169,7 @@ struct LargeVerdictView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .background {
         if look.onSky(display), let sky = display.sky {
-          SceneBackdrop(sky: sky, scheme: look.scheme, fraction: 0.52)
+          SceneBackdrop(sky: sky, parked: display.parked, scheme: look.scheme, fraction: 0.52)
         }
       }
       VStack(alignment: .leading, spacing: 10) {
@@ -623,7 +628,9 @@ private struct VerdictText: View {
           Text(display.headline)
             .font(WidgetType.poster(size))
             .posterLeading(size)
-            .lineLimit(oneLine ? 1 : 2)
+            // Only the small card is too narrow for a headline on one line. Given
+            // two, iOS broke "Good to go" on the large card and clipped the rest.
+            .lineLimit(compact ? 2 : 1)
             .minimumScaleFactor(0.72)
             .allowsTightening(true)
         }
@@ -750,6 +757,35 @@ private struct HourStrip: View {
 
 // ─── Large Widget Kit Card ───────────────────────────────────────────────────
 
+/// The app's drawn kit icon. Tinted and Clear home screens flatten its colors
+/// to a blob, so they get the SF Symbol, as do items without a drawing.
+private struct KitIcon: View {
+  let item: VerdictDisplay.KitItem
+  let look: WidgetLook
+
+  var body: some View {
+    let palette = look.palette
+    Group {
+      if look.fullColor, let icon = item.icon {
+        Image("kit-" + icon)
+          .resizable()
+          .interpolation(.high)
+          .frame(width: 20, height: 20)
+      } else {
+        Image(systemName: item.symbol)
+          .font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(
+            item.kind == "wear"
+              ? (look.fullColor ? palette.ink : .primary)
+              : (look.fullColor ? palette.mutedInk : .secondary)
+          )
+      }
+    }
+    .frame(width: 20, height: 15)
+    .accessibilityHidden(true)
+  }
+}
+
 /// Compact kit summary for the Large widget: what to wear, pack, and do for
 /// the rated ride window.
 private struct KitSummaryCard: View {
@@ -783,14 +819,7 @@ private struct KitSummaryCard: View {
         VStack(alignment: .leading, spacing: 5) {
           ForEach(Array(display.kit.prefix(5).enumerated()), id: \.offset) { _, item in
             HStack(spacing: 8) {
-              Image(systemName: item.symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .frame(width: 16, alignment: .center)
-                .foregroundStyle(
-                  item.kind == "wear"
-                    ? (look.fullColor ? palette.ink : .primary)
-                    : (look.fullColor ? palette.mutedInk : .secondary)
-                )
+              KitIcon(item: item, look: look)
               Text(item.label)
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(look.fullColor ? palette.ink : .primary)
