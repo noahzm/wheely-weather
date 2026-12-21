@@ -7,7 +7,7 @@ import { useWheelyColors } from '@/hooks/use-theme';
 import { useTemperatureDisplay } from '@/hooks/use-temperature-display';
 import {
   Fonts,
-  PosterText,
+  FontWeightBold,
   Spacing,
   Type,
   type WheelyPalette,
@@ -17,7 +17,7 @@ import {
 import type { Thresholds } from '@/domain/constants';
 import { AnimatedConditionChip, ConditionChipWidthProbe } from './animated-condition-chip';
 import { HourlyShortcutButtons } from './hourly-shortcut-buttons';
-import { BrutalCard, HapticPressable, asCondition } from './primitives';
+import { BrutalCard, CardInnerRadius, HapticPressable, asCondition } from './primitives';
 import {
   HourlyChartEdgeFades,
   HourlyChartGraphic,
@@ -38,9 +38,6 @@ import {
 import { withAlpha } from '@/utils/colors';
 import { useHourlyChipScroll, useHourlyForecastChart } from './use-hourly-forecast-chart';
 
-/** How far web may shrink the hour's reason line before it ellipsizes. */
-const HOUR_REASON_MIN_FONT_SCALE = 0.85;
-
 function makeStyles(c: WheelyPalette) {
   return StyleSheet.create({
     hourlyWrap: {
@@ -49,9 +46,12 @@ function makeStyles(c: WheelyPalette) {
     },
     hourlyCard: {
       position: 'relative',
-      overflow: 'visible',
-      paddingHorizontal: Spacing.two,
-      paddingVertical: Spacing.two,
+      padding: 1,
+      gap: 0,
+    },
+    hourlyClip: {
+      borderRadius: CardInnerRadius,
+      overflow: 'hidden',
     },
     shortcutRow: {
       flexDirection: 'row',
@@ -59,42 +59,38 @@ function makeStyles(c: WheelyPalette) {
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: Spacing.two,
-      marginTop: Spacing.two,
-      marginBottom: Spacing.two,
-      paddingHorizontal: Spacing.one,
+      paddingHorizontal: Spacing.three,
+      paddingTop: Spacing.three - Spacing.one,
+      paddingBottom: Spacing.two,
     },
     hourlyBody: {
       position: 'relative',
-      overflow: 'visible',
+    },
+    chartRow: {
+      flexDirection: 'row',
+      paddingHorizontal: Spacing.two,
+      paddingBottom: Spacing.one,
     },
     chartShell: {
       position: 'relative',
-      overflow: 'visible',
     },
     conditionSummary: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'space-between',
       gap: Spacing.two,
-      paddingHorizontal: Spacing.one,
-    },
-    // Sticker overhang: pulled past the card's padding (Spacing.two) and
-    // border so the badge straddles the bottom-left corner.
-    conditionSticker: {
-      position: 'absolute',
-      left: -(Spacing.three + Spacing.one),
-      bottom: -(Spacing.three + Spacing.one),
-      zIndex: 5,
+      paddingHorizontal: Spacing.three,
+      paddingVertical: Spacing.two + Spacing.half,
+      borderTopWidth: 1,
+      borderTopColor: c.divider,
+      backgroundColor: withAlpha(c.ink, 0.04),
     },
     reasonWrap: {
       flex: 1,
+      minWidth: 0,
     },
     hourReasonPanel: {
-      // Clears the corner sticker's horizontal reach and keeps a steady footer height
-      // so scrubbing between Good and Fair/Poor hours never bounces the page layout.
-      paddingLeft: Spacing.six + Spacing.three,
-      paddingTop: Spacing.one,
-      paddingBottom: Spacing.half,
-      minHeight: Type.small.lineHeight + Spacing.one + Spacing.half,
+      minHeight: Type.small.lineHeight,
       justifyContent: 'center',
     },
     hourChart: {
@@ -139,11 +135,13 @@ function makeStyles(c: WheelyPalette) {
       ...TabularNumbers,
       textAlign: 'right',
     },
-    // Poster type a step up from the readout, so the hour reads as its title.
+
     hourReadoutLead: {
       color: c.ink,
-      ...PosterText,
-      fontSize: Type.body.fontSize,
+      fontFamily: Fonts.bold,
+      fontWeight: FontWeightBold,
+      ...Type.dayTitle,
+      ...TabularNumbers,
     },
     emptyCard: {
       minHeight: 160,
@@ -184,14 +182,12 @@ function preventOrphans(text: string): string {
 
 function HourlyReasonFooter({
   selected,
-  hourLabelText,
   selectedReason,
   condition,
   conditionLabel,
   chartScroll,
 }: Readonly<{
   selected: ChartHour;
-  hourLabelText: string;
   selectedReason: string | null;
   condition: string;
   conditionLabel: string;
@@ -209,39 +205,21 @@ function HourlyReasonFooter({
   };
 }>) {
   const { styles } = useStyles();
-  const { format: formatTemp, formatWind } = useTemperatureDisplay();
+  const { formatWind } = useTemperatureDisplay();
 
-  const tempStr = formatTemp(selected.temperature);
   const detailText =
     selectedReason == null
       ? preventOrphans(`${formatWind(selected.windSpeed)} wind`)
       : preventOrphans(selectedReason);
-  const leadIncludesTemp = !selectedReason?.includes(tempStr);
-  const leadText = leadIncludesTemp
-    ? `${hourLabelText.replaceAll(' ', '\u00A0')}\u00A0·\u00A0${tempStr}`
-    : hourLabelText.replaceAll(' ', '\u00A0');
-
   return (
     <View style={styles.conditionSummary}>
-      <View style={[styles.conditionSticker, { pointerEvents: 'none' }]}>
-        <AnimatedConditionChip condition={asCondition(condition)} chartScroll={chartScroll} large>
-          {conditionLabel}
-        </AnimatedConditionChip>
-      </View>
+      <AnimatedConditionChip condition={asCondition(condition)} chartScroll={chartScroll} large>
+        {conditionLabel}
+      </AnimatedConditionChip>
       <View style={styles.reasonWrap}>
         <View style={styles.hourReasonPanel}>
           <Animated.View key={selected.idx} entering={FadeIn.duration(140)}>
-            {/* On a phone a long reason runs a few pixels past the line; web
-                shrinks it to fit rather than cut off the number it ends on. */}
-            <ThemedText
-              style={styles.hourReason}
-              numberOfLines={1}
-              adjustsFontSizeToFit={Platform.OS === 'web'}
-              minimumFontScale={HOUR_REASON_MIN_FONT_SCALE}
-            >
-              <ThemedText style={styles.hourReadoutLead}>{leadText}</ThemedText>
-              {` · ${detailText}`}
-            </ThemedText>
+            <ThemedText style={styles.hourReason}>{detailText}</ThemedText>
           </Animated.View>
         </View>
       </View>
@@ -289,10 +267,13 @@ function HourlyForecastBody({
     maxIndex,
   });
 
+  const { format: formatTemp } = useTemperatureDisplay();
   return (
     <View style={styles.hourlyBody}>
       <View style={styles.shortcutRow}>
-        <ThemedText style={[styles.muted, { ...Type.micro }]}>Swipe or tap to explore</ThemedText>
+        <ThemedText style={styles.hourReadoutLead}>
+          {chart.hourLabelText} · {formatTemp(chart.selected.temperature)}
+        </ThemedText>
         <HourlyShortcutButtons
           nowIdx={nowIdx}
           bestRideIdx={bestRideIdx}
@@ -310,7 +291,6 @@ function HourlyForecastBody({
       />
       <HourlyReasonFooter
         selected={chart.selected}
-        hourLabelText={chart.hourLabelText}
         selectedReason={chart.selectedReason}
         condition={chart.selected.condition}
         conditionLabel={chart.conditionLabel}
@@ -576,7 +556,7 @@ function HourlyChartShell({
   } = chart;
 
   return (
-    <View style={{ flexDirection: 'row' }}>
+    <View style={styles.chartRow}>
       <View style={{ width: 46 }} accessible={false} accessibilityElementsHidden>
         {(['good', 'marginal', 'bad'] as const).map((condition) => (
           <ThemedText
@@ -654,17 +634,19 @@ export function HourlyForecast({
   return (
     <View style={styles.hourlyWrap}>
       <BrutalCard style={styles.hourlyCard}>
-        {/* Use the same reset key as the kit and specs so they recenter together. */}
-        <HourlyForecastBody
-          key={selectionKey}
-          data={data}
-          nowIdx={nowIdx}
-          openingIdx={openingIdx}
-          bestRideIdx={bestRideIdx}
-          thresholds={thresholds}
-          windowBand={windowBand}
-          onSelectHour={onSelectHour}
-        />
+        <View style={styles.hourlyClip}>
+          {/* Use the same reset key as the kit and specs so they recenter together. */}
+          <HourlyForecastBody
+            key={selectionKey}
+            data={data}
+            nowIdx={nowIdx}
+            openingIdx={openingIdx}
+            bestRideIdx={bestRideIdx}
+            thresholds={thresholds}
+            windowBand={windowBand}
+            onSelectHour={onSelectHour}
+          />
+        </View>
       </BrutalCard>
     </View>
   );

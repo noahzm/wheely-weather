@@ -1,7 +1,14 @@
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing, Type, type WheelyPalette } from '@/constants/theme';
+import {
+  Fonts,
+  FontWeightSemibold,
+  Radius,
+  Spacing,
+  Type,
+  type WheelyPalette,
+} from '@/constants/theme';
 import { useWheelyColors } from '@/hooks/use-theme';
 import { HapticPressable, PressedOpacity } from './primitives';
 
@@ -10,8 +17,8 @@ function makeStyles(c: WheelyPalette) {
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
     shortcut: {
       justifyContent: 'center',
-      minHeight: 32,
-      paddingHorizontal: Spacing.two + Spacing.half,
+      minHeight: 36,
+      paddingHorizontal: Spacing.two + Spacing.one,
       paddingVertical: Spacing.half,
       borderWidth: 1,
       borderColor: c.border,
@@ -19,7 +26,12 @@ function makeStyles(c: WheelyPalette) {
       ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null),
     },
     shortcutSelected: { backgroundColor: c.accent },
-    shortcutText: { color: c.ink, ...Type.micro },
+    shortcutText: {
+      color: c.ink,
+      fontFamily: Fonts.bold,
+      fontWeight: FontWeightSemibold,
+      ...Type.micro,
+    },
     shortcutSelectedText: { color: c.accentInk },
   });
 }
@@ -51,7 +63,7 @@ export function HourlyShortcutButtons({
           accessibilityLabel={label}
           accessibilityState={{ selected: selectedIdx === index }}
           accessibilityHint="Center this hour on the riding conditions chart"
-          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
           onPress={() => {
             onSelectIndex(index);
           }}

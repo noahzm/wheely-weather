@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  Image,
   Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
-  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
+import grainTexture from '@/assets/images/scene-grain.png';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useAnimatedStyle,
@@ -39,6 +40,7 @@ import {
   WebScreenTitle,
   bottomNavBarHeight,
 } from '@/components/wheely';
+import { useSceneLayout } from '@/components/wheely/use-scene-layout';
 import { HomeBackdrop, type SceneKind } from '@/components/wheely/home-backdrop';
 import { Stagger, useHomeEntrance } from '@/components/wheely/home-entrance';
 import {
@@ -61,7 +63,7 @@ import {
 } from '@/hooks/use-home-state';
 import { useLargeTitleScrollToTop } from '@/hooks/use-large-title-scroll-to-top';
 import { useMinimumRefreshing } from '@/hooks/use-minimum-refreshing';
-import { useColorSchemeName, useWheelyColors } from '@/hooks/use-theme';
+import { useWheelyColors } from '@/hooks/use-theme';
 import { GearStylePicker } from '@/components/wheely/gear-style-picker';
 import { HourlyNoteStickers } from '@/components/wheely/hourly-note-stickers';
 import { resolveHomeCity } from '@/utils/locationTitle';
@@ -78,9 +80,9 @@ const PLACE_FADE_MS = 260;
 
 /**
  * Web has no navigation bar over its title, so while the scene shows, this
- * much sky above the heading gives the sun and clouds room, as native's bar does.
+ * keeps the city heading tucked cleanly inside the calm upper-left sky.
  */
-const WEB_SKY_ROOM = Spacing.six;
+const WEB_SKY_ROOM = Spacing.four;
 
 // Color-free, so it lives outside the palette-driven `makeStyles`.
 const headingStyles = StyleSheet.create({
@@ -106,40 +108,24 @@ const headingStyles = StyleSheet.create({
 // above the next title.
 const SECTION_GAP = 28;
 
-/**
- * Lines the home backdrop up with the page. `offset` is how far the web city
- * heading pushes the content column below where native starts it (native
- * draws the title in its large-title bar instead), so the scene can sit under
- * the heading; always 0 on native. `groundTop` is where the verdict card's
- * block starts in the scroll content, so the hills stay below whatever sits
- * above the card (the location line, the pinned places, the web title); null
- * until it has been laid out.
- */
-function useSceneLayout() {
-  const [contentTop, setContentTop] = useState(0);
-  const [sectionsTop, setSectionsTop] = useState<number | null>(null);
-  return {
-    offset: isWeb ? Math.max(0, contentTop - Spacing.three) : 0,
-    groundTop: sectionsTop == null ? null : contentTop + sectionsTop,
-    onContentLayout: (event: LayoutChangeEvent) => {
-      setContentTop(event.nativeEvent.layout.y);
-    },
-    onSectionsLayout: (event: LayoutChangeEvent) => {
-      setSectionsTop(event.nativeEvent.layout.y);
-    },
-  };
+// Use dark lettering on the lighter inks, including the heat and alert skies.
+function skyInk(scene: SceneKind | null) {
+  if (scene == null) return;
+  return scene === 'heat' || scene === 'partly' || scene === 'storm'
+    ? SceneColors.outline
+    : SceneColors.ink;
 }
 
 function WebCityHeading({
   city,
   following,
-  onScene = false,
-}: Readonly<{ city: string; following: boolean; onScene?: boolean }>) {
+  scene = null,
+}: Readonly<{ city: string; following: boolean; scene?: SceneKind | null }>) {
   const c = useWheelyColors();
   if (!isWeb || city.length === 0) return null;
-  const ink = onScene ? SceneColors.ink : c.ink;
+  const ink = skyInk(scene) ?? c.ink;
   return (
-    <View style={[headingStyles.heading, onScene && headingStyles.skyRoom]}>
+    <View style={[headingStyles.heading, scene && headingStyles.skyRoom]}>
       <WebScreenHeader
         variant="title"
         withScreenGutter={false}
@@ -160,26 +146,19 @@ function WebCityHeading({
   );
 }
 
-/**
- * What the native chrome needs while the home scene shows: its sky is
- * daylight in both color schemes, so the large title over it takes dark ink,
- * and so does the status bar while the sky is behind it. Once the page
- * scrolls under the blurred navigation bar, the status bar goes back to the
- * scheme's own style, and it is only touched while Home is the focused tab.
- */
 function HomeSceneChrome({
-  onScene,
+  scene,
   skyUnderStatusBar,
-}: Readonly<{ onScene: boolean; skyUnderStatusBar: boolean }>) {
+}: Readonly<{ scene: SceneKind | null; skyUnderStatusBar: boolean }>) {
   const isFocused = useIsFocused();
-  const dark = useColorSchemeName() === 'dark';
   if (!isIOS) return null;
+  const ink = skyInk(scene);
   return (
     <>
-      <Stack.Screen
-        options={{ headerLargeTitleStyle: largeTitleStyle(onScene ? SceneColors.ink : undefined) }}
-      />
-      {onScene && dark && isFocused && skyUnderStatusBar && <StatusBar style="dark" />}
+      <Stack.Screen options={{ headerLargeTitleStyle: largeTitleStyle(ink) }} />
+      {ink && isFocused && skyUnderStatusBar && (
+        <StatusBar style={ink === SceneColors.ink ? 'light' : 'dark'} />
+      )}
     </>
   );
 }
@@ -398,16 +377,26 @@ export default function HomeScreen() {
   // The scene shows only with the forecast itself, not error or location states;
   // on iOS a cold load keeps the bare fair-day launch sky until the forecast lands.
   const showLaunchSky = isIOS && forecast.loading;
-  const scene =
-    sections && !forecast.loading && !forecast.needsLocation
-      ? getVerdictSky(
-          sections.derived.status,
-          sections.derived.waiting,
-          sections.derived.verdictWeatherCode,
-          sections.derived.kit.weather,
-          sections.thresholds,
-        )
-      : null;
+  let scene: SceneKind | null = null;
+  if (sections && !forecast.loading && !forecast.needsLocation) {
+    scene =
+      getVerdictSky(
+        sections.derived.status,
+        sections.derived.waiting,
+        sections.derived.verdictWeatherCode,
+        sections.derived.kit.weather,
+        sections.thresholds,
+      ) ??
+      (sections.derived.waiting
+        ? getVerdictSky(
+            sections.derived.status,
+            false,
+            sections.weather.weatherCode ?? sections.derived.verdictWeatherCode,
+            sections.weather,
+            sections.thresholds,
+          )
+        : null);
+  }
 
   const title = city
     ? `${city} Ride Forecast — Wheely Weather`
@@ -422,7 +411,7 @@ export default function HomeScreen() {
         <title>{title}</title>
         <meta name="description" content={desc} />
       </Head>
-      <HomeSceneChrome onScene={scene != null || showLaunchSky} skyUnderStatusBar={sky.skyUnder} />
+      <HomeSceneChrome scene={showLaunchSky ? 'clear' : scene} skyUnderStatusBar={sky.skyUnder} />
       <HomeContent
         forecast={forecast}
         sections={sections}
@@ -523,11 +512,11 @@ function homeRefreshControl({
 function HomePlaceRow({
   forecast,
   followingDevice,
-  onScene,
+  scene,
 }: Readonly<{
   forecast: ReturnType<typeof useForecast>;
   followingDevice: boolean;
-  onScene: boolean;
+  scene: SceneKind | null;
 }>) {
   if (!forecast.snapshot?.mockScenario && forecast.pinnedLocations.length > 0) {
     return (
@@ -535,7 +524,7 @@ function HomePlaceRow({
         pinnedLocations={forecast.pinnedLocations}
         savedLocation={forecast.savedLocation}
         followingDevice={followingDevice}
-        onScene={onScene}
+        onScene={scene != null}
         onSelectCurrentLocation={() => {
           void forecast.useDeviceLocation();
         }}
@@ -546,7 +535,7 @@ function HomePlaceRow({
     );
   }
   // Web shows the arrow inline beside its own heading; the pinned bar has its own Current pill.
-  if (followingDevice && !isWeb) return <CurrentLocationBadge onScene={onScene} />;
+  if (followingDevice && !isWeb) return <CurrentLocationBadge color={skyInk(scene)} />;
   return null;
 }
 
@@ -596,9 +585,9 @@ function HomeContent({
   const showRefreshing = useMinimumRefreshing(forecast.refreshing);
   const scrollRef = useRef<ScrollViewInstance>(null);
   // A repeat Weather tab tap scrolls past the collapsed title's edge to reopen it.
-  const scrollProps = useLargeTitleScrollToTop(scrollRef, showRefreshing, onScroll);
+  const sceneLayout = useSceneLayout(onScroll);
+  const scrollProps = useLargeTitleScrollToTop(scrollRef, showRefreshing, sceneLayout.onScroll);
   const titleCollapsed = useWebTitleCollapse(scene ? WEB_SKY_ROOM : 0);
-  const sceneLayout = useSceneLayout();
   if (forecast.loading) {
     return <HomeLoadingScreen styles={styles} />;
   }
@@ -655,16 +644,21 @@ function HomeContent({
             kind={scene}
             offset={sceneLayout.offset}
             groundTop={sceneLayout.groundTop}
+            offscreen={sceneLayout.offscreen}
           />
         )}
+        <Image
+          source={grainTexture}
+          resizeMode="repeat"
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          style={styles.pageGrain}
+        />
         <View style={styles.safeArea}>
-          <WebCityHeading city={city} following={followingDevice} onScene={scene != null} />
+          <WebCityHeading city={city} following={followingDevice} scene={scene} />
           <View style={styles.content} onLayout={sceneLayout.onContentLayout}>
-            <HomePlaceRow
-              forecast={forecast}
-              followingDevice={followingDevice}
-              onScene={scene != null}
-            />
+            <HomePlaceRow forecast={forecast} followingDevice={followingDevice} scene={scene} />
             {forecast.errorKind && sections && (
               <StaleDataNotice kind={forecast.errorKind} onRetry={forecast.refresh} />
             )}
@@ -709,6 +703,15 @@ function makeStyles(c: WheelyPalette) {
     scrollContent: {
       flexGrow: 1,
     },
+    pageGrain: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      width: '100%',
+      height: '100%',
+      opacity: 0.14,
+      pointerEvents: 'none',
+    },
     safeArea: {
       width: '100%',
       ...screenGutterStyle,
@@ -723,7 +726,7 @@ function makeStyles(c: WheelyPalette) {
       // verdict reserves its star pill's overhang, so this lands on the pill.
       gap: Spacing.three,
     },
-    sceneRoom: { marginTop: 64 },
+    sceneRoom: { marginTop: 180 },
     sectionsWrap: {
       gap: SECTION_GAP,
     },

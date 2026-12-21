@@ -3,7 +3,7 @@ import WidgetKit
 
 // The home screen and Lock Screen widget layouts: the home screen's top in
 // miniature. The place and temperature sit on the painted sky, and the verdict
-// sits on clear Liquid Glass with a vivid status beacon bar, matching colored
+// sits on outlined paper with a vivid status beacon bar, matching colored
 // star-rating pill, and optional hour strip / kit.
 
 /// What a widget shows at one moment, worked out from the snapshot.
@@ -91,12 +91,20 @@ struct SmallVerdictView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      SmallSkyHeader(display: display, look: look)
-        .padding(.horizontal, cardInset + 4)
-        .padding(.top, 9)
-        // Full size however much the card holds; the card's reason gives way.
-        .fixedSize(horizontal: false, vertical: true)
-      Spacer(minLength: 4)
+      VStack(alignment: .leading, spacing: 0) {
+        SmallSkyHeader(display: display, look: look)
+          .padding(.horizontal, cardInset + 4)
+          .padding(.top, 9)
+          // Full size however much the card holds; the card's reason gives way.
+          .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 4)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background {
+        if look.onSky(display), let sky = display.sky {
+          SceneBackdrop(sky: sky, fraction: 0.51, clearance: 8)
+        }
+      }
       VerdictCard(display: display, look: look, compact: true)
         .padding([.horizontal, .bottom], cardInset)
     }
@@ -110,11 +118,19 @@ struct MediumVerdictView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      MediumSkyHeader(display: display, look: look)
-        .padding(.horizontal, cardInset + 4)
-        .padding(.top, 9)
-        .fixedSize(horizontal: false, vertical: true)
-      Spacer(minLength: 4)
+      VStack(alignment: .leading, spacing: 0) {
+        MediumSkyHeader(display: display, look: look)
+          .padding(.horizontal, cardInset + 4)
+          .padding(.top, 9)
+          .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 4)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background {
+        if look.onSky(display), let sky = display.sky {
+          SceneBackdrop(sky: sky, fraction: 0.35, clearance: 0)
+        }
+      }
       Group {
         // Past the last verdict there are no hours left to show.
         if display.hours.isEmpty || display.isStale {
@@ -135,11 +151,19 @@ struct LargeVerdictView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      LargeSkyHeader(display: display, look: look)
-        .padding(.horizontal, cardInset + 4)
-        .padding(.top, 12)
-        .fixedSize(horizontal: false, vertical: true)
-      Spacer(minLength: 8)
+      VStack(alignment: .leading, spacing: 0) {
+        LargeSkyHeader(display: display, look: look)
+          .padding(.horizontal, cardInset + 4)
+          .padding(.top, 12)
+          .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 8)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background {
+        if look.onSky(display), let sky = display.sky {
+          SceneBackdrop(sky: sky, fraction: 0.54, clearance: 8)
+        }
+      }
       VStack(alignment: .leading, spacing: 10) {
         if display.hours.isEmpty || display.isStale {
           VerdictCard(display: display, look: look, compact: false)
@@ -241,7 +265,6 @@ struct CircularVerdictView: View {
           .widgetAccentable()
         Text(display.temperature)
           .font(WidgetType.posterLight(20))
-          // Oswald's tall ascender/descender box otherwise crowds the circle edge.
           .padding(.vertical, -4)
           .minimumScaleFactor(0.7)
         Image(systemName: display.weatherSymbol)
@@ -278,7 +301,6 @@ private struct SmallSkyHeader: View {
         Text(display.temperature)
           .font(WidgetType.posterLight(34))
           .foregroundStyle(primary.opacity(display.isStale ? 0.45 : 1))
-          // Oswald's line box runs tall; this keeps the place tucked under it.
           .padding(.vertical, -6)
         PlaceLineView(display: display, showTimestampInline: !display.isStale)
           .foregroundStyle(secondary)
@@ -286,7 +308,7 @@ private struct SmallSkyHeader: View {
           .minimumScaleFactor(0.72)
       }
       // Keep the city line clear of the sun/storm art on painted skies.
-      .padding(.trailing, onSky ? 34 : 0)
+      .padding(.trailing, onSky ? 66 : 0)
       if !onSky {
         Spacer(minLength: 4)
         VStack(alignment: .trailing, spacing: 2) {
@@ -333,11 +355,11 @@ private struct MediumSkyHeader: View {
           sky: display.sky,
           look: look
         )
-        .padding(.trailing, onSky ? 42 : 0)
       } else if !onSky {
         PlainBackdropGlyph(display: display, look: look)
       }
     }
+    .padding(.trailing, onSky ? 106 : 0)
   }
 }
 
@@ -367,6 +389,7 @@ private struct LargeSkyHeader: View {
           .padding(.top, 4)
       }
     }
+    .padding(.trailing, onSky ? 174 : 0)
   }
 }
 
@@ -450,8 +473,7 @@ struct PlaceLineView: View {
 // ─── Verdict Cards & Stickers ────────────────────────────────────────────────
 
 /// The signature 5-star rating pill from the home screen's verdict card:
-/// full-saturation rating color with a specular glass rim so the status pops
-/// vividly over clear Liquid Glass cards.
+/// the rating color with an ink outline.
 private struct StarSticker: View {
   let rating: Double
   let look: WidgetLook
@@ -485,66 +507,16 @@ private struct StarSticker: View {
     .padding(.horizontal, compact ? 6 : 7)
     .padding(.vertical, compact ? 2.5 : 3)
     .background {
-      StarPillBackdrop(
-        fill: fill,
-        paper: palette.paper,
-        fullColor: look.fullColor,
-        dark: look.scheme == .dark
-      )
+      Capsule()
+        .fill(look.fullColor ? (fill ?? palette.paper) : .white.opacity(0.18))
+        .overlay(Capsule().strokeBorder(
+          look.fullColor ? palette.border : .white.opacity(0.32), lineWidth: 1))
     }
     .accessibilityHidden(true)
   }
 }
 
-private struct StarPillBackdrop: View {
-  let fill: Color?
-  let paper: Color
-  let fullColor: Bool
-  let dark: Bool
-
-  var body: some View {
-    if !fullColor {
-      Capsule()
-        .fill(.white.opacity(0.18))
-        .overlay(Capsule().strokeBorder(.white.opacity(0.32), lineWidth: 0.75))
-    } else if let fill {
-      ZStack {
-        Capsule()
-          .fill(Color.black.opacity(dark ? 0.34 : 0.16))
-          .blur(radius: 3)
-          .offset(y: 1.5)
-        Capsule().fill(fill)
-        Capsule().strokeBorder(
-          LinearGradient(
-            colors: [.white.opacity(0.58), .white.opacity(0.12)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-          ),
-          lineWidth: 0.75
-        )
-      }
-    } else {
-      ZStack {
-        Capsule()
-          .fill(Color.black.opacity(dark ? 0.3 : 0.14))
-          .blur(radius: 3)
-          .offset(y: 1.5)
-        Capsule().fill(.ultraThinMaterial)
-        Capsule().fill(paper.opacity(dark ? 0.44 : 0.58))
-        Capsule().strokeBorder(
-          LinearGradient(
-            colors: [.white.opacity(dark ? 0.4 : 0.9), .white.opacity(0.22)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-          ),
-          lineWidth: 0.75
-        )
-      }
-    }
-  }
-}
-
-/// Full-saturation vertical status beacon paired with clear Liquid Glass cards.
+/// Full-saturation vertical status beacon paired with outlined paper cards.
 private struct VerdictBeacon: View {
   let color: Color
   var width: CGFloat = 4
@@ -557,7 +529,7 @@ private struct VerdictBeacon: View {
   }
 }
 
-/// The verdict: a clear Liquid Glass card with a vivid leading status beacon
+/// The verdict: a outlined paper card with a vivid leading status beacon
 /// bar and matching colored star pill.
 private struct VerdictCard: View {
   let display: VerdictDisplay
@@ -586,7 +558,7 @@ private struct VerdictCard: View {
   }
 }
 
-/// The medium/large widget's verdict: a unified clear Liquid Glass card with a
+/// The medium/large widget's verdict: a unified outlined paper card with a
 /// vivid leading status beacon above a lower stub holding the next hours.
 private struct TicketCard: View {
   let display: VerdictDisplay
@@ -596,7 +568,7 @@ private struct TicketCard: View {
   var body: some View {
     let palette = look.palette
     let dark = look.scheme == .dark
-    let shape = ContainerRelativeShape()
+    let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
     VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .center, spacing: 9) {
         if look.fullColor, let fill = display.fill {
@@ -632,11 +604,8 @@ private struct TicketCard: View {
           }
         }
     }
-    .background {
-      TicketGlassBackdrop(shape: shape, paper: palette.paper, fullColor: look.fullColor, dark: dark)
-    }
     .clipShape(shape)
-    .glassCardChrome(shape: shape, fullColor: look.fullColor, dark: dark)
+    .background(CardSurface(fill: palette.paper, look: look))
     .overlay(alignment: .topTrailing) {
       // On the tall Large card the star pill straddles the top edge just
       // like the home screen; Medium keeps it inline so the road stays clear.
@@ -648,7 +617,7 @@ private struct TicketCard: View {
   }
 }
 
-/// The headline and the reason beneath it, in crisp palette ink over clear glass.
+/// The headline and the reason beneath it, in crisp palette ink over paper.
 private struct VerdictText: View {
   let display: VerdictDisplay
   let look: WidgetLook
@@ -682,7 +651,6 @@ private struct VerdictText: View {
           }
           Text(display.headline)
             .font(WidgetType.poster(size))
-            .textCase(.uppercase)
             .posterLeading(size)
             .lineLimit(oneLine ? 1 : 2)
             .minimumScaleFactor(0.72)
@@ -882,117 +850,20 @@ private struct KitSummaryCard: View {
 
 // ─── Card Surface ────────────────────────────────────────────────────────────
 
-/// Unified frosted glass backdrop behind `TicketCard`.
-///
-/// WidgetKit archives widgets as static snapshots where SwiftUI's interactive
-/// `.glassEffect()` evaluates to blank/transparent on iOS 26/27; `.ultraThinMaterial`
-/// paired with a translucent veil and specular rim blurs the hills and road
-/// reliably on every iOS version.
-private struct TicketGlassBackdrop<S: InsettableShape>: View {
-  let shape: S
-  let paper: Color
-  let fullColor: Bool
-  let dark: Bool
-
-  var body: some View {
-    if !fullColor {
-      shape.fill(.white.opacity(0.14))
-    } else {
-      ZStack {
-        shape.fill(.ultraThinMaterial)
-        shape.fill(paper.opacity(dark ? 0.46 : 0.64))
-        shape.fill(
-          LinearGradient(
-            colors: [.white.opacity(dark ? 0.14 : 0.36), .white.opacity(0.04), .clear],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-          )
-        )
-      }
-    }
-  }
-}
-
-/// A frosted glass card surface with concentric corners, specular rim, and a
-/// behind-card silhouette shadow so text stays razor sharp in WidgetKit.
+/// Printed paper and an offset ink shadow, with a neutral tinted fallback.
 private struct CardSurface: View {
   let fill: Color
   let look: WidgetLook
 
   var body: some View {
-    let shape = ContainerRelativeShape()
-    let dark = look.scheme == .dark
-    if !look.fullColor {
+    let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+    if look.fullColor {
+      shape.fill(fill)
+        .overlay(shape.strokeBorder(look.palette.border, lineWidth: 1.5))
+        .background(shape.fill(look.palette.shadow).offset(x: 1, y: 2))
+    } else {
       shape.fill(.white.opacity(0.14))
         .overlay(shape.strokeBorder(.white.opacity(0.24), lineWidth: 1))
-    } else {
-      ZStack {
-        // Soft silhouette shadow strictly behind the glass shape so text stays razor sharp.
-        shape
-          .fill(Color.black.opacity(dark ? 0.32 : 0.14))
-          .blur(radius: 6)
-          .offset(y: 3)
-        shape.fill(.ultraThinMaterial)
-        shape.fill(fill.opacity(dark ? 0.46 : 0.64))
-        shape.fill(
-          LinearGradient(
-            colors: [.white.opacity(dark ? 0.14 : 0.36), .white.opacity(0.04), .clear],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-          )
-        )
-      }
-      .glassCardRim(shape: shape, fullColor: true, dark: dark)
-    }
-  }
-}
-
-extension View {
-  /// Behind-card silhouette shadow + specular rim for clipped glass cards (`TicketCard`).
-  @ViewBuilder
-  fileprivate func glassCardChrome<S: InsettableShape>(
-    shape: S,
-    fullColor: Bool,
-    dark: Bool
-  ) -> some View {
-    if !fullColor {
-      self.overlay(shape.strokeBorder(.white.opacity(0.24), lineWidth: 1))
-    } else {
-      self
-        .background {
-          shape
-            .fill(Color.black.opacity(dark ? 0.32 : 0.14))
-            .blur(radius: 6)
-            .offset(y: 3)
-        }
-        .glassCardRim(shape: shape, fullColor: true, dark: dark)
-    }
-  }
-
-  /// Specular glass rim highlight (no `.shadow` here, which would bleed behind translucent text).
-  @ViewBuilder
-  fileprivate func glassCardRim<S: InsettableShape>(
-    shape: S,
-    fullColor: Bool,
-    dark: Bool
-  ) -> some View {
-    if !fullColor {
-      self.overlay(shape.strokeBorder(.white.opacity(0.24), lineWidth: 1))
-    } else {
-      self.overlay(
-        shape.strokeBorder(
-          LinearGradient(
-            colors: [
-              .white.opacity(dark ? 0.28 : 0.78),
-              .white.opacity(dark ? 0.08 : 0.18),
-              .white.opacity(dark ? 0.16 : 0.44),
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-          ),
-          lineWidth: 1
-        )
-      )
     }
   }
 }
@@ -1000,8 +871,6 @@ extension View {
 private let headlineSize: CGFloat = 21
 
 extension View {
-  /// Oswald's capitals sit well below its tall ascender, so the top padding is
-  /// slimmer than the sides to look even.
   fileprivate func cardPadding(compact: Bool = false) -> some View {
     padding(.horizontal, 11)
       .padding(.top, compact ? 8 : 7)
@@ -1010,8 +879,6 @@ extension View {
 }
 
 extension View {
-  /// The app's poster leading (about 1.14 times the size, as `Type.headline`
-  /// sets it) in place of Oswald's own 1.48, where iOS can set it.
   @ViewBuilder
   fileprivate func posterLeading(_ size: CGFloat) -> some View {
     if #available(iOS 26.0, macOS 26.0, *) {

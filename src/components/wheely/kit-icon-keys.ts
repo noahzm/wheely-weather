@@ -1,14 +1,13 @@
-import { KIT_ICON_PATHS, type KitIconName } from './kit-icon-paths';
+import { KIT_CELLS, type KitIconName } from './kit-icon-cells';
 
 /** Weather tips in the kit guide, drawn with the app's weather icons rather than kit glyphs. */
-export type KitWeatherKey = 'Sun' | 'CloudRain' | 'Umbrella' | 'Wind' | 'Thermometer' | 'Snowflake';
+export type KitWeatherKey = 'Sun' | 'CloudRain' | 'Umbrella' | 'Wind' | 'Snowflake';
 
 const WEATHER_KEYS: ReadonlySet<string> = new Set<KitWeatherKey>([
   'Sun',
   'CloudRain',
   'Umbrella',
   'Wind',
-  'Thermometer',
   'Snowflake',
 ]);
 
@@ -25,7 +24,7 @@ export type ResolvedKitIcon =
   | { kind: 'unknown' };
 
 function isKitIconName(key: string): key is KitIconName {
-  return Object.hasOwn(KIT_ICON_PATHS, key);
+  return Object.hasOwn(KIT_CELLS, key);
 }
 
 function isWeatherKey(key: string): key is KitWeatherKey {

@@ -4,7 +4,7 @@ import { SymbolView } from 'expo-symbols';
 
 import { ThemedText } from '@/components/themed-text';
 import { useWheelyColors } from '@/hooks/use-theme';
-import { LabelText, SceneColors, Spacing, Type, type WheelyPalette } from '@/constants/theme';
+import { LabelText, Spacing, Type, type WheelyPalette } from '@/constants/theme';
 
 import { PlatformIcon } from './primitives';
 
@@ -36,15 +36,10 @@ function makeStyles(c: WheelyPalette) {
  * The glyph matches the "Use Current Location" row on the search screen:
  * `location.fill` on iOS, Bootstrap `Navigation` elsewhere.
  */
-export function CurrentLocationBadge({
-  onScene = false,
-}: Readonly<{
-  /** Drawn over the home scene's sky, which takes dark ink in both color schemes. */
-  onScene?: boolean;
-}>) {
+export function CurrentLocationBadge({ color }: Readonly<{ color?: string }>) {
   const c = useWheelyColors();
   const styles = makeStyles(c);
-  const ink = onScene ? SceneColors.mutedInk : c.mutedInk;
+  const ink = color ?? c.mutedInk;
   return (
     <View style={styles.row} accessibilityRole="text">
       {Platform.OS === 'ios' ? (

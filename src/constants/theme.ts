@@ -7,15 +7,10 @@ import { Platform } from 'react-native';
 const SANS_FONT = 'System';
 const SANS_BOLD_FONT = 'System';
 
-/**
- * The poster face: Oswald, a condensed gothic, loaded at launch from
- * @expo-google-fonts/oswald. On Android and web each weight is registered as
- * its own family under these names (the root layout's useFonts keys); on iOS
- * the expo-font plugin builds both TTFs into the app and CoreText finds them
- * by these PostScript names under the shared "Oswald" family.
- */
-export const POSTER_FONT = 'Oswald-Bold';
-export const POSTER_LIGHT_FONT = 'Oswald-Regular';
+// Runtime family names also match the PostScript names used by UIKit.
+export const HEADING_FONT = 'NationalPark-Bold';
+export const POSTER_FONT = 'NationalPark-ExtraBold';
+export const POSTER_LIGHT_FONT = 'NationalPark-SemiBold';
 
 interface WheelyConditionColors {
   good: { bg: string; ink: string };
@@ -49,145 +44,159 @@ export interface WheelyPalette {
 }
 
 /**
- * Punk zine palette on a native iOS shell: system grouped backgrounds
- * (`background` = systemGroupedBackground, `paper` = the elevated card
- * surface) with `#F1BDF2` as the single shout color (`warning` stays yellow
- * so non-extreme alert chrome reads distinctly from `error`). Cards render
- * as `paper` in the active scheme — no inversion.
+ * Authentic Risograph ink palette (stencil.wiki/wiki/Category:Riso_inks):
+ * uncoated warm cotton paper (`#F9F5EB` page, `#FFFDF8` card stock) with Riso
+ * Black (`#1A1A1A`) keylines and a 2px flat ink offset. Dark mode uses matte
+ * charcoal (`#151513` page, `#1F1E1A` card stock) with warm bone ink.
  *
- * Dark mode uses the iOS system dark surfaces (black page, #1C1C1E cards,
- * the opaque separator gray) so it matches native chrome, with gray outlines
- * and neutral gray hard shadows instead of white ones, which glared on black.
+ * Condition fills map directly to standard Riso drum inks with Riso Black ink
+ * overprinted on top (all passing WCAG AA):
+ * - Good: Green `#00A95C`
+ * - Fair: Cornflower `#62A8E5`
+ * - Iffy: Sunflower `#FFB511`
+ * - Poor: Orange `#FF6C2F`
+ * - Bad: Bright Red `#F15060`
+ * - Accent ("when to go" / best bet / wait): Fluorescent Pink `#FF48B0`
  *
  * The home screen widget keeps a copy in targets/widget/WidgetTheme.swift.
  */
 export const WheelyTheme: { light: WheelyPalette; dark: WheelyPalette } = {
   light: {
-    background: '#F4F4F6',
-    paper: '#FFFFFF',
-    ink: '#000000',
-    mutedInk: '#3A3A3C',
-    border: '#C7C7CC',
-    divider: '#D1D1D6',
-    shadow: '#000000',
-    primary: '#000000',
-    primaryInk: '#FFFFFF',
-    accent: '#F1BDF2',
-    accentInk: '#000000',
-    success: '#2ECC71',
-    warning: '#FFD20A',
-    error: '#FF5252',
-    link: '#2563EB',
+    background: '#F9F5EB',
+    paper: '#FFFDF8',
+    ink: '#1A1A1A',
+    mutedInk: '#545149',
+    border: '#1A1A1A',
+    divider: '#DDD6C5',
+    shadow: '#1A1A1A',
+    primary: '#1A1A1A',
+    primaryInk: '#FFFDF8',
+    accent: '#FF48B0',
+    accentInk: '#1A1A1A',
+    success: '#00A95C',
+    warning: '#FFB511',
+    error: '#F15060',
+    link: '#3255A4',
     condition: {
-      good: { bg: '#2ECC71', ink: '#000000' },
-      fair: { bg: '#38BDF8', ink: '#000000' },
-      marginal: { bg: '#FFD20A', ink: '#000000' },
-      poor: { bg: '#FF9F0A', ink: '#000000' },
-      bad: { bg: '#FF5252', ink: '#000000' },
+      good: { bg: '#00A95C', ink: '#1A1A1A' },
+      fair: { bg: '#62A8E5', ink: '#1A1A1A' },
+      marginal: { bg: '#FFB511', ink: '#1A1A1A' },
+      poor: { bg: '#FF6C2F', ink: '#1A1A1A' },
+      bad: { bg: '#F15060', ink: '#1A1A1A' },
     },
   },
   dark: {
-    background: '#000000',
-    paper: '#1C1C1E',
-    ink: '#FFFFFF',
-    mutedInk: '#AEAEB2',
-    border: '#48484A',
-    divider: '#38383A',
-    shadow: '#3A3A3C',
-    primary: '#FFFFFF',
-    primaryInk: '#000000',
-    accent: '#F1BDF2',
-    accentInk: '#000000',
-    success: '#2ECC71',
-    warning: '#FFD20A',
-    error: '#FF5252',
-    link: '#6BA4F9',
+    background: '#151513',
+    paper: '#1F1E1A',
+    ink: '#F5EFE0',
+    mutedInk: '#A8A292',
+    border: '#4D4A40',
+    divider: '#312F28',
+    shadow: '#4D4A40',
+    primary: '#F5EFE0',
+    primaryInk: '#151513',
+    accent: '#FF48B0',
+    accentInk: '#151513',
+    success: '#00A95C',
+    warning: '#FFB511',
+    error: '#F15060',
+    link: '#62A8E5',
     condition: {
-      good: { bg: '#2ECC71', ink: '#000000' },
-      fair: { bg: '#38BDF8', ink: '#000000' },
-      marginal: { bg: '#FFD20A', ink: '#000000' },
-      poor: { bg: '#FF9F0A', ink: '#000000' },
-      bad: { bg: '#FF5252', ink: '#000000' },
+      good: { bg: '#00A95C', ink: '#151513' },
+      fair: { bg: '#62A8E5', ink: '#151513' },
+      marginal: { bg: '#FFB511', ink: '#151513' },
+      poor: { bg: '#FF6C2F', ink: '#151513' },
+      bad: { bg: '#F15060', ink: '#151513' },
     },
   },
 };
 
 /**
- * Colors for the home screen's painted backdrop: an airbrushed sky lit from
- * the horizon, a glowing sun, soft clouds and hills. The scene is a forecast
- * for the day, so it stays in daylight in dark mode too (a night sky read as
- * nighttime), and whatever sits on it (the title, the location line, the
- * status bar) uses these dark inks in both modes.
+ * Colors for the home screen's animated vector Risograph scenes, drawn from
+ * official Stencil Wiki Riso drum inks (Medium Blue, Federal Blue, Violet,
+ * Fluorescent Pink, Green, Teal, Sunflower, Orange, Bright Red, Black).
  *
  * The home screen widget keeps a copy in targets/widget/WidgetScene.swift.
  */
 export const SceneColors = {
-  /** A fair day's sky, from high overhead down to the glow at the horizon. */
-  skyTop: '#DE93E3',
-  sky: '#F1BDF2',
-  skyHorizon: '#FCE0EE',
-  /** A rain day's overcast, the same way down. */
-  rainSkyTop: '#7D7398',
-  rainSky: '#9A8FB5',
-  rainSkyHorizon: '#CBC3DA',
-  /** A dry, hot ride: bleached peach sky and olive hills. */
-  heatSkyTop: '#F3B1AD',
-  heatSky: '#F9CEB6',
-  heatSkyHorizon: '#FFF0C9',
-  heatHillsTop: '#A3A34D',
-  heatHillsBottom: '#6D7536',
-  road: '#34343E',
-  roadMarking: '#FFF8E3',
-  wetRoad: '#424653',
-  roadReflection: '#E4DFEF',
-  /** The sun's hot center, body and rim, and the glow around it. */
-  sunCore: '#FFFBE0',
-  sun: '#FFE14D',
-  sunEdge: '#FFB61C',
-  sunGlowCore: '#FFF8D2',
-  sunGlow: '#FFE68A',
-  cloud: '#FFFFFF',
-  /** Where a fair cloud's billows turn from the light. */
-  cloudRim: '#F1E1F6',
-  /** The lavender shade along a fair cloud's underside. */
-  cloudShade: '#DDBFEA',
-  rainCloud: '#E9E4F1',
-  rainCloudRim: '#C8BFDA',
-  rainCloudShade: '#8F84AD',
-  rain: '#F4FBFF',
-  /** Hills, lit on top and darkening downhill. */
-  hillsTop: '#4CC983',
-  hillsBottom: '#14773F',
-  wetHillsTop: '#6BA486',
-  wetHillsBottom: '#2C5B42',
-  /** Fog: a milky lavender sky, pale bands drifting across it, hills faded by mist. */
-  fogSkyTop: '#B5ABC6',
-  fogSky: '#D1CADD',
-  fogSkyHorizon: '#EDE9F2',
-  fog: '#F7F4F9',
-  fogHillsTop: '#97C2A7',
-  fogHillsBottom: '#5F8C72',
-  /** A thunderstorm's darker sky and clouds, and the glow of its lightning. */
-  stormSkyTop: '#5E567C',
-  stormSky: '#857BA2',
-  stormSkyHorizon: '#B8AFCC',
-  stormCloud: '#B7AFC9',
-  stormCloudRim: '#8A80A4',
-  stormCloudShade: '#4A4266',
-  lightningGlow: '#F2EEFF',
-  /** Snow and sleet: a cold pale sky, bright clouds, falling flakes and snowy hills. */
-  snowSkyTop: '#949EC6',
-  snowSky: '#B3BBDB',
-  snowSkyHorizon: '#DCE1F0',
-  snowCloud: '#F8F9FD',
-  snowCloudRim: '#D6DBEB',
-  snowCloudShade: '#A2AAC8',
-  snow: '#FFFFFF',
-  snowHillsTop: '#F4F6FB',
-  snowHillsBottom: '#B8C2DA',
-  /** Text on the sky: the light palette's inks, whatever the color scheme. */
-  ink: WheelyTheme.light.ink,
-  mutedInk: WheelyTheme.light.mutedInk,
+  /** Riso Medium Blue (`#3255A4`): clear ride day sky. */
+  skyTop: '#3255A4',
+  sky: '#3255A4',
+  skyHorizon: '#3255A4',
+  /** Riso Violet (`#9D7AD2`): partly cloudy / breezy sky. */
+  partlySky: '#9D7AD2',
+  /** Riso Federal Blue (`#3D5588`): rain / overcast sky. */
+  rainSkyTop: '#3D5588',
+  rainSky: '#3D5588',
+  rainSkyHorizon: '#3D5588',
+  /** Riso Orange (`#FF6C2F`): scorching heat sky. */
+  heatSkyTop: '#FF6C2F',
+  heatSky: '#FF6C2F',
+  heatSkyHorizon: '#FF6C2F',
+  /** Riso Sunflower & Kelly/Olive accents for parched heat hills. */
+  heatHillsTop: '#FFB511',
+  heatHillsBottom: '#D48A08',
+  /** Riso Cornflower (`#62A8E5`): secondary blue accent. */
+  cornflower: '#62A8E5',
+  /** Riso Bright Red (`#F15060`): caps, bike frames, storm sky. */
+  brightRed: '#F15060',
+  /** Riso Kelly Green (`#67B346`): bright tree foliage & hill highlight. */
+  kellyGreen: '#67B346',
+  road: '#1A1A1A',
+  roadMarking: '#F9F5EB',
+  wetRoad: '#252B36',
+  roadReflection: '#DDD6C5',
+  /** Riso Black keyline and halftone ink. */
+  outline: '#1A1A1A',
+  /** Riso Fluorescent Pink (`#FF48B0`): distant mountain ridge. */
+  ridgePink: '#FF48B0',
+  /** Riso Sunflower (`#FFB511`): sun, lightning, warm doorway. */
+  sunCore: '#FFE800',
+  sun: '#FFB511',
+  sunEdge: '#FF6C2F',
+  sunGlowCore: '#FFE800',
+  sunGlow: '#FF6C2F',
+  cloud: '#F9F5EB',
+  cloudRim: '#EFE8D6',
+  cloudShade: '#DDD6C5',
+  rainCloud: '#F9F5EB',
+  rainCloudRim: '#E5DEC9',
+  rainCloudShade: '#3D5588',
+  rain: '#F9F5EB',
+  /** Riso Green (`#00A95C`) hills. */
+  hillsTop: '#00A95C',
+  hillsBottom: '#00838A',
+  /** Riso Teal (`#00838A`) wet hills. */
+  wetHillsTop: '#00838A',
+  wetHillsBottom: '#006268',
+  /** Fog: Riso Federal Blue sky with uncoated cream mist. */
+  fogSkyTop: '#3D5588',
+  fogSky: '#3D5588',
+  fogSkyHorizon: '#3D5588',
+  fog: '#F9F5EB',
+  fogHillsTop: '#00838A',
+  fogHillsBottom: '#3D5588',
+  /** Riso Bright Red (`#F15060`) storm sky. */
+  stormSkyTop: '#F15060',
+  stormSky: '#F15060',
+  stormSkyHorizon: '#F15060',
+  stormCloud: '#F9F5EB',
+  stormCloudRim: '#EFE8D6',
+  stormCloudShade: '#1A1A1A',
+  lightningGlow: '#FFE800',
+  /** Riso Federal Blue (`#3D5588`) snow sky and uncoated cream hills. */
+  snowSkyTop: '#3D5588',
+  snowSky: '#3D5588',
+  snowSkyHorizon: '#3D5588',
+  snowCloud: '#F9F5EB',
+  snowCloudRim: '#EFE8D6',
+  snowCloudShade: '#62A8E5',
+  snow: '#FFFDF8',
+  snowHillsTop: '#F9F5EB',
+  snowHillsBottom: '#DDD6C5',
+  /** Text on the saturated Riso print sky: warm uncoated paper cream. */
+  ink: '#FFFDF8',
+  mutedInk: '#F5EFE0',
 } as const;
 
 /**
@@ -197,15 +206,7 @@ export const SceneColors = {
  */
 export type ThemeColor = keyof Omit<WheelyPalette, 'condition'>;
 
-/**
- * Typeface roles resolve by platform:
- * - web: CSS variables from `global.css` (font stacks with fallbacks)
- * - native: the system font ('System'), and Oswald for the poster roles
- *
- * Text is the system font; `poster` (Oswald Bold) sets page titles, the
- * verdict and section titles through `PosterText`, and `posterLight` (Oswald
- * Regular) the big numbers through `PosterLightText`.
- */
+// Keep controls and forecast details in the system sans. Reserve italic for the verdict.
 export const Fonts = Platform.select({
   web: {
     body: 'var(--font-body)',
@@ -213,6 +214,7 @@ export const Fonts = Platform.select({
     display: 'var(--font-display)',
     city: 'var(--font-city)',
     bold: 'var(--font-bold)',
+    section: 'var(--font-section)',
     poster: 'var(--font-poster)',
     posterLight: 'var(--font-poster-light)',
   },
@@ -222,6 +224,7 @@ export const Fonts = Platform.select({
     display: SANS_FONT,
     city: SANS_BOLD_FONT,
     bold: SANS_BOLD_FONT,
+    section: HEADING_FONT,
     poster: POSTER_FONT,
     posterLight: POSTER_LIGHT_FONT,
   },
@@ -240,25 +243,23 @@ export const Fonts = Platform.select({
 export const FontWeightBold = '700' as const;
 export const FontWeightSemibold = '600' as const;
 
-/**
- * Poster type, after a risograph print: Oswald Bold in capitals. On iOS both
- * built-in TTFs share the "Oswald" CoreText family, so RCTFont needs the bold
- * weight to keep the Bold cut instead of matching Regular ('400'); on web and
- * Android each cut is registered as its own '400' family, so '400' avoids faux
- * bold synthesis. Pair it with a Type size: heading, headline, subtitle or
- * dayTitle.
- */
-export const PosterText = {
-  fontFamily: Fonts.poster,
-  fontWeight: Platform.OS === 'ios' ? FontWeightBold : '400',
-  textTransform: 'uppercase',
+// Each static cut is registered separately. Use its own weight without synthesis.
+export const SectionText = {
+  fontFamily: Fonts.section,
+  fontWeight: '400',
+  letterSpacing: -0.35,
 } as const;
 
-/** The lighter poster cut, Oswald Regular, for big numbers (Type.stat). */
-export const PosterLightText = {
-  ...PosterText,
-  fontFamily: Fonts.posterLight,
+export const PosterText = {
+  fontFamily: Fonts.poster,
   fontWeight: '400',
+  letterSpacing: -0.65,
+} as const;
+
+export const PosterLightText = {
+  ...SectionText,
+  fontFamily: Fonts.posterLight,
+  letterSpacing: 0,
 } as const;
 
 /**
@@ -290,8 +291,7 @@ export const Spacing = {
 
 /**
  * Typography scale. Text sizes follow iOS's own text styles so the home screen
- * sits flush with the native Settings and Search screens; the poster sizes
- * (Oswald, see PosterText) run larger because the face is condensed. Every
+ * sits flush with the native Settings and Search screens. Every
  * on-screen fontSize/lineHeight pairs one of these — do not hardcode sizes in
  * component styles. Sizes rank by role: the verdict headline outranks section
  * titles, which outrank the Right now values beneath them.
@@ -303,31 +303,29 @@ export const Type = {
   small: { fontSize: 15, lineHeight: 20 },
   /** body text, list rows, week rating chips (iOS body) */
   body: { fontSize: 17, lineHeight: 22 },
-  /** poster: the week's day names */
-  dayTitle: { fontSize: 22, lineHeight: 26 },
-  /** poster: section titles */
-  heading: { fontSize: 28, lineHeight: 32 },
-  // The poster face's capitals need at least ~1.14× line height: iOS clips
-  // their tops in a tighter line.
-  /** poster: big numerics, the Right now values */
-  stat: { fontSize: 34, lineHeight: 40 },
-  /** poster: the verdict headline */
-  headline: { fontSize: 44, lineHeight: 50 },
-  /** poster: page titles (web; native sets the same size on its large title) */
-  subtitle: { fontSize: 44, lineHeight: 50 },
-  display: { fontSize: 50, lineHeight: 54 },
+  /** display: the week's day names */
+  dayTitle: { fontSize: 18, lineHeight: 22 },
+  /** display: section titles */
+  heading: { fontSize: 22, lineHeight: 26 },
+  /** display: big numerics, the Right now values */
+  stat: { fontSize: 28, lineHeight: 34 },
+  /** display: the verdict headline */
+  headline: { fontSize: 36, lineHeight: 40 },
+  /** display: page titles (web; native sets the same size on its large title) */
+  subtitle: { fontSize: 34, lineHeight: 40 },
+  display: { fontSize: 42, lineHeight: 46 },
 } as const;
 
 /**
- * Corner radius scale, matched to iOS grouped-list chrome: `card` mirrors the
- * native inset-grouped card radius, `small` is the concentric radius for
- * nested elements, and `pill` covers badges and circular buttons.
+ * Corner radius scale for crisp ink-ruled paper cards: `card` is a tight
+ * bookplate corner (`10px`), `small` is for stamps and nested pills (`6px`),
+ * and `pill` covers round buttons and bottom nav capsules.
  */
 export const Radius = {
   none: 0,
-  /** nested elements inside a card */
-  small: 12,
-  card: 26,
+  /** nested elements and stamps inside a card */
+  small: 6,
+  card: 10,
   pill: 999,
 } as const;
 

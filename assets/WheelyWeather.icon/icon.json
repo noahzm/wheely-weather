@@ -2,60 +2,71 @@
   "fill-specializations": [
     {
       "value": {
-        "linear-gradient": [
-          "extended-srgb:0.78824,0.47843,0.83922,1.00000",
-          "extended-srgb:1.00000,0.87843,0.92549,1.00000"
-        ]
+        "solid": "extended-srgb:0.196,0.333,0.643,1"
       }
     },
     {
       "appearance": "dark",
       "value": {
-        "linear-gradient": [
-          "extended-srgb:0.11765,0.09020,0.27843,1.00000",
-          "extended-srgb:0.89412,0.52549,0.65882,1.00000"
-        ]
+        "solid": "extended-srgb:0.09,0.15,0.32,1"
+      }
+    },
+    {
+      "appearance": "tinted",
+      "value": {
+        "solid": "extended-srgb:0.45,0.45,0.45,1"
       }
     }
   ],
   "groups": [
     {
-      "name": "Road",
+      "name": "Cat",
       "lighting": "combined",
-      "specular": true,
+      "specular": false,
       "layers": [
         {
-          "name": "dashes",
-          "image-name": "dashes.png",
-          "glass": true,
-          "hidden": false,
+          "name": "features",
+          "image-name": "features.png",
+          "glass": false,
           "fill-specializations": [
             {
               "appearance": "tinted",
               "value": {
-                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+                "solid": "extended-srgb:0,0,0,1"
               }
             }
           ]
         },
         {
-          "name": "road",
-          "image-name": "road.png",
-          "glass": true,
-          "hidden": false,
+          "name": "cream",
+          "image-name": "cream.png",
+          "glass": false,
           "fill-specializations": [
             {
               "appearance": "tinted",
               "value": {
-                "solid": "extended-srgb:0.00000,0.00000,0.00000,1.00000"
+                "solid": "extended-srgb:1,1,1,1"
+              }
+            }
+          ]
+        },
+        {
+          "name": "cat",
+          "image-name": "cat.png",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0,0,0,1"
               }
             }
           ]
         }
       ],
       "shadow": {
-        "kind": "neutral",
-        "opacity": 0.35
+        "kind": "none",
+        "opacity": 0
       },
       "translucency": {
         "enabled": false,
@@ -63,28 +74,40 @@
       }
     },
     {
-      "name": "Land",
+      "name": "Cyclist",
       "lighting": "combined",
-      "specular": true,
+      "specular": false,
       "layers": [
         {
-          "name": "land",
-          "image-name": "land.png",
-          "glass": true,
-          "hidden": false,
+          "name": "scarf",
+          "image-name": "scarf.png",
+          "glass": false,
           "fill-specializations": [
             {
               "appearance": "tinted",
               "value": {
-                "solid": "extended-srgb:0.28000,0.28000,0.28000,1.00000"
+                "solid": "extended-srgb:0.65,0.65,0.65,1"
+              }
+            }
+          ]
+        },
+        {
+          "name": "jersey",
+          "image-name": "jersey.png",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.95,0.95,0.95,1"
               }
             }
           ]
         }
       ],
       "shadow": {
-        "kind": "neutral",
-        "opacity": 0.35
+        "kind": "none",
+        "opacity": 0
       },
       "translucency": {
         "enabled": false,
@@ -94,26 +117,17 @@
     {
       "name": "Sun",
       "lighting": "combined",
-      "specular": true,
+      "specular": false,
       "layers": [
         {
           "name": "sun",
           "image-name": "sun.png",
-          "glass-specializations": [
-            {
-              "value": false
-            },
-            {
-              "appearance": "tinted",
-              "value": true
-            }
-          ],
-          "hidden": false,
+          "glass": false,
           "fill-specializations": [
             {
               "appearance": "tinted",
               "value": {
-                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+                "solid": "extended-srgb:1,1,1,1"
               }
             }
           ]
@@ -121,7 +135,7 @@
       ],
       "shadow": {
         "kind": "none",
-        "opacity": 0.5
+        "opacity": 0
       },
       "translucency": {
         "enabled": false,
@@ -139,20 +153,6 @@
         "value": 0.5
       },
       "layers": [
-        {
-          "name": "glow",
-          "image-name": "glow.png",
-          "glass": false,
-          "hidden-specializations": [
-            {
-              "value": false
-            },
-            {
-              "appearance": "tinted",
-              "value": true
-            }
-          ]
-        },
         {
           "name": "sky",
           "image-name": "sky.png",

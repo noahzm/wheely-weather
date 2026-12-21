@@ -1,10 +1,11 @@
-// The editable vector master for the Open Road icon. Render it with:
+// The editable vector master for the cat cyclist icon. Render it with:
 //   node scripts/render-app-icon.mjs
 // Sharp is already in the pinned toolchain through Wrangler / Miniflare.
 // Keep the iOS Icon Composer's full-size transparent layers: flattening them
 // would lose the platform's dark/tinted appearance support.
 import { readFileSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
+import { printFrame } from './riso-print.mjs';
 
 const SIZE = 1024;
 const GRAIN_STRENGTH = 9;
@@ -55,7 +56,21 @@ const PNG_GRAINED = { compressionLevel: 9, palette: true, quality: 95 };
 const PNG_CLEAN = { compressionLevel: 9 };
 
 async function render(art, destination, { size = SIZE, grain = true, opaque = false } = {}) {
-  const resized = sharp(Buffer.from(art)).resize(size, size);
+  // Use a single ink pass from the animation on the same grid for every
+  // layer. Rasterize directly at 3x so no resampling softens the outlines.
+  const grid = Math.min(size, 128);
+  const drawing = art
+    .replace('<svg ', '<svg shape-rendering="crispEdges" ')
+    .replace('width="1024" height="1024"', `width="${grid * 3}" height="${grid * 3}"`);
+  const data = await sharp(Buffer.from(drawing)).ensureAlpha().raw().toBuffer();
+  // The fifth drawing keeps both smiles intact at favicon size.
+  const pass = size === 64 ? 4 : 0;
+  const pixels = printFrame(data, pass, grid, grid, true);
+  // The favicon's ink pass can sample just above the top of the blue sky.
+  if (size === 64) data.copy(pixels, 0, 0, grid * 4);
+  const resized = sharp(pixels, {
+    raw: { width: grid, height: grid, channels: 4 },
+  }).resize(size, size, { kernel: 'nearest' });
   let pipeline = grain
     ? await applyTonalGrain(await resized.ensureAlpha().png().toBuffer(), size)
     : resized;
@@ -68,40 +83,40 @@ async function render(art, destination, { size = SIZE, grain = true, opaque = fa
 
 for (const [name, art] of groups) {
   await render(svg(art), `../assets/WheelyWeather.icon/Assets/${name}.png`, {
-    grain: name !== 'glow',
+    grain: true,
   });
 }
 
-const darkSky = svg(groups.get('sky'))
-  .replaceAll('#C97AD6', '#1E1747')
-  .replaceAll('#ECAFE8', '#9E5A93')
-  .replaceAll('#FCE0EE', '#E486A8')
-  .replaceAll('#FFFFFF', '#FBE1EC')
-  .replaceAll('#EBDDF5', '#B57FB0')
-  .replaceAll('#C9BBE0', '#5C4384');
+const darkSky = svg(groups.get('sky')).replaceAll('#3255A4', '#172952');
 await render(darkSky, '../assets/WheelyWeather.icon/Assets/sky-dark.png');
 await render(master, '../assets/images/icon.png');
 await render(master, '../assets/images/favicon.png', { size: 64 });
 await render(master, '../public/apple-touch-icon.png', { size: 180, opaque: true });
 await render(master, '../public/share-icon.png', { size: 512, opaque: true });
 await render(svg(groups.get('sky')), '../assets/images/android-icon-background.png');
+// Fit the ears and face inside Android's adaptive mask.
+const foreground = [...groups]
+  .filter(([name]) => name !== 'sky')
+  .map(([name, art]) =>
+    name === 'sun' ? `<g transform="translate(113 166) scale(.69)">${art}</g>` : art,
+  )
+  .join('');
+const adaptive = (art) => svg(`<g transform="translate(112 168) scale(.65)">${art}</g>`);
+await render(adaptive(foreground), '../assets/images/android-icon-foreground.png');
+// Use the cream shapes as knockouts so the eyes survive single-color tinting.
+const mono = ['cat', 'cream', 'features']
+  .map((name) =>
+    groups
+      .get(name)
+      .replaceAll('#191716', '#FFFFFF')
+      .replaceAll('#FFEDC8', '#000000')
+      .replaceAll('#FF4081', '#FFFFFF'),
+  )
+  .join('');
 await render(
-  svg(
-    [...groups]
-      .filter(([name]) => name !== 'sky')
-      .map(([, art]) => art)
-      .join(''),
-  ),
-  '../assets/images/android-icon-foreground.png',
-);
-// A single-ink silhouette for Android themed icons, with the route cut out.
-const landPath = groups.get('land').match(/\bd="([^"]+)"/)[1];
-const roadPath = groups.get('road').match(/\bd="([^"]+)"/)[1];
-await render(
-  svg(
-    `<mask id="mono-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="white"/><path d="${roadPath}" fill="black"/></mask>` +
-      `<g mask="url(#mono-cut)"><circle cx="512" cy="482" r="308" fill="white"/><path d="${landPath}" fill="white"/></g>`,
-  ),
+  adaptive(
+    `<mask id="portrait" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">${mono}</mask><rect width="1024" height="1024" fill="white" mask="url(#portrait)"/>`,
+  ).replaceAll('#191716', '#FFFFFF'),
   '../assets/images/android-icon-monochrome.png',
   { grain: false },
 );

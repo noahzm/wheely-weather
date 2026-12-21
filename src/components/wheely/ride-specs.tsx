@@ -37,7 +37,7 @@ import { useTemperatureDisplay } from '@/hooks/use-temperature-display';
 import {
   Fonts,
   LabelText,
-  PosterLightText,
+  FontWeightBold,
   Spacing,
   Type,
   type WheelyPalette,
@@ -74,18 +74,13 @@ interface RideSpecMetric {
 function windQualifier(weather: Weather, formatWind: (mph: number) => string): string | null {
   const parts: string[] = [];
   if (weather.windDirection != null) {
-    parts.push(`from ${getWindDirectionLabel(weather.windDirection)}`);
+    parts.push(getWindDirectionLabel(weather.windDirection));
   }
   if (weather.windGust != null && Math.round(weather.windGust) > Math.round(weather.windSpeed)) {
-    parts.push(`gusts ${formatWind(weather.windGust)}`);
+    const gustNum = formatWind(weather.windGust).split(' ')[0] ?? '';
+    parts.push(`gusts\u00A0${gustNum}`);
   }
-  // Glue "from SW" and number+unit ("11 mph"), while letting "gusts" break
-  // cleanly onto the second line so compact cells never orphan "mph" alone.
-  return parts.length > 0
-    ? parts
-        .map((part) => part.replace(/^from /, 'from\u00A0').replace(/ (\S+)$/, '\u00A0$1'))
-        .join(' · ')
-    : null;
+  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 const HOLDS_RIDE_BACK: ReadonlySet<Condition> = new Set(['marginal', 'poor', 'bad']);
@@ -230,7 +225,8 @@ function makeStyles(c: WheelyPalette) {
     },
     metricValue: {
       color: c.ink,
-      ...PosterLightText,
+      fontFamily: Fonts.bold,
+      fontWeight: FontWeightBold,
       ...Type.stat,
       ...TabularNumbers,
     },

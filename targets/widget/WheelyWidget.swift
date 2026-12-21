@@ -313,25 +313,17 @@ struct WheelyWidgetView: View {
       .containerBackground(for: .widget) { background(display.sky) }
     } else {
       EmptyVerdictView(look: look.over(.clear), placeName: entry.configuredPlaceName)
-        .containerBackground(for: .widget) { background(.clear) }
+        .containerBackground(for: .widget) { SceneSky.clear.color }
     }
   }
 
   /// The painted sky, or the plain page where the home screen shows none.
   @ViewBuilder
   private func background(_ sky: SceneSky?) -> some View {
-    if let sky {
-      SceneBackdrop(sky: sky, horizon: skyHorizon)
+    if sky != nil {
+      Palette.light.background
     } else {
       look.palette.background
-    }
-  }
-
-  private var skyHorizon: CGFloat {
-    switch family {
-    case .systemLarge: return 0.34
-    case .systemMedium: return 0.49
-    default: return 0.56
     }
   }
 

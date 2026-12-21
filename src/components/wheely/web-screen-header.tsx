@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { useWheelyColors } from '@/hooks/use-theme';
-import { PosterText, Spacing, TRANSPARENT, Type } from '@/constants/theme';
+import { SectionText, Spacing, TRANSPARENT, Type } from '@/constants/theme';
 import { withAlpha } from '@/utils/colors';
 import { contentColumnStyle, screenGutterStyle, webFixedPosition } from './content-column';
 import { GlassChrome } from './glass-chrome';
@@ -103,7 +103,7 @@ const compactStyles = StyleSheet.create({
     paddingHorizontal: Spacing.six,
   },
   title: {
-    ...PosterText,
+    ...SectionText,
     fontSize: Type.dayTitle.fontSize,
     lineHeight: Type.dayTitle.lineHeight,
   },
@@ -126,12 +126,7 @@ export function WebScreenTitle({
       ellipsizeMode="tail"
       adjustsFontSizeToFit
       minimumFontScale={TITLE_MIN_FONT_SCALE}
-      style={{
-        color: color ?? c.ink,
-        ...PosterText,
-        ...Type.subtitle,
-        flexShrink: 1,
-      }}
+      style={{ color: color ?? c.ink, ...SectionText, ...Type.subtitle, flexShrink: 1 }}
     >
       {children}
     </ThemedText>

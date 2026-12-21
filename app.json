@@ -50,9 +50,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F4F4F6",
+          "backgroundColor": "#F9F5EB",
           "dark": {
-            "backgroundColor": "#000000"
+            "backgroundColor": "#151513"
           },
           "ios": {
             "image": "./assets/images/launch-sky.png",
@@ -69,8 +69,9 @@
         {
           "ios": {
             "fonts": [
-              "node_modules/@expo-google-fonts/oswald/700Bold/Oswald_700Bold.ttf",
-              "node_modules/@expo-google-fonts/oswald/400Regular/Oswald_400Regular.ttf"
+              "node_modules/@expo-google-fonts/national-park/700Bold/NationalPark_700Bold.ttf",
+              "node_modules/@expo-google-fonts/national-park/800ExtraBold/NationalPark_800ExtraBold.ttf",
+              "node_modules/@expo-google-fonts/national-park/600SemiBold/NationalPark_600SemiBold.ttf"
             ]
           }
         }

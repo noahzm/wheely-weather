@@ -1,17 +1,18 @@
-import { Platform, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import {
+  Image,
+  View,
+  Platform,
+  StyleSheet,
+  type ImageStyle,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 
-import {
-  CloudRain,
-  Snowflake,
-  Sun,
-  Thermometer,
-  Umbrella,
-  Wind,
-  type IconComponent,
-} from './icons';
-import { KIT_ICON_PATHS } from './kit-icon-paths';
+import kitSheet from '@/assets/images/riso/kit.png';
+
+import { CloudRain, Snowflake, Sun, Umbrella, Wind, type IconComponent } from './icons';
+import { KIT_CELLS, KIT_COLUMNS, KIT_ROWS } from './kit-icon-cells';
 import { resolveKitIcon, type KitWeatherKey } from './kit-icon-keys';
 
 interface KitGearIconProps {
@@ -27,15 +28,10 @@ const WEATHER_GLYPHS: Record<KitWeatherKey, { icon: IconComponent; sf: SFSymbol 
   CloudRain: { icon: CloudRain, sf: 'cloud.rain.fill' },
   Umbrella: { icon: Umbrella, sf: 'umbrella.fill' },
   Wind: { icon: Wind, sf: 'wind' },
-  Thermometer: { icon: Thermometer, sf: 'thermometer.medium' },
   Snowflake: { icon: Snowflake, sf: 'snowflake' },
 };
 
-/**
- * Renders a kit tip's icon. Clothing uses the app's own SF-style kit glyphs on
- * every platform (Apple has symbols for only a few of these items, and mixing
- * the two in one grid looked patchy); weather tips use weather icons.
- */
+// Crop a single static drawing from the shared ink sheet.
 export function KitGearIcon({ iconKey, size, color, style }: Readonly<KitGearIconProps>) {
   const resolved = resolveKitIcon(iconKey);
   if (resolved.kind === 'weather') {
@@ -46,10 +42,32 @@ export function KitGearIcon({ iconKey, size, color, style }: Readonly<KitGearIco
       <WeatherIcon size={size} color={color} fill={color} style={style} />
     );
   }
-  const name = resolved.kind === 'kit' ? resolved.name : 'Shirt';
+  const cell = KIT_CELLS[resolved.kind === 'kit' ? resolved.name : 'Shirt'];
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" style={style}>
-      <Path d={KIT_ICON_PATHS[name]} fill={color} fillRule="evenodd" />
-    </Svg>
+    <View style={[styles.crop, { width: size, height: size }, style]} accessible={false}>
+      <Image
+        accessible={false}
+        source={kitSheet}
+        fadeDuration={0}
+        resizeMode="stretch"
+        style={[
+          styles.sheet,
+          {
+            width: KIT_COLUMNS * size,
+            height: KIT_ROWS * size,
+            left: -(cell % KIT_COLUMNS) * size,
+            top: -Math.floor(cell / KIT_COLUMNS) * size,
+          },
+        ]}
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  crop: { overflow: 'hidden' },
+  sheet: {
+    position: 'absolute',
+    ...(Platform.OS === 'web' ? ({ imageRendering: 'pixelated' } as ImageStyle) : {}),
+  },
+});

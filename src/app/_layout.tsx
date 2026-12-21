@@ -1,6 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Appearance, Platform, View } from 'react-native';
-import { Oswald_400Regular, Oswald_700Bold } from '@expo-google-fonts/oswald';
+import { NationalPark_600SemiBold } from '@expo-google-fonts/national-park/600SemiBold';
+import { NationalPark_700Bold } from '@expo-google-fonts/national-park/700Bold';
+import { NationalPark_800ExtraBold } from '@expo-google-fonts/national-park/800ExtraBold';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Slot, Stack, ThemeProvider } from 'expo-router';
 import Head from 'expo-router/head';
@@ -12,7 +14,13 @@ import * as Sentry from '@sentry/react-native';
 import { BottomNavBar } from '@/components/wheely';
 import { webFixedPosition } from '@/components/wheely/content-column';
 import { WebSafeAreaProvider } from '@/components/wheely/web-safe-area-provider';
-import { POSTER_FONT, POSTER_LIGHT_FONT, WheelyTheme, Fonts } from '@/constants/theme';
+import {
+  HEADING_FONT,
+  POSTER_FONT,
+  POSTER_LIGHT_FONT,
+  WheelyTheme,
+  Fonts,
+} from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { ColorSchemeOverrideContext } from '@/hooks/use-theme';
 import { SettingsProvider, useAppearance, useSettingsHydrated } from '@/hooks/settings-context';
@@ -28,7 +36,7 @@ initSentry();
 // iOS only: keeps the home screen widget on a recent forecast.
 registerBackgroundRefresh();
 if (Platform.OS !== 'web') {
-  // Hold the native launch screen until local storage (and Oswald on Android)
+  // Hold the native launch screen until local storage (and display fonts)
   // has hydrated; expo-router otherwise hides it on the first animation frame,
   // briefly exposing LoadingState before the cached forecast paints.
   void SplashScreen.preventAutoHideAsync().catch(() => {
@@ -36,11 +44,11 @@ if (Platform.OS !== 'web') {
   });
 }
 
-// The poster faces under the names the theme uses, which are also their
-// PostScript names: iOS finds the copies built into the app by those names.
-const POSTER_FONTS = {
-  [POSTER_FONT]: Oswald_700Bold,
-  [POSTER_LIGHT_FONT]: Oswald_400Regular,
+// PostScript names keep the runtime fonts and native headers in sync.
+const DISPLAY_FONTS = {
+  [HEADING_FONT]: NationalPark_700Bold,
+  [POSTER_FONT]: NationalPark_800ExtraBold,
+  [POSTER_LIGHT_FONT]: NationalPark_600SemiBold,
 };
 
 function navigationTheme(isDark: boolean) {
@@ -133,12 +141,9 @@ function ThemedRoot() {
   const override = appearance === 'system' ? null : appearance;
   const isDark = (override ?? (systemScheme === 'dark' ? 'dark' : 'light')) === 'dark';
   const wheelyBg = WheelyTheme[isDark ? 'dark' : 'light'].background;
-  // Production iOS builds bundle Oswald via the expo-font plugin in app.json, so
-  // `useFonts` sees `isLoaded` synchronously on frame 0; older local dev clients
-  // without a native rebuild fall back to loading it at runtime under the splash
-  // screen (just like Android) so native large titles still get Oswald on mount.
+  // Register the heading fonts before mounting the native navigation bar.
   // Web renders straight away and swaps the face in without gating hydration.
-  const [postersLoaded, posterError] = useFonts(POSTER_FONTS);
+  const [postersLoaded, posterError] = useFonts(DISPLAY_FONTS);
   const fontsReady = Platform.OS === 'web' || postersLoaded || posterError != null;
 
   useWebDocumentTheme(isDark);

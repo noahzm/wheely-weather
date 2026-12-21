@@ -12,7 +12,6 @@ import {
   type WheelyPalette,
   FontWeightSemibold,
 } from '@/constants/theme';
-import { withAlpha } from '@/utils/colors';
 import { GlassChrome } from './glass-chrome';
 import { ScreenGutter } from './content-column';
 import { HapticPressable, PlatformIcon } from './primitives';
@@ -46,11 +45,6 @@ function barBottomOffset(insetsBottom: number) {
 }
 
 function makeStyles(c: WheelyPalette) {
-  const edge = {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: withAlpha(c.ink, 0.14),
-    boxShadow: `0 8px 24px ${withAlpha(c.ink, 0.18)}`,
-  };
   return StyleSheet.create({
     wrap: {
       width: '100%',
@@ -68,14 +62,12 @@ function makeStyles(c: WheelyPalette) {
       padding: CAPSULE_PADDING,
       flexDirection: 'row',
       overflow: 'hidden',
-      ...edge,
     },
     searchCircle: {
       width: CAPSULE_HEIGHT,
       height: CAPSULE_HEIGHT,
       borderRadius: Radius.pill,
       overflow: 'hidden',
-      ...edge,
     },
     tab: {
       flex: 1,
@@ -85,11 +77,10 @@ function makeStyles(c: WheelyPalette) {
       gap: 2,
     },
     tabActive: {
-      backgroundColor: withAlpha(c.ink, 0.1),
+      backgroundColor: c.ink,
     },
-    // Glass buttons swell slightly under the finger, as on iOS 26.
     tabPressed: {
-      transform: [{ scale: 1.06 }],
+      transform: [{ scale: 1.04 }],
     },
     // Inside the capsule's padding, so the highlight's 50% is exactly one tab.
     tabsRow: {
@@ -103,7 +94,7 @@ function makeStyles(c: WheelyPalette) {
       left: 0,
       width: `${100 / CAPSULE_TABS}%`,
       borderRadius: Radius.pill,
-      backgroundColor: withAlpha(c.ink, 0.1),
+      backgroundColor: c.ink,
     },
     tabLabel: {
       fontFamily: Fonts.bold,
@@ -134,7 +125,7 @@ function NavTab({
   styles: ReturnType<typeof makeStyles>;
   c: WheelyPalette;
 }>) {
-  const color = active ? c.ink : withAlpha(c.ink, 0.72);
+  const color = active ? c.paper : c.mutedInk;
   return (
     <HapticPressable
       onPress={onPress}

@@ -1,114 +1,86 @@
 import { useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
-import { SymbolView } from 'expo-symbols';
-import { Clock } from './icons';
 
 import { ThemedText } from '@/components/themed-text';
 import { useWheelyColors } from '@/hooks/use-theme';
 import {
   Fonts,
+  FontWeightSemibold,
+  LabelText,
   PosterText,
-  Radius,
   Spacing,
+  TabularNumbers,
   Type,
-  WheelyTheme,
   type WheelyPalette,
 } from '@/constants/theme';
 import { verdictFeedback } from '@/utils/haptics';
 import { formatHourSpan } from '@/utils/timeFormat';
 import { scoreToStars } from '@/utils/starRating';
 import type { Condition, VerdictMessage } from '@/types/weather';
-import { formatIssuesAsSentence, formatVerdictDetail } from '@/domain';
+import { CONDITION_DISPLAY, formatIssuesAsSentence, formatVerdictDetail } from '@/domain';
 import { withAlpha } from '@/utils/colors';
-import { BrutalCard, StickerTag } from './primitives';
+import { Clock } from './icons';
+import { BrutalCard, CardBorderWidth, CardInnerRadius, PlatformIcon } from './primitives';
 import { StarRating } from './star-rating';
-
-// The stickers land once Home's entrance has slapped the card down (its
-// Stagger in the home screen): the stars pop on, then the timing tag.
-const STARS_POP_DELAY_MS = 720;
-const TIMING_TAG_DELAY_MS = 820;
 
 type VerdictStatus = 'yes' | 'maybe' | 'no';
 
-/** How far the timing chip hangs below the card's bottom edge. */
-const TIMING_BADGE_OVERHANG = 18;
-/** How far the star pill rises above the card's top edge. */
-const SCORE_BADGE_OVERHANG = 18;
-
 function makeStyles(c: WheelyPalette) {
   return StyleSheet.create({
-    // The star pill rises into the gap above the card rather than pushing it
-    // down, so the card edge lands the same distance under the title as every
-    // other section's card. This margin is only the sliver of overhang that
-    // doesn't fit in home's 16px gap, so the pill never overlaps what's above.
     verdictWrap: {
       position: 'relative',
-      overflow: 'visible',
-      marginTop: SCORE_BADGE_OVERHANG - Spacing.three,
-    },
-    badgeGroup: {
-      position: 'absolute',
-      top: -SCORE_BADGE_OVERHANG,
-      right: Spacing.three,
-      zIndex: 10,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'flex-end',
-      pointerEvents: 'none',
-    },
-    scoreTag: {
-      paddingHorizontal: 12,
-      paddingVertical: 5,
-    },
-    // Clears the timing chip's overhang, so whatever sits below isn't covered.
-    // Spacing past that belongs to the screen (home's section gap / alert margin).
-    verdictWrapWithBadge: {
-      marginBottom: TIMING_BADGE_OVERHANG,
-    },
-    bottomBadgeGroup: {
-      position: 'absolute',
-      bottom: -TIMING_BADGE_OVERHANG,
-      left: Spacing.three,
-      zIndex: 10,
-      pointerEvents: 'none',
-    },
-    timingTag: {
-      gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-    },
-    timingTagText: {
-      color: c.ink,
-      fontFamily: Fonts.body,
-      fontWeight: '400',
-      ...Type.small,
     },
     verdictCard: {
-      paddingTop: Spacing.four,
-      paddingBottom: Spacing.four + Spacing.two,
-      paddingHorizontal: Spacing.four,
+      padding: 1,
+      gap: 0,
     },
-    verdictRow: {
+    verdictClip: {
+      borderRadius: CardInnerRadius,
+      overflow: 'hidden',
+    },
+    headerBand: {
       flexDirection: 'row',
-      alignItems: 'stretch',
-      gap: Spacing.three,
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: Spacing.two,
+      paddingHorizontal: Spacing.three,
+      paddingVertical: Spacing.two + Spacing.half,
+      borderBottomWidth: CardBorderWidth,
+      borderBottomColor: c.border,
     },
-    statusBeacon: {
-      width: 5,
-      borderRadius: Radius.pill,
-      marginVertical: 2,
+    windowRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.two,
+      marginTop: Spacing.one,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.divider,
+      paddingTop: Spacing.two + Spacing.one,
     },
-    textColumn: {
-      flex: 1,
-      minWidth: 0,
-      gap: Spacing.one,
+    conditionLabel: {
+      ...LabelText,
+      ...Type.micro,
+    },
+    windowLabel: {
+      flexShrink: 1,
+      fontFamily: Fonts.bold,
+      fontWeight: FontWeightSemibold,
+      ...Type.small,
+      ...TabularNumbers,
+    },
+    body: {
+      paddingHorizontal: Spacing.three,
+      paddingVertical: Spacing.three,
+      gap: Spacing.two,
     },
     leadText: {
+      color: c.ink,
       ...PosterText,
       ...Type.headline,
     },
     issueSentenceText: {
+      color: c.mutedInk,
       fontFamily: Fonts.body,
       ...Type.body,
     },
@@ -137,20 +109,18 @@ function preventOrphans(text: string): string {
 
 function formatRecommendedTime(
   rideWindow: { startHour: number; endHour: number; tomorrow?: boolean } | null | undefined,
-  waiting: boolean,
   timing?: string | null,
   ratedWindow?: { startHour: number; endHour: number; tomorrow?: boolean } | null,
 ): string | null {
   if (rideWindow) {
-    if (waiting && timing) return timing;
-    const timeLabel = rideWindow.tomorrow ? 'Tomorrow' : 'Best riding';
+    const timeLabel = rideWindow.tomorrow ? 'Tomorrow' : 'Best ride';
     return `${timeLabel} · ${formatHourSpan(rideWindow.startHour, rideWindow.endHour)}`;
   }
   if (!timing && ratedWindow) {
     const prefix = ratedWindow.tomorrow ? 'Tomorrow' : 'Rated window';
     return `${prefix} · ${formatHourSpan(ratedWindow.startHour, ratedWindow.endHour)}`;
   }
-  return null;
+  return timing ?? null;
 }
 
 const BY_STATUS = {
@@ -166,7 +136,6 @@ export function RideVerdict({
   score,
   condition,
   waiting = false,
-  entrance = true,
   rideWindow,
   ratedWindow,
 }: Readonly<{
@@ -181,7 +150,7 @@ export function RideVerdict({
   score?: number;
   /** Bad now, good later: the accent pink sets it apart from a go-now verdict. */
   waiting?: boolean;
-  /** Pop the stickers on as Home makes its entrance; off on a web return and under Reduce Motion. */
+  /** Kept for caller compatibility; entrance is driven by the parent Stagger wrapper. */
   entrance?: boolean;
 }>) {
   const { c, styles } = useStyles();
@@ -191,26 +160,25 @@ export function RideVerdict({
   }, [status]);
 
   const { defaultLabel, rating } = BY_STATUS[status];
+  const resolvedCondition = condition ?? rating;
   const meta = waiting
-    ? { defaultLabel: 'Ride later', bg: c.accent, ink: c.accentInk }
-    : { defaultLabel, ...c.condition[condition ?? rating] };
-  // The painted sky is daylight in both color schemes, so the card and its
-  // stickers keep light mode's paper, black outline and black shadow; waiting
-  // sits on the plain page and follows the active scheme.
-  const chrome = waiting ? c : WheelyTheme.light;
+    ? { defaultLabel: 'Ride later', stamp: 'Ride later', bg: c.accent, ink: c.accentInk }
+    : {
+        defaultLabel,
+        stamp: CONDITION_DISPLAY[resolvedCondition],
+        ...c.condition[resolvedCondition],
+      };
 
   const headlineText = (label ?? message.lead).replace(/(, but|:)$/i, '').trim();
   const issuesSentence = formatIssuesAsSentence(message.issues);
-  // Without a label the lead is the headline, so it isn't repeated below.
   const detailSentence = label ? formatVerdictDetail(status, message) : issuesSentence;
-  const recommendedTime = formatRecommendedTime(rideWindow, waiting, message.timing, ratedWindow);
-  const hasBottomBadge = !recommendedTime && message.timing != null;
-  const cardPaddingBottom = hasBottomBadge ? Spacing.four + Spacing.two : Spacing.four;
+  const recommendedTime = formatRecommendedTime(rideWindow, message.timing, ratedWindow);
+  const stars = score == null ? 0 : scoreToStars(score);
 
   const spokenMessage = [
     meta.defaultLabel,
     headlineText,
-    score == null ? '' : `Ride score ${scoreToStars(score)} out of 5 stars.`,
+    score == null ? '' : `Ride score ${stars} out of 5 stars.`,
     detailSentence,
     recommendedTime ?? message.timing,
   ]
@@ -219,87 +187,47 @@ export function RideVerdict({
 
   return (
     <View
-      style={[styles.verdictWrap, hasBottomBadge && styles.verdictWrapWithBadge]}
+      style={styles.verdictWrap}
       accessibilityLiveRegion="polite"
       accessibilityRole={Platform.OS === 'web' ? 'region' : undefined}
       accessibilityLabel={Platform.OS === 'web' ? spokenMessage : undefined}
     >
-      {/* Top Floating Badge (Score) */}
-      {score != null && scoreToStars(score) > 0 && (
-        <View style={styles.badgeGroup}>
-          <Animated.View
-            entering={entrance ? ZoomIn.delay(STARS_POP_DELAY_MS).springify() : undefined}
-          >
-            <StickerTag solidColor={meta.bg} style={styles.scoreTag}>
+      <BrutalCard variant="featured" style={styles.verdictCard}>
+        <View style={styles.verdictClip}>
+          <View style={[styles.headerBand, { backgroundColor: meta.bg }]}>
+            <ThemedText style={[styles.conditionLabel, { color: meta.ink }]}>
+              {meta.stamp}
+            </ThemedText>
+            {score != null && (
               <StarRating
-                rating={scoreToStars(score)}
+                rating={stars}
+                size={17}
                 color={meta.ink}
-                emptyColor={withAlpha(meta.ink, 0.34)}
+                emptyColor={withAlpha(meta.ink, 0.58)}
               />
-            </StickerTag>
-          </Animated.View>
-        </View>
-      )}
+            )}
+          </View>
 
-      <BrutalCard
-        variant="featured"
-        glassColorScheme={waiting ? undefined : 'light'}
-        style={[
-          styles.verdictCard,
-          {
-            paddingBottom: cardPaddingBottom,
-          },
-        ]}
-      >
-        <View style={styles.verdictRow}>
-          <View
-            style={[styles.statusBeacon, { backgroundColor: meta.bg }]}
-            accessible={false}
-            importantForAccessibility="no"
-          />
-          <View style={styles.textColumn}>
-            <ThemedText
-              accessibilityHint={meta.defaultLabel}
-              style={[styles.leadText, { color: chrome.ink }]}
-            >
+          <View style={styles.body}>
+            <ThemedText accessibilityHint={meta.defaultLabel} style={styles.leadText}>
               {preventOrphans(headlineText)}
             </ThemedText>
-
-            {recommendedTime && (
-              <ThemedText
-                style={[styles.timingTagText, { color: chrome.ink, marginTop: Spacing.two }]}
-              >
-                {preventOrphans(recommendedTime)}
-              </ThemedText>
-            )}
             {detailSentence.length > 0 && (
-              <ThemedText
-                style={[styles.issueSentenceText, { color: withAlpha(chrome.ink, 0.84) }]}
-              >
+              <ThemedText style={styles.issueSentenceText}>
                 {preventOrphans(detailSentence)}
               </ThemedText>
+            )}
+            {recommendedTime != null && (
+              <View style={styles.windowRow}>
+                <PlatformIcon icon={Clock} sf="clock" size={16} color={c.ink} />
+                <ThemedText style={styles.windowLabel}>
+                  {preventOrphans(recommendedTime)}
+                </ThemedText>
+              </View>
             )}
           </View>
         </View>
       </BrutalCard>
-
-      {/* Bottom Floating Timing Badge Button */}
-      {hasBottomBadge && (
-        <View style={styles.bottomBadgeGroup}>
-          <Animated.View entering={entrance ? FadeInDown.delay(TIMING_TAG_DELAY_MS) : undefined}>
-            <StickerTag glassColorScheme={waiting ? undefined : 'light'} style={styles.timingTag}>
-              {Platform.OS === 'ios' ? (
-                <SymbolView name="clock.fill" size={14} tintColor={chrome.ink} />
-              ) : (
-                <Clock size={14} color={chrome.ink} strokeWidth={2.5} />
-              )}
-              <ThemedText style={[styles.timingTagText, { color: chrome.ink }]}>
-                {preventOrphans(message.timing ?? '')}
-              </ThemedText>
-            </StickerTag>
-          </Animated.View>
-        </View>
-      )}
     </View>
   );
 }

@@ -1,5 +1,5 @@
 // Inset-grouped list pieces for the web (and Android) screens, shaped like the
-// native SwiftUI `List` the iOS app renders for Settings and Search: a muted
+// native SwiftUI `List` the iOS app renders for Settings and Search: a compact
 // section header, rows on one rounded paper card with inset hairline
 // separators, and an optional muted footer.
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
@@ -7,14 +7,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useWheelyColors } from '@/hooks/use-theme';
-import {
-  Fonts,
-  Radius,
-  Spacing,
-  Type,
-  type WheelyPalette,
-  FontWeightSemibold,
-} from '@/constants/theme';
+import { Fonts, Radius, Spacing, Type, type WheelyPalette, SectionText } from '@/constants/theme';
 import { withAlpha } from '@/utils/colors';
 import { ArrowUpRight, ChevronRight } from './icons';
 import { HapticPressable, PlatformIcon } from './primitives';
@@ -29,17 +22,15 @@ function makeStyles(c: WheelyPalette) {
       gap: Spacing.two,
     },
     header: {
-      color: c.mutedInk,
-      fontFamily: Fonts.bold,
-      fontWeight: FontWeightSemibold,
-      ...Type.micro,
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
-      paddingHorizontal: ROW_PADDING,
+      color: c.ink,
+      ...SectionText,
+      ...Type.dayTitle,
     },
     card: {
       backgroundColor: c.paper,
       borderRadius: Radius.card,
+      borderWidth: 1,
+      borderColor: c.divider,
       overflow: 'hidden',
     },
     separator: {
@@ -50,8 +41,8 @@ function makeStyles(c: WheelyPalette) {
     footer: {
       color: c.mutedInk,
       fontFamily: Fonts.body,
-      ...Type.micro,
-      paddingHorizontal: ROW_PADDING,
+      ...Type.small,
+      paddingHorizontal: Spacing.one,
     },
     row: {
       minHeight: GROUPED_ROW_MIN_HEIGHT,

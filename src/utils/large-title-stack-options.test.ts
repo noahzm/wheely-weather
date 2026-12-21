@@ -12,7 +12,7 @@ const platform: {
 
 vi.mock('react-native', () => ({ Platform: platform }));
 
-const { PosterLightText, PosterText, WheelyTheme } = await import('@/constants/theme');
+const { HEADING_FONT, WheelyTheme } = await import('@/constants/theme');
 const { largeTitleStackOptions, largeTitleStyle } = await import('./large-title-stack-options');
 
 describe('largeTitleStackOptions', () => {
@@ -23,15 +23,12 @@ describe('largeTitleStackOptions', () => {
     const opts = largeTitleStackOptions(WheelyTheme.light, 'Wheely');
     expect(opts.headerTransparent).toBe(true);
     expect(opts.headerBlurEffect).toBeUndefined();
-    // Poster titles are capitals, set on the string: native titles can't transform text.
-    expect(opts.headerTitle).toBe('WHEELY');
+    expect(opts.headerTitle).toBe('Wheely');
     expect(opts.headerTintColor).toBe(WheelyTheme.light.ink);
-    // iOS needs '700' so RCTFont keeps Oswald-Bold in the shared "Oswald" family;
-    // PosterLightText stays '400' for Oswald-Regular stats and burst chips.
-    expect(PosterText.fontWeight).toBe('700');
-    expect(PosterLightText.fontWeight).toBe('400');
-    expect(opts.headerTitleStyle.fontWeight).toBe('700');
-    expect(opts.headerLargeTitleStyle.fontWeight).toBe('700');
+    expect(opts.headerTitleStyle.fontFamily).toBe(HEADING_FONT);
+    expect(opts.headerLargeTitleStyle.fontFamily).toBe(HEADING_FONT);
+    expect(opts.headerTitleStyle.fontWeight).toBe('400');
+    expect(opts.headerLargeTitleStyle.fontWeight).toBe('400');
   });
 
   it('sets regular headerBlurEffect on iOS versions prior to 26', () => {

@@ -52,10 +52,10 @@ const GRIDLINE_INSET = 12;
 // Plot fade stays narrow so neighboring dots stay crisp; the bottom tick-label
 // row gets a wider fade so edge-clipped times ("AM", "OW", "2 P") dissolve
 // before being sliced mid-character.
-const EDGE_FADE_WIDTH = 24;
-const EDGE_FADE_SOLID_STOP = 0.25;
-const LABEL_EDGE_FADE_WIDTH = 44;
-const LABEL_EDGE_SOLID_STOP = 0.52;
+const EDGE_FADE_WIDTH = 28;
+const EDGE_FADE_SOLID_STOP = 0.3;
+const LABEL_EDGE_FADE_WIDTH = 56;
+const LABEL_EDGE_SOLID_STOP = 0.62;
 const LABEL_FADE_TOP = CHART_WINDOW_LABEL_BOTTOM + 2;
 const LABEL_FADE_HEIGHT = CHART_HEIGHT - LABEL_FADE_TOP;
 

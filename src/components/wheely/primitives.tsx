@@ -27,7 +27,7 @@ import {
   Fonts,
   LabelText,
   PosterLightText,
-  PosterText,
+  SectionText,
   Radius,
   Spacing,
   Type,
@@ -321,7 +321,7 @@ const sectionHeadingStyles = StyleSheet.create({
     // unscaled font, so a self-sized box clips mid-word at large Dynamic Type.
     alignSelf: 'stretch',
     flexShrink: 1,
-    ...PosterText,
+    ...SectionText,
     ...Type.heading,
   },
   rowHeading: {

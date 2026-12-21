@@ -4,8 +4,8 @@
   <dict>
     <key>UIAppFonts</key>
     <array>
-      <string>Oswald-Bold.ttf</string>
-      <string>Oswald-Regular.ttf</string>
+      <string>NationalPark-ExtraBold.ttf</string>
+      <string>NationalPark-SemiBold.ttf</string>
     </array>
     <key>NSExtension</key>
     <dict>

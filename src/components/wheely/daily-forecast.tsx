@@ -20,7 +20,7 @@ import { useGearMode, useResolvedTempUnit } from '@/hooks/settings-context';
 import {
   Fonts,
   LabelText,
-  PosterText,
+  SectionText,
   Spacing,
   Type,
   type WheelyPalette,
@@ -89,7 +89,7 @@ function makeStyles(c: WheelyPalette) {
     },
     dayLabel: {
       color: c.ink,
-      ...PosterText,
+      ...SectionText,
       ...Type.dayTitle,
     },
     weatherGlyph: { width: 22, alignItems: 'center' },
@@ -194,7 +194,7 @@ function makeDetailStyles(c: WheelyPalette) {
     kit: { flexDirection: 'row', gap: Spacing.three },
     kitColumn: { flex: 1, gap: Spacing.one + Spacing.half },
     kitItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-    kitIcon: { width: 22, alignItems: 'center' },
+    kitIcon: { width: 24, alignItems: 'center' },
     kitLabel: {
       flex: 1,
       color: c.ink,
@@ -228,7 +228,7 @@ function DayKitColumn({
       {items.map((item) => (
         <View key={item.label} style={styles.kitItem}>
           <View style={styles.kitIcon}>
-            <KitGearIcon iconKey={item.icon} size={18} color={ink} />
+            <KitGearIcon iconKey={item.icon} size={24} color={ink} />
           </View>
           <ThemedText style={styles.kitLabel}>{preventOrphans(item.label)}</ThemedText>
         </View>

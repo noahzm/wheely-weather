@@ -32,15 +32,14 @@ import { ThemedText } from '@/components/themed-text';
 import { LocationSearchList } from '@/components/wheely/location-search-list';
 import { useLocationSearchScreen } from '@/hooks/use-location-search-screen';
 import { useWheelyColors } from '@/hooks/use-theme';
-import { Fonts, Radius, Spacing, TRANSPARENT, Type } from '@/constants/theme';
+import { Fonts, FontWeightSemibold, Radius, Spacing, TRANSPARENT, Type } from '@/constants/theme';
 import { withAlpha } from '@/utils/colors';
 
 const isWeb = Platform.OS === 'web';
 const isIOS = Platform.OS === 'ios';
 const SEARCH_FIELD_HEIGHT = 44;
 
-// Styled after the iOS search bar: a filled capsule with no outline, a clear
-// button inside, and Cancel beside it while the field is in use.
+// MapKit has native autocomplete. Web and Android need a visible submit action.
 function SearchField({
   query,
   onQueryChange,
@@ -53,17 +52,28 @@ function SearchField({
   const c = useWheelyColors();
   const inputRef = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
-  const showCancel = focused || query.length > 0;
+  const canSearch = query.trim().length >= 2;
   return (
     <View style={styles.searchBar}>
-      <View style={[styles.searchField, { backgroundColor: withAlpha(c.ink, 0.1) }]}>
+      <View
+        style={[
+          styles.searchField,
+          { backgroundColor: c.paper, borderColor: focused ? c.ink : c.divider },
+        ]}
+      >
         <PlatformIcon icon={Search} size={17} color={c.mutedInk} strokeWidth={2.5} />
         <TextInput
           ref={inputRef}
           value={query}
           onChangeText={onQueryChange}
           onSubmitEditing={onSubmit}
-          placeholder="Search a city or place"
+          onKeyPress={({ nativeEvent }) => {
+            if (nativeEvent.key === 'Escape') {
+              onQueryChange('');
+              inputRef.current?.blur();
+            }
+          }}
+          placeholder="City or place"
           placeholderTextColor={c.mutedInk}
           style={[styles.searchInput, { color: c.ink }]}
           autoCapitalize="words"
@@ -85,6 +95,7 @@ function SearchField({
           <HapticPressable
             onPress={() => {
               onQueryChange('');
+              inputRef.current?.focus();
             }}
             accessibilityRole="button"
             accessibilityLabel="Clear search"
@@ -99,24 +110,17 @@ function SearchField({
         onPress={onSubmit}
         accessibilityRole="button"
         accessibilityLabel="Search places"
-        disabled={query.trim().length < 2}
-        hitSlop={8}
+        disabled={!canSearch}
+        accessibilityState={{ disabled: !canSearch }}
+        style={({ pressed }) => [
+          styles.submit,
+          { backgroundColor: canSearch ? c.primary : c.divider, opacity: pressed ? 0.75 : 1 },
+        ]}
       >
-        <ThemedText style={[styles.cancelText, { color: c.ink }]}>Search</ThemedText>
+        <ThemedText style={[styles.submitText, { color: canSearch ? c.primaryInk : c.mutedInk }]}>
+          Search
+        </ThemedText>
       </HapticPressable>
-      {showCancel && (
-        <HapticPressable
-          onPress={() => {
-            onQueryChange('');
-            inputRef.current?.blur();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Cancel search"
-          hitSlop={{ top: 11, bottom: 11, left: 8, right: 8 }}
-        >
-          <ThemedText style={[styles.cancelText, { color: c.ink }]}>Cancel</ThemedText>
-        </HapticPressable>
-      )}
     </View>
   );
 }
@@ -256,7 +260,7 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: Spacing.two,
   },
   searchField: {
     flex: 1,
@@ -264,6 +268,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
     height: SEARCH_FIELD_HEIGHT,
+    borderWidth: 2,
     borderRadius: Radius.pill,
     paddingHorizontal: Spacing.three,
   },
@@ -282,9 +287,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cancelText: {
-    fontFamily: Fonts.body,
-    ...Type.body,
+  submit: {
+    minHeight: SEARCH_FIELD_HEIGHT,
+    paddingHorizontal: Spacing.three,
+    justifyContent: 'center',
+    borderRadius: Radius.pill,
+  },
+  submitText: {
+    fontFamily: Fonts.bold,
+    fontWeight: FontWeightSemibold,
+    ...Type.small,
   },
   busyOverlay: {
     ...StyleSheet.absoluteFill,

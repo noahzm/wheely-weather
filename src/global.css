@@ -17,10 +17,9 @@
   --font-bold:
     system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
     sans-serif;
-  /* Oswald's weights are registered by expo-font at launch as separate families;
-     the fallbacks are other condensed faces. */
-  --font-poster: 'Oswald-Bold', 'Arial Narrow', Impact, sans-serif;
-  --font-poster-light: 'Oswald-Regular', 'Arial Narrow', sans-serif;
+  --font-section: 'NationalPark-Bold', system-ui, sans-serif;
+  --font-poster: 'NationalPark-ExtraBold', system-ui, sans-serif;
+  --font-poster-light: 'NationalPark-SemiBold', system-ui, sans-serif;
 }
 
 /* The document is the scroller (not a full-window container, Expo's default
@@ -42,8 +41,8 @@ html,
 body,
 #root {
   font-family: var(--font-body);
-  background-color: var(--wheely-background, #ffffff);
-  color: var(--wheely-ink, #161310);
+  background-color: var(--wheely-background, #f9f5eb);
+  color: var(--wheely-ink, #1a1a1a);
   color-scheme: light dark;
   transition:
     background-color 0.3s ease,

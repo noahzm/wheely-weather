@@ -30,23 +30,23 @@ struct Palette {
   let shadow: Color
 
   static let light = Palette(
-    background: Color(hex: 0xF4F4F6),
-    paper: .white,
-    ink: .black,
-    mutedInk: Color(hex: 0x3A3A3C),
-    border: Color(hex: 0xC7C7CC),
-    divider: Color(hex: 0xD1D1D6),
-    shadow: .black
+    background: Color(hex: 0xF9F5EB),
+    paper: Color(hex: 0xFFFDF8),
+    ink: Color(hex: 0x1A1A1A),
+    mutedInk: Color(hex: 0x545149),
+    border: Color(hex: 0x1A1A1A),
+    divider: Color(hex: 0xDDD6C5),
+    shadow: Color(hex: 0x1A1A1A)
   )
 
   static let dark = Palette(
-    background: .black,
-    paper: Color(hex: 0x1C1C1E),
-    ink: .white,
-    mutedInk: Color(hex: 0xAEAEB2),
-    border: Color(hex: 0x48484A),
-    divider: Color(hex: 0x38383A),
-    shadow: Color(hex: 0x3A3A3C)
+    background: Color(hex: 0x151513),
+    paper: Color(hex: 0x1F1E1A),
+    ink: Color(hex: 0xF5EFE0),
+    mutedInk: Color(hex: 0xA8A292),
+    border: Color(hex: 0x4D4A40),
+    divider: Color(hex: 0x312F28),
+    shadow: Color(hex: 0x4D4A40)
   )
 
   static func of(_ scheme: ColorScheme) -> Palette { scheme == .dark ? dark : light }
@@ -55,13 +55,13 @@ struct Palette {
 /// The five ride ratings' colors (`condition` in theme.ts), the same in both
 /// color schemes, each with black ink. The wait state uses the accent pink.
 enum RideColor {
-  static let good = Color(hex: 0x2ECC71)
-  static let fair = Color(hex: 0x38BDF8)
-  static let marginal = Color(hex: 0xFFD20A)
-  static let poor = Color(hex: 0xFF9F0A)
-  static let bad = Color(hex: 0xFF5252)
-  static let wait = Color(hex: 0xF1BDF2)
-  static let ink = Color.black
+  static let good = Color(hex: 0x00A95C)
+  static let fair = Color(hex: 0x62A8E5)
+  static let marginal = Color(hex: 0xFFB511)
+  static let poor = Color(hex: 0xFF6C2F)
+  static let bad = Color(hex: 0xF15060)
+  static let wait = Color(hex: 0xFF48B0)
+  static let ink = Color(hex: 0x1A1A1A)
 
   /// A rating's color; nil for a rating this build doesn't know.
   static func of(_ condition: String?) -> Color? {
@@ -117,10 +117,10 @@ enum RideRating {
 /// The app's type roles. The fonts ship in the widget bundle (UIAppFonts) and
 /// keep a fixed size, since a widget's frame can't grow with Dynamic Type.
 enum WidgetType {
-  /// Oswald Bold (`PosterText`): the verdict headline, in capitals.
-  static func poster(_ size: CGFloat) -> Font { .custom("Oswald-Bold", fixedSize: size) }
-  /// Oswald Regular (`PosterLightText`): big numbers.
-  static func posterLight(_ size: CGFloat) -> Font { .custom("Oswald-Regular", fixedSize: size) }
+  /// NationalPark ExtraBold (`PosterText`): the verdict headline.
+  static func poster(_ size: CGFloat) -> Font { .custom("NationalPark-ExtraBold", fixedSize: size) }
+  /// NationalPark SemiBold (`PosterLightText`): big numbers.
+  static func posterLight(_ size: CGFloat) -> Font { .custom("NationalPark-SemiBold", fixedSize: size) }
   /// The system font for body text: the verdict's reason, sticker text.
   static func body(_ size: CGFloat) -> Font { .system(size: size) }
 }

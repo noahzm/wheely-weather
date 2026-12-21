@@ -7,7 +7,7 @@
     const isDark =
       preference === 'dark' ||
       (preference !== 'light' && globalThis.matchMedia('(prefers-color-scheme: dark)').matches);
-    const background = isDark ? '#000000' : '#F4F4F6';
+    const background = isDark ? '#151513' : '#F9F5EB';
     const root = globalThis.document.documentElement;
     root.style.setProperty('--wheely-background', background);
     root.style.colorScheme = isDark ? 'dark' : 'light';

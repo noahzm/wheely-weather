@@ -1,6 +1,5 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
-import Svg, { Defs, Pattern, Polygon, Rect } from 'react-native-svg';
 import { AlertTriangle, ChevronDown, Thermometer, type IconComponent } from './icons';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
@@ -23,7 +22,7 @@ import {
 function makeStyles(c: WheelyPalette) {
   return StyleSheet.create({
     alertStack: { gap: Spacing.three },
-    alertCard: { padding: 0 },
+    alertCard: { padding: 1 },
     alertBody: {
       flexDirection: 'row',
       gap: Spacing.three,
@@ -99,30 +98,9 @@ function useStyles() {
 
 function HazardStripe({ extreme }: Readonly<{ extreme?: boolean }>) {
   const c = useWheelyColors();
-  const patternId = useId();
-  const stripe = extreme ? c.error : c.warning;
-  return (
-    <>
-      <View>
-        <Svg width="100%" height={10}>
-          <Defs>
-            <Pattern id={patternId} patternUnits="userSpaceOnUse" width={20} height={20}>
-              <Rect width={20} height={20} fill={stripe} />
-              <Polygon points="0,0 10,0 20,10 20,20" fill={c.ink} />
-              <Polygon points="0,10 0,20 10,20" fill={c.ink} />
-            </Pattern>
-          </Defs>
-          <Rect width="100%" height={10} fill={`url(#${patternId})`} />
-        </Svg>
-      </View>
-      <View style={{ height: 1, backgroundColor: withAlpha(c.ink, 0.14) }} />
-    </>
-  );
+  return <View style={{ height: 6, backgroundColor: extreme ? c.error : c.warning }} />;
 }
 
-// Non-primary alerts (i.e. every alert after the single most-severe one in a
-// stack) get a plain color bar instead of the full diagonal hazard tape, so a
-// stack of alerts doesn't read as multiple identical warnings.
 function SolidAccentBar({ extreme }: Readonly<{ extreme?: boolean }>) {
   const c = useWheelyColors();
   return <View style={{ height: 4, backgroundColor: extreme ? c.error : c.warning }} />;

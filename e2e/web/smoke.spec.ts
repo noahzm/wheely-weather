@@ -106,6 +106,13 @@ test('place search requires submission and supports keyboard, button and retries
   await page.goto('/?mock=ride');
   await page.getByRole('tab', { name: 'Search', exact: true }).click();
   const field = page.getByRole('textbox', { name: 'Search for a location' });
+  const submit = page.getByRole('button', { name: 'Search places', exact: true });
+  await expect(submit).toBeDisabled();
+  await field.fill('Bo');
+  await expect(submit).toBeEnabled();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(field).toBeFocused();
+  await expect(submit).toBeDisabled();
   await field.fill('Boston');
   await expect(page.getByText('Press Search to find a place.')).toBeVisible();
   // Exceed the previous 300 ms debounce to catch accidental autocomplete.
@@ -121,7 +128,6 @@ test('place search requires submission and supports keyboard, button and retries
   await expect(page.getByText('Press Search to find a place.')).toBeVisible();
   await page.clock.runFor(500);
   expect(searches).toBe(1);
-  const submit = page.getByRole('button', { name: 'Search places', exact: true });
   await submit.click();
   await expect(
     page.getByRole('button', { name: 'Boston, Massachusetts', exact: true }),
@@ -168,6 +174,7 @@ test('hourly shortcuts return to now and the recommended ride', async ({ page })
   await expect(best).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('heading', { name: 'Today’s kit' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'At 2 PM' })).toBeVisible();
+  await expect(page.getByText('Best ride · 2 PM–5 PM', { exact: true })).toBeVisible();
   const bestValue = await chart.getAttribute('aria-valuetext');
   expect(bestValue).toBeTruthy();
   await now.click();
@@ -264,4 +271,41 @@ test('unknown routes render the custom not-found screen and recover cleanly with
   await page.getByRole('button', { name: 'Back to forecast', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   expect(cspViolations).toEqual([]);
+});
+
+test('the rider pauses offscreen and responds to live reduced-motion changes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?mock=ride');
+  const rider = page.getByTestId('riso-rider');
+  // Four columns of 336px frames. Native ships a 3x version of this sheet.
+  await expect(rider.locator('img')).toHaveJSProperty('naturalWidth', 1344);
+  const moving = async () => {
+    const start = await rider.getAttribute('style');
+    await expect.poll(() => rider.getAttribute('style')).not.toBe(start);
+  };
+  const still = async () => {
+    // Sample more than three frame intervals after the visibility change.
+    await expect
+      .poll(() =>
+        rider.evaluate(async (element) => {
+          const start = element.style.transform;
+          await new Promise((resolve) => setTimeout(resolve, 420));
+          return element.style.transform === start;
+        }),
+      )
+      .toBe(true);
+  };
+  await moving();
+  await page.evaluate(() => {
+    window.scrollTo(0, document.body.scrollHeight);
+  });
+  await still();
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await moving();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await still();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await moving();
 });

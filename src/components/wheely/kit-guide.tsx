@@ -28,7 +28,7 @@ import {
   Fonts,
   FontWeightSemibold,
   LabelText,
-  PosterLightText,
+  FontWeightBold,
   Radius,
   Spacing,
   Type,
@@ -48,7 +48,7 @@ const TIMELINE_LABEL_WIDTH = 56;
 const DOT_BOX = 14;
 // Center of the dots: the time label's line, the gap, then half a dot box.
 const TIMELINE_LINE_TOP = Type.micro.lineHeight + Spacing.one + 2 + DOT_BOX / 2 - 1;
-const ICON_SIZE = 28;
+const ICON_SIZE = 36;
 // Wide enough for "Before you go" to wrap as two words.
 const ZONE_LABEL_WIDTH = 62;
 
@@ -148,7 +148,8 @@ function makeHeaderStyles(c: WheelyPalette) {
       minHeight: 24,
       textAlign: 'center',
       color: c.ink,
-      ...PosterLightText,
+      fontFamily: Fonts.bold,
+      fontWeight: FontWeightBold,
       fontSize: 20,
       lineHeight: 24,
     },
@@ -189,14 +190,13 @@ function makeRowStyles(c: WheelyPalette) {
     },
     itemRow: {
       flexDirection: 'row',
-      alignItems: 'flex-start',
+      alignItems: 'center',
       gap: Spacing.two + Spacing.half,
     },
     itemText: {
       flex: 1,
       minWidth: 0,
       gap: Spacing.one,
-      paddingTop: Spacing.half + 1,
     },
     itemLabel: {
       color: c.ink,
