@@ -1,7 +1,13 @@
-import { HEAT_INDEX_HAZARD, THRESHOLDS, type Thresholds } from './constants';
-import { getVerdictLabel, STATUS_MESSAGES as MSG } from './copy';
+import { CONDITION_DISPLAY, HEAT_INDEX_HAZARD, THRESHOLDS, type Thresholds } from './constants';
+import {
+  formatIssuesAsSentence,
+  getVerdictLabel,
+  lowerFirst,
+  STATUS_MESSAGES as MSG,
+} from './copy';
 import { selectRideHours, type RideHours } from './gear';
 import { describeNow, getMessage } from './ride-factors';
+import { isDarkHour } from './ride-window';
 import {
   calculateRideScore,
   conditionToStatus,
@@ -21,7 +27,7 @@ import {
   type Sky,
 } from './weather-codes';
 
-import { formatHourSpan, fullHourLabel } from '../utils/timeFormat';
+import { formatHourSpan, fullDayName, fullHourLabel } from '../utils/timeFormat';
 import type { TempUnit } from '../utils/temperature';
 
 import type { Condition, DailyWeather, RideStatus, VerdictMessage, Weather } from '@/types/weather';
@@ -53,6 +59,8 @@ export interface RideVerdict {
    * waiting, when it's the current sky so the icon matches the view outside.
    */
   weatherCode: number | null;
+  /** The current hour's rating, or null after dark, when "good now" would mislead. */
+  nowCondition: Condition | null;
 }
 
 type DayWithWindow = DailyWeather & { rideWindow: NonNullable<DailyWeather['rideWindow']> };
@@ -174,8 +182,11 @@ export function getRideVerdict(
   if (hasWindow(today)) target = today;
   else if (hasWindow(tomorrow)) target = tomorrow;
 
+  const nowRating = getCurrentCondition(weather, thresholds);
+  const nowCondition = isDarkHour(weather.hourly[0]?.hour, weather.daylight) ? null : nowRating;
+
   if (!target) {
-    const condition = getCurrentCondition(weather, thresholds);
+    const condition = nowRating;
     const status = conditionToStatus(condition);
     return {
       status,
@@ -186,6 +197,7 @@ export function getRideVerdict(
       window: null,
       rated: weather,
       weatherCode: weather.weatherCode,
+      nowCondition,
     };
   }
 
@@ -202,7 +214,7 @@ export function getRideVerdict(
   const status = conditionToStatus(condition);
   // A good later window while it's pouring now reads as "go ride" to anyone
   // looking out the window, so the verdict says to wait and names why.
-  const nowStatus = conditionToStatus(getCurrentCondition(weather, thresholds));
+  const nowStatus = conditionToStatus(nowRating);
   if (when === 'later' && status !== 'no' && nowStatus === 'no') {
     when = 'wait';
   }
@@ -229,7 +241,66 @@ export function getRideVerdict(
     window,
     rated,
     weatherCode: when === 'wait' ? weather.weatherCode : rated.weatherCode,
+    nowCondition,
   };
+}
+
+/** The home card's sentence, in the pieces it's lettered in. */
+export interface VerdictDetail {
+  /** What's wrong outside, while waiting: "Right now: rain expected (95%)." */
+  now: string | null;
+  /** The hours `text` describes: "2 PM–5 PM", "Good now, best 2 PM–5 PM". */
+  time: string | null;
+  /** The conditions on a ride day, else what's wrong. */
+  text: string;
+}
+
+/** Which hours the verdict's conditions belong to; null when it recommends none. */
+function verdictTime({ when, window, status, condition, nowCondition }: RideVerdict) {
+  if (!window) return null;
+  const range = windowRange(window);
+  if (status === 'no') {
+    // Same rule as `windowTiming`: a window rated bad isn't named.
+    return condition === 'bad' || when === 'now' ? null : MSG.LEAST_BAD_WINDOW(range);
+  }
+  if (when === 'now') return MSG.NOW_TILL(fullHourLabel(window.endHour));
+  if (when === 'later' && nowCondition) {
+    return MSG.NOW_BUT_BEST(CONDITION_DISPLAY[nowCondition], range);
+  }
+  return range;
+}
+
+/**
+ * The home card's detail line. It leads with the hours it describes: under
+ * "52° Portland", a bare "66°F, mostly clear" read as the weather outside.
+ */
+export function getVerdictDetail(verdict: RideVerdict): VerdictDetail {
+  const { status, message } = verdict;
+  // With no single issue to name (a thunderstorm, say), the lead is a full
+  // sentence ("Thunderstorms expected. Stay off the road.") and says why.
+  const text =
+    status === 'yes' ? message.lead : formatIssuesAsSentence(message.issues) || message.lead;
+  const time = verdictTime(verdict);
+  return {
+    now: message.now ? MSG.RIGHT_NOW(lowerFirst(message.now)) : null,
+    time,
+    text: time ? lowerFirst(text) : text,
+  };
+}
+
+/** The first day after the rated one that's worth a ride: "Next good ride: Saturday, 8 AM–11 AM". */
+export function getNextGoodRide(
+  daily: readonly DailyWeather[],
+  { status, when }: Pick<RideVerdict, 'status' | 'when'>,
+): string | null {
+  if (status !== 'no') return null;
+  const ratedIdx = when === 'tomorrow' ? 1 : 0;
+  for (const [index, day] of daily.entries()) {
+    if (index <= ratedIdx || !hasWindow(day) || conditionToStatus(day.condition) !== 'yes')
+      continue;
+    return MSG.NEXT_GOOD_RIDE(fullDayName(day.date, index), windowRange(day.rideWindow));
+  }
+  return null;
 }
 
 /** The verdict's headline; in the wait state it names when to head out ("Coffee till 2 PM"). */
@@ -285,9 +356,16 @@ export function getRideKitTitle(
   return MSG.KIT_TODAY;
 }
 
+/** How many midnights lie between now and a picked window's start. */
+function daysFromNow({ hourly }: Weather, { startIndex = 0 }: RideHours): number {
+  const upTo = hourly.slice(0, startIndex + 1);
+  return upTo.filter((hour, i) => i > 0 && hour.hour < (upTo[i - 1]?.hour ?? 0)).length;
+}
+
 /**
  * Heading for a rider-selected window in the hourly chart: names the chosen
- * start hour so scrubbing the chart visibly updates the kit heading.
+ * start hour, or its day past today ("Tomorrow’s kit"), so scrubbing the chart
+ * visibly updates the kit heading.
  */
 export function getCustomKitTitle(
   weather: Weather,
@@ -295,9 +373,12 @@ export function getCustomKitTitle(
   defaultWindowHours?: number,
 ): string {
   const hours = selectRideHours(weather, rideHours, defaultWindowHours);
-  const startLabel = fullHourLabel(rideHours.startHour);
-  if (hours.some((h) => conditionToStatus(h.condition) === 'no')) {
-    return MSG.KIT_ANYWAY_AT(startLabel);
+  const noGo = hours.some((h) => conditionToStatus(h.condition) === 'no');
+  const daysOut = daysFromNow(weather, rideHours);
+  if (daysOut > 0) {
+    const day = fullDayName(weather.daily[daysOut]?.date ?? '', daysOut);
+    return noGo ? MSG.KIT_ANYWAY_ON(day) : MSG.KIT_FOR_DAY(day);
   }
-  return MSG.KIT_FOR_HOUR(startLabel);
+  const startLabel = fullHourLabel(rideHours.startHour);
+  return noGo ? MSG.KIT_ANYWAY_AT(startLabel) : MSG.KIT_FOR_HOUR(startLabel);
 }

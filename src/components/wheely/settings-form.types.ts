@@ -16,6 +16,9 @@ export {
   type RideDuration,
 } from '@/types/settings';
 
+/** The published policy (public/privacy.html); App Review 5.1.1 wants it linked in the app. */
+export const PRIVACY_POLICY_URL = 'https://wheelyweather.app/privacy';
+
 export interface SettingsFormProps {
   appearance: Appearance;
   onAppearanceChange: (value: Appearance) => void;

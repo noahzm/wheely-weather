@@ -4,6 +4,7 @@ import {
   CURRENT_PILL_ID,
   buildSections,
   homeAccessibilityLabel,
+  houseNoteSection,
   isActive,
   isHome,
   isPinned,
@@ -222,5 +223,18 @@ describe('buildSections', () => {
   it('still excludes pinned entries from Recent', () => {
     const sections = buildSections(false, [], [AUSTIN], [AUSTIN, DENVER], null);
     expect(sections.find((s) => s.id === 'recent')?.data).toEqual([DENVER]);
+  });
+});
+
+describe('houseNoteSection', () => {
+  it('explains the house once, under the first list that shows it', () => {
+    expect(houseNoteSection(buildSections(false, [], [AUSTIN], [DENVER], PORTLAND))).toBe('home');
+    expect(houseNoteSection(buildSections(false, [], [AUSTIN], [DENVER], null))).toBe('pinned');
+    expect(houseNoteSection(buildSections(false, [], [], [DENVER], null))).toBe('recent');
+  });
+
+  it('says nothing when no list has one', () => {
+    expect(houseNoteSection(buildSections(false, [], [], [], null))).toBeNull();
+    expect(houseNoteSection(buildSections(true, [AUSTIN], [], [], PORTLAND))).toBeNull();
   });
 });

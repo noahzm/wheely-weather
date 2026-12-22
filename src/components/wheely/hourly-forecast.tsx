@@ -4,7 +4,6 @@ import Animated, { FadeIn, type SharedValue } from 'react-native-reanimated';
 import { ThemedText } from '@/components/themed-text';
 import { CONDITION_DISPLAY } from '@/domain';
 import { useWheelyColors } from '@/hooks/use-theme';
-import { useTemperatureDisplay } from '@/hooks/use-temperature-display';
 import {
   Fonts,
   FontWeightBold,
@@ -16,10 +15,13 @@ import {
   TabularNumbers,
 } from '@/constants/theme';
 import type { Thresholds } from '@/domain/constants';
-import type { DailyWeather } from '@/types/weather';
+import { getWeatherDescription } from '@/domain/weather-codes';
+import { weatherAtChartHour } from '@/hooks/use-home-state';
+import type { Weather } from '@/types/weather';
 import { AnimatedConditionChip, ConditionChipWidthProbe } from './animated-condition-chip';
 import { HourlyShortcutButtons } from './hourly-shortcut-buttons';
 import { BrutalCard, CardInnerRadius, HapticPressable, asCondition } from './primitives';
+import { RideSpecs, useRideSpecsState } from './ride-specs';
 import {
   HourlyChartEdgeFades,
   HourlyChartGraphic,
@@ -63,6 +65,8 @@ function makeStyles(c: WheelyPalette) {
       gap: Spacing.two,
       paddingHorizontal: Spacing.three,
       paddingTop: Spacing.three - Spacing.one,
+      // Holds the row's height when the shortcut buttons come and go.
+      minHeight: 56,
       paddingBottom: Spacing.two,
     },
     hourlyBody: {
@@ -213,12 +217,9 @@ function HourlyReasonFooter({
   };
 }>) {
   const { styles } = useStyles();
-  const { formatWind } = useTemperatureDisplay();
-
-  const detailText =
-    selectedReason == null
-      ? preventOrphans(`${formatWind(selected.windSpeed)} wind`)
-      : preventOrphans(selectedReason);
+  // What limits the hour, else its sky; the numbers are in the rows below.
+  const sky = selected.weatherCode == null ? '' : getWeatherDescription(selected.weatherCode);
+  const detailText = preventOrphans(selectedReason ?? sky);
   return (
     <View style={styles.conditionSummary}>
       <AnimatedConditionChip condition={asCondition(condition)} chartScroll={chartScroll} large>
@@ -243,8 +244,9 @@ function HourlyForecastBody({
   openingIdx,
   bestRideIdx,
   thresholds,
-  daily,
+  weather,
   windowBand,
+  specsState,
   onSelectHour,
 }: Readonly<{
   data: ChartHour[];
@@ -253,8 +255,9 @@ function HourlyForecastBody({
   openingIdx: number;
   bestRideIdx: number | null;
   thresholds: Thresholds;
-  daily: readonly DailyWeather[];
+  weather: Weather;
   windowBand: WindowBand;
+  specsState: ReturnType<typeof useRideSpecsState>;
   onSelectHour?: (hourlyIndex: number | null) => void;
 }>) {
   const { styles } = useStyles();
@@ -263,7 +266,7 @@ function HourlyForecastBody({
     data,
     { nowIdx, openingIdx, onSelectHour },
     thresholds,
-    daily,
+    weather.daily,
   );
   const maxIndex = Math.max(0, data.length - 1);
 
@@ -282,7 +285,6 @@ function HourlyForecastBody({
     maxIndex,
   });
 
-  const { format: formatTemp } = useTemperatureDisplay();
   return (
     <View style={styles.hourlyBody}>
       <View style={styles.shortcutRow}>
@@ -290,9 +292,7 @@ function HourlyForecastBody({
             shortcuts onto a second row, but only on some hours. */}
         <View style={styles.hourReadout}>
           <ThemedText style={styles.hourReadoutDay}>{chart.dayLabelText}</ThemedText>
-          <ThemedText style={styles.hourReadoutLead}>
-            {chart.hourLabelText} · {formatTemp(chart.selected.temperature)}
-          </ThemedText>
+          <ThemedText style={styles.hourReadoutLead}>{chart.hourLabelText}</ThemedText>
         </View>
         <HourlyShortcutButtons
           nowIdx={nowIdx}
@@ -315,6 +315,11 @@ function HourlyForecastBody({
         condition={chart.selected.condition}
         conditionLabel={chart.conditionLabel}
         chartScroll={chartScroll}
+      />
+      <RideSpecs
+        weather={weatherAtChartHour(weather, chart.selected, nowIdx)}
+        thresholds={thresholds}
+        state={specsState}
       />
     </View>
   );
@@ -632,14 +637,14 @@ function HourlyChartShell({
 
 export function HourlyForecast({
   chart,
-  daily,
+  weather,
   thresholds,
   selectionKey,
   onSelectHour,
 }: Readonly<{
   chart: ReturnType<typeof buildHourlyChart>;
-  /** Names the day of hours past tomorrow. */
-  daily: readonly DailyWeather[];
+  /** The live conditions for Now, and the days the hours fall on. */
+  weather: Weather;
   thresholds: Thresholds;
   selectionKey: string;
   /** Called with an index in `hourly` when scrubbed away from opening, or `null` at opening. */
@@ -647,6 +652,7 @@ export function HourlyForecast({
 }>) {
   const { styles } = useStyles();
   const { data, nowIdx, openingIdx, bestRideIdx, windowBand } = chart;
+  const specsState = useRideSpecsState();
 
   if (data.length === nowIdx) {
     return (
@@ -661,7 +667,7 @@ export function HourlyForecast({
     <View style={styles.hourlyWrap}>
       <BrutalCard style={styles.hourlyCard}>
         <View style={styles.hourlyClip}>
-          {/* Use the same reset key as the kit and specs so they recenter together. */}
+          {/* Use the same reset key as the kit so they recenter together. */}
           <HourlyForecastBody
             key={selectionKey}
             data={data}
@@ -669,8 +675,9 @@ export function HourlyForecast({
             openingIdx={openingIdx}
             bestRideIdx={bestRideIdx}
             thresholds={thresholds}
-            daily={daily}
+            weather={weather}
             windowBand={windowBand}
+            specsState={specsState}
             onSelectHour={onSelectHour}
           />
         </View>

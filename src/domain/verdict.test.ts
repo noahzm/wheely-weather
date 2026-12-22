@@ -3,13 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { resolveThresholds } from './acclimatization';
 import { THRESHOLDS } from './constants';
 import { getDailyCondition, getOverallStatus } from './scoring';
-import { formatVerdictDetail } from './copy';
+import { STATUS_MESSAGES } from './copy';
 import {
   getCustomKitTitle,
   getHourScene,
+  getNextGoodRide,
   getRideKitTitle,
   getRideVerdict,
   getRideVerdictLabel,
+  getVerdictDetail,
+  type RideVerdict,
 } from './verdict';
 
 import type { Condition, DailyWeather, HourlyWeather, Weather } from '@/types/weather';
@@ -123,9 +126,11 @@ describe('getRideVerdict', () => {
     const weather = rainyMorning([day({}, window(14, 17)), day({}, window(9, 12))]);
     const verdict = getRideVerdict(weather, THRESHOLDS);
     expect(verdict.message.now).toBe('Rain expected (95%)');
-    expect(formatVerdictDetail(verdict.status, verdict.message)).toBe(
-      'Right now: rain expected (95%). Then 68°F, mostly clear, and the wind is behaving.',
-    );
+    expect(getVerdictDetail(verdict)).toEqual({
+      now: 'Right now: rain expected (95%).',
+      time: '2 PM–5 PM',
+      text: '68°F, mostly clear, and the wind is behaving.',
+    });
     expect(getRideVerdictLabel(verdict, 'Raleigh')).toMatch(/2 PM$/);
   });
 
@@ -372,8 +377,76 @@ describe('getRideKitTitle', () => {
   });
 });
 
+describe('getVerdictDetail', () => {
+  const verdict = (overrides: Partial<RideVerdict>): RideVerdict => ({
+    ...getRideVerdict(rainyMorning([day({}, window(14, 17))]), THRESHOLDS),
+    message: { lead: '68°F, clear.', issues: [], timing: null },
+    when: 'later',
+    nowCondition: 'good',
+    ...overrides,
+  });
+
+  it('leads with the hours the conditions belong to', () => {
+    expect(getVerdictDetail(verdict({ when: 'now' })).time).toBe('Now till 5 PM');
+    expect(getVerdictDetail(verdict({ when: 'tomorrow' })).time).toBe('2 PM–5 PM');
+  });
+
+  it('says how it is now when the best hours are later', () => {
+    expect(getVerdictDetail(verdict({})).time).toBe('Good now, best 2 PM–5 PM');
+    expect(getVerdictDetail(verdict({ nowCondition: null })).time).toBe('2 PM–5 PM');
+  });
+
+  it('names a poor window as the least bad, and never a bad one', () => {
+    const message = { lead: 'Not great.', issues: ['Very windy'], timing: null };
+    const poor = verdict({ status: 'no', condition: 'poor', message });
+    expect(getVerdictDetail(poor)).toEqual({
+      now: null,
+      time: 'Least bad 2 PM–5 PM',
+      text: 'very windy.',
+    });
+    expect(getVerdictDetail({ ...poor, condition: 'bad' })).toEqual({
+      now: null,
+      time: null,
+      text: 'Very windy.',
+    });
+  });
+
+  it('falls back to the lead when there is no single issue to name', () => {
+    const message = { lead: STATUS_MESSAGES.THUNDERSTORM, issues: [], timing: null };
+    expect(getVerdictDetail(verdict({ status: 'no', window: null, message })).text).toBe(
+      STATUS_MESSAGES.THUNDERSTORM,
+    );
+  });
+});
+
+describe('getNextGoodRide', () => {
+  // Wednesday to Saturday, on the device's own clock as the forecast parser builds them.
+  const date = (n: number) => new Date(2026, 8, n, 12);
+  const wet = (n: number) => day({ date: date(n), condition: 'bad' }, window(9, 12));
+  const daily = [wet(23), wet(24), wet(25), day({ date: date(26) }, window(8, 11))];
+
+  it('names the first good day after the rated one', () => {
+    expect(getNextGoodRide(daily, { status: 'no', when: 'later' })).toBe(
+      'Next good ride: Saturday, 8 AM–11 AM',
+    );
+  });
+
+  it('skips the day already rated', () => {
+    const tomorrowGood = [wet(23), day({ date: date(24) }, window(8, 11)), wet(25)];
+    expect(getNextGoodRide(tomorrowGood, { status: 'no', when: 'later' })).toBe(
+      'Next good ride: tomorrow, 8 AM–11 AM',
+    );
+    expect(getNextGoodRide(tomorrowGood, { status: 'no', when: 'tomorrow' })).toBeNull();
+  });
+
+  it('stays quiet on a rideable day or with nothing good ahead', () => {
+    expect(getNextGoodRide(daily, { status: 'yes', when: 'later' })).toBeNull();
+    expect(getNextGoodRide(daily.slice(0, 3), { status: 'no', when: 'later' })).toBeNull();
+  });
+});
+
 describe('getCustomKitTitle', () => {
-  it('names the selected start hour or warns on no-go slices', () => {
+  it('names the selected start hour, or its day past today, and warns on no-go slices', () => {
     const weather: Weather = {
       temperature: 65,
       feelsLike: 65,
@@ -407,7 +480,15 @@ describe('getCustomKitTitle', () => {
     );
     expect(
       getCustomKitTitle(weather, { startHour: 0, endHour: 3, tomorrow: true, startIndex: 6 }, 3),
-    ).toBe('Kit for 12 AM');
+    ).toBe('Tomorrow’s kit');
+    const wetTomorrow = { ...weather, hourly: weather.hourly.with(-3, hour(0, 'bad')) };
+    expect(
+      getCustomKitTitle(
+        wetTomorrow,
+        { startHour: 0, endHour: 3, tomorrow: true, startIndex: 6 },
+        3,
+      ),
+    ).toBe('If you go tomorrow');
   });
 });
 

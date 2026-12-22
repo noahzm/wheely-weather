@@ -47,14 +47,7 @@ import {
 import { withAlpha } from '@/utils/colors';
 import type { Condition, Weather } from '@/types/weather';
 import { AnimatedExpand, useExpandAnimation } from './animated-expand';
-import {
-  BrutalCard,
-  CardInnerRadius,
-  ConditionPill,
-  asCondition,
-  HapticPressable,
-  PlatformIcon,
-} from './primitives';
+import { ConditionPill, asCondition, HapticPressable, PlatformIcon } from './primitives';
 
 interface RideSpecMetric {
   Icon: IconComponent;
@@ -70,7 +63,8 @@ interface RideSpecMetric {
 // The verdict and hourly drawer name gusts when they set the rating, so the
 // Wind cell surfaces them too — otherwise a gust-driven rating has no number
 // here to explain itself. Gusts only appear when they exceed the sustained
-// reading (rounded, so "8 mph" never pairs with "gusts 8 mph").
+// reading (rounded, so "8 mph" never pairs with "gusts 8 mph"), on their own
+// line: the cell is too narrow for "SW · gusts 11", which broke after the dot.
 function windQualifier(weather: Weather, formatWind: (mph: number) => string): string | null {
   const parts: string[] = [];
   if (weather.windDirection != null) {
@@ -80,7 +74,7 @@ function windQualifier(weather: Weather, formatWind: (mph: number) => string): s
     const gustNum = formatWind(weather.windGust).split(' ')[0] ?? '';
     parts.push(`gusts\u00A0${gustNum}`);
   }
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return parts.length > 0 ? parts.join('\n') : null;
 }
 
 const HOLDS_RIDE_BACK: ReadonlySet<Condition> = new Set(['marginal', 'poor', 'bad']);
@@ -167,14 +161,7 @@ function rideSpecMetrics(
 
 function makeStyles(c: WheelyPalette) {
   return StyleSheet.create({
-    metricsPanel: {
-      padding: 0,
-      gap: 0,
-    },
-    metricsClip: {
-      borderRadius: CardInnerRadius,
-      overflow: 'hidden',
-    },
+    metricsPanel: { borderTopWidth: 1, borderColor: c.divider },
     rowContainer: {
       width: '100%',
     },
@@ -318,7 +305,12 @@ function MetricCell({
   // the problems stand out (the spoken label still names every rating).
   const showChip = rating != null && HOLDS_RIDE_BACK.has(rating);
   const hasFooter = !!qualifier || showChip;
-  const cellA11yLabel = [`${label}: ${value}`, qualifier, conditionText, 'Tap for cycling guidance']
+  const cellA11yLabel = [
+    `${label}: ${value}`,
+    qualifier?.replaceAll('\n', ', '),
+    conditionText,
+    'Tap for cycling guidance',
+  ]
     .filter(Boolean)
     .join(', ');
 
@@ -482,15 +474,30 @@ function MetricRow({
   );
 }
 
+/**
+ * What's open in the specs. Kept by the card around them, whose body remounts
+ * when the forecast rolls into a new hour, so that doesn't shut a drawer.
+ */
+export function useRideSpecsState() {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
+  return { moreOpen, setMoreOpen, selectedLabel, setSelectedLabel };
+}
+
+/** The picked hour's numbers, laid out as the last rows of the hourly card. */
 export function RideSpecs({
   weather,
   thresholds = THRESHOLDS,
-}: Readonly<{ weather: Weather; thresholds?: typeof THRESHOLDS }>) {
+  state,
+}: Readonly<{
+  weather: Weather;
+  thresholds?: typeof THRESHOLDS;
+  state: ReturnType<typeof useRideSpecsState>;
+}>) {
   const { c, styles, columns, daylightColumns, primaryColumns } = useStyles();
   const { format: formatTemp, formatWind, unit } = useTemperatureDisplay();
-  const [moreOpen, setMoreOpen] = useState(false);
+  const { moreOpen, setMoreOpen, selectedLabel, setSelectedLabel } = state;
   const moreProgress = useExpandAnimation(moreOpen);
-  const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
   const metrics = rideSpecMetrics(weather, thresholds, formatTemp, formatWind);
   // The tip quotes the same thresholds the cells are rated with, in the rider's unit.
   const explainer = selectedLabel ? getMetricExplainer(selectedLabel, { thresholds, unit }) : null;
@@ -518,72 +525,70 @@ export function RideSpecs({
   };
 
   return (
-    <BrutalCard style={styles.metricsPanel}>
-      <View style={styles.metricsClip}>
-        {primaryRows.map((rowMetrics, rowIndex) => (
-          <MetricRow
-            key={`primary-${rowIndex}`}
-            rowMetrics={rowMetrics}
-            compact
-            rowIndex={rowIndex}
-            totalRows={primaryRows.length}
-            selectedLabel={selectedLabel}
-            onSelectMetric={handleSelectMetric}
-            explainer={explainer}
-            styles={styles}
-            c={c}
-          />
-        ))}
-        <HapticPressable
-          accessibilityRole="button"
-          accessibilityLabel={moreOpen ? 'Fewer weather details' : 'More weather details'}
-          accessibilityState={{ expanded: moreOpen }}
-          accessibilityHint={concerns || 'Air quality, dewpoint, UV index, sunrise and sunset'}
-          onPress={() => {
-            setMoreOpen(!moreOpen);
-            if (moreOpen && metrics.slice(3).some((metric) => metric.label === selectedLabel)) {
-              setSelectedLabel(null);
-            }
-          }}
-          style={({ pressed }) => [
-            styles.disclosure,
-            pressed && { backgroundColor: withAlpha(c.ink, 0.06) },
-          ]}
-        >
-          <View style={styles.disclosureText}>
-            <ThemedText style={styles.muted}>
-              {moreOpen ? 'Fewer weather details' : 'More weather details'}
-            </ThemedText>
-            <ThemedText style={styles.muted}>
-              {concerns || 'Tap any metric for rider tips'}
-            </ThemedText>
-          </View>
-          <PlatformIcon
-            icon={ChevronDown}
-            sf="chevron.down"
-            size={14}
-            color={c.mutedInk}
-            style={moreOpen ? { transform: [{ rotate: '180deg' }] } : undefined}
-          />
-        </HapticPressable>
-        <AnimatedExpand open={moreOpen} openProgress={moreProgress}>
-          <View style={styles.moreMetrics}>
-            {rows.map((rowMetrics, rowIndex) => (
-              <MetricRow
-                key={`secondary-${rowIndex}`}
-                rowMetrics={rowMetrics}
-                rowIndex={rowIndex}
-                totalRows={rows.length}
-                selectedLabel={selectedLabel}
-                onSelectMetric={handleSelectMetric}
-                explainer={explainer}
-                styles={styles}
-                c={c}
-              />
-            ))}
-          </View>
-        </AnimatedExpand>
-      </View>
-    </BrutalCard>
+    <View style={styles.metricsPanel}>
+      {primaryRows.map((rowMetrics, rowIndex) => (
+        <MetricRow
+          key={`primary-${rowIndex}`}
+          rowMetrics={rowMetrics}
+          compact
+          rowIndex={rowIndex}
+          totalRows={primaryRows.length}
+          selectedLabel={selectedLabel}
+          onSelectMetric={handleSelectMetric}
+          explainer={explainer}
+          styles={styles}
+          c={c}
+        />
+      ))}
+      <HapticPressable
+        accessibilityRole="button"
+        accessibilityLabel={moreOpen ? 'Fewer weather details' : 'More weather details'}
+        accessibilityState={{ expanded: moreOpen }}
+        accessibilityHint={concerns || 'Air quality, dewpoint, UV index, sunrise and sunset'}
+        onPress={() => {
+          setMoreOpen(!moreOpen);
+          if (moreOpen && metrics.slice(3).some((metric) => metric.label === selectedLabel)) {
+            setSelectedLabel(null);
+          }
+        }}
+        style={({ pressed }) => [
+          styles.disclosure,
+          pressed && { backgroundColor: withAlpha(c.ink, 0.06) },
+        ]}
+      >
+        <View style={styles.disclosureText}>
+          <ThemedText style={styles.muted}>
+            {moreOpen ? 'Fewer weather details' : 'More weather details'}
+          </ThemedText>
+          <ThemedText style={styles.muted}>
+            {concerns || 'Tap any metric for rider tips'}
+          </ThemedText>
+        </View>
+        <PlatformIcon
+          icon={ChevronDown}
+          sf="chevron.down"
+          size={14}
+          color={c.mutedInk}
+          style={moreOpen ? { transform: [{ rotate: '180deg' }] } : undefined}
+        />
+      </HapticPressable>
+      <AnimatedExpand open={moreOpen} openProgress={moreProgress}>
+        <View style={styles.moreMetrics}>
+          {rows.map((rowMetrics, rowIndex) => (
+            <MetricRow
+              key={`secondary-${rowIndex}`}
+              rowMetrics={rowMetrics}
+              rowIndex={rowIndex}
+              totalRows={rows.length}
+              selectedLabel={selectedLabel}
+              onSelectMetric={handleSelectMetric}
+              explainer={explainer}
+              styles={styles}
+              c={c}
+            />
+          ))}
+        </View>
+      </AnimatedExpand>
+    </View>
   );
 }

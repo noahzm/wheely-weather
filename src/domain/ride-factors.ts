@@ -50,7 +50,7 @@ import type {
  * describe the same metric with the same words.
  */
 // The verdict names at most this many issues: the worst ones, which decide it.
-// The rest stay in the "Right now" card and the hourly chart.
+// The rest stay in the hourly card.
 const MAX_MESSAGE_ISSUES = 3;
 
 const collectMessageIssues = (

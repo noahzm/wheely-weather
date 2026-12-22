@@ -10,6 +10,7 @@ import { DAYLIGHT_MESSAGES } from '@/domain/copy';
 import { dayLabel, getBestDayInfo, formatPercent } from '@/utils';
 import {
   formatDayRowNote,
+  formatDayWindow,
   getDayConditionReason,
   getDayRowNote,
   isFillerDayReason,
@@ -239,18 +240,20 @@ function DayKitColumn({
 
 /**
  * A day's details, opened from its row: why it rates as it does, the ride
- * window's numbers side by side, and what to wear and bring. The window's
- * time is already in the row's note, so it isn't repeated here.
+ * window's numbers side by side, and what to wear and bring. It names the
+ * window too, except on the best day, whose row already does.
  */
 function DayRowDetail({
   day,
   isExpanded,
+  windowText,
   bestRationale,
   tempUnit,
   thresholds,
 }: Readonly<{
   day: DailyWeather;
   isExpanded: boolean;
+  windowText: string | null;
   bestRationale: string | null;
   tempUnit: 'fahrenheit' | 'celsius';
   thresholds: Thresholds;
@@ -263,6 +266,7 @@ function DayRowDetail({
   const dayReason = getDayConditionReason(day, tempUnit, thresholds);
   // A plain reason that names no cause ("Fair window") is left out; the numbers speak.
   const reasonText = bestRationale ?? (isFillerDayReason(dayReason) ? null : dayReason);
+  const heading = [reasonText, windowText].filter((part) => part != null).join(' · ');
   const noRideToday =
     day.rideWindowUnavailable === true || day.condition === 'poor' || day.condition === 'bad';
   const gear = noRideToday ? null : getDayGearSuggestion(day, gearMode, thresholds);
@@ -290,9 +294,7 @@ function DayRowDetail({
   return (
     <AnimatedExpand open={isExpanded} openProgress={openProgress}>
       <View style={styles.drawer} accessibilityLiveRegion="polite">
-        {reasonText != null && (
-          <ThemedText style={styles.reason}>{preventOrphans(reasonText)}</ThemedText>
-        )}
+        {heading !== '' && <ThemedText style={styles.reason}>{preventOrphans(heading)}</ThemedText>}
         <View style={styles.stats}>
           {stats.map((stat, idx) => (
             <View key={stat.label} style={[styles.stat, idx > 0 && styles.statDivided]}>
@@ -370,7 +372,9 @@ function DayRow({
   const ratingLabel = dayDone ? DAYLIGHT_MESSAGES.DAY_DONE_A11Y : CONDITION_DISPLAY[condition];
   const note = getDayRowNote(day, tempUnit, thresholds);
   const noteText = formatDayRowNote(note, best);
-  const noteA11y = [best ? 'Best bet' : null, noteText].filter(Boolean).join(', ');
+  // The best day's note already names its window.
+  const windowText = best ? null : formatDayWindow(note);
+  const noteA11y = [best ? 'Best bet' : null, noteText, windowText].filter(Boolean).join(', ');
   const rowA11yLabel =
     `${dayLabel(day.date, index)}: high ${formatTemp(day.high)}, low ${formatTemp(day.low)}, ${ratingLabel}` +
     (noteA11y ? '. ' + noteA11y : '');
@@ -464,6 +468,7 @@ function DayRow({
       <DayRowDetail
         day={day}
         isExpanded={isExpanded}
+        windowText={windowText}
         bestRationale={best ? bestRationale : null}
         tempUnit={tempUnit}
         thresholds={thresholds}

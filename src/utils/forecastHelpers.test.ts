@@ -5,6 +5,7 @@ import {
   getBestDayInfo,
   getDayConditionReason,
   formatDayRowNote,
+  formatDayWindow,
   getDayRowNote,
   getHourConditionReasons,
   isGenericDayReason,
@@ -559,18 +560,26 @@ describe('getDayRowNote', () => {
 describe('formatDayRowNote', () => {
   const window = { startHour: 10, endHour: 13 };
 
-  it('pairs the reason with the best window', () => {
-    expect(formatDayRowNote({ reason: 'Breezy', window }, false)).toBe('Breezy · Best 10 AM–1 PM');
-    expect(formatDayRowNote({ reason: null, window }, false)).toBe('Best 10 AM–1 PM');
+  it('gives the reason alone on days other than the best', () => {
+    expect(formatDayRowNote({ reason: 'Breezy', window }, false)).toBe('Breezy');
+    expect(formatDayRowNote({ reason: null, window }, false)).toBeNull();
     expect(formatDayRowNote({ reason: 'Storm risk', window: null }, false)).toBe('Storm risk');
   });
 
-  it('drops "Best" from the window on the best day, which leads with its own label', () => {
+  it('adds the window on the best day', () => {
     expect(formatDayRowNote({ reason: 'Breezy', window }, true)).toBe('Breezy · 10 AM–1 PM');
   });
 
   it('is null with nothing to say', () => {
     expect(formatDayRowNote({ reason: null, window: null }, true)).toBeNull();
+  });
+});
+
+describe('formatDayWindow', () => {
+  it('names the window, when there is one', () => {
+    const window = { startHour: 10, endHour: 13 };
+    expect(formatDayWindow({ reason: 'Breezy', window })).toBe('Best 10 AM–1 PM');
+    expect(formatDayWindow({ reason: 'Breezy', window: null })).toBeNull();
   });
 });
 

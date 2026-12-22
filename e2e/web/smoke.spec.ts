@@ -38,7 +38,7 @@ test('ride settings update the forecast and persist across reloads', async ({ pa
   await expect(night).toBeChecked();
   await page.getByRole('radio', { name: '°C', exact: true }).click();
   await expect(page.getByRole('radio', { name: '°C', exact: true })).toBeChecked();
-  await page.getByRole('button', { name: 'Riding for: 3 hours', exact: true }).click();
+  await page.getByRole('button', { name: 'Ride length: 3 hours', exact: true }).click();
   await page.getByRole('radio', { name: '1 hour', exact: true }).click();
   await page.getByRole('tab', { name: 'Weather', exact: true }).click();
   await expect(
@@ -50,7 +50,9 @@ test('ride settings update the forecast and persist across reloads', async ({ pa
   await page.reload();
   await expect(night).toBeChecked();
   await expect(page.getByRole('radio', { name: '°C', exact: true })).toBeChecked();
-  await expect(page.getByRole('button', { name: 'Riding for: 1 hour', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Ride length: 1 hour', exact: true }),
+  ).toBeVisible();
 });
 
 test('Search can remove a recent place and remembers the removal', async ({ page }) => {
@@ -208,8 +210,8 @@ test('hourly shortcuts return to now and the recommended ride', async ({ page })
   const best = page.getByRole('button', { name: 'Best ride', exact: true });
   await expect(best).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('heading', { name: 'Today’s kit' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'At 2 PM' })).toBeVisible();
-  await expect(page.getByText('Best ride · 2 PM–5 PM', { exact: true })).toBeVisible();
+  await expect(chart).toHaveAttribute('aria-valuetext', /2 PM,/);
+  await expect(page.getByText(/2 PM–5 PM/).first()).toBeVisible();
   const bestValue = await chart.getAttribute('aria-valuetext');
   expect(bestValue).toBeTruthy();
   await now.click();
@@ -217,7 +219,6 @@ test('hourly shortcuts return to now and the recommended ride', async ({ page })
   await expect(chart).toHaveAttribute('aria-valuetext', /^Now, Bad/);
   await expect(page.getByRole('heading', { name: 'If you go at 11 AM' })).toBeVisible();
   await expect(page.getByText('Rain jacket', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Right now' })).toBeVisible();
   // The scene follows the picked hour: rain now, clear by the ride.
   await expect(page.getByTestId('verdict-scene-rain')).toHaveCount(1);
   await best.click();
@@ -225,14 +226,14 @@ test('hourly shortcuts return to now and the recommended ride', async ({ page })
   await expect(chart).toHaveAttribute('aria-valuetext', bestValue ?? '');
   await expect(page.getByTestId('verdict-scene-clear')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Today’s kit' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'At 2 PM' })).toBeVisible();
   await chart.focus();
   await chart.press('ArrowRight');
-  await expect(page.getByRole('heading', { name: 'At 3 PM' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Kit for 3 PM' })).toBeVisible();
   await chart.press('ArrowLeft');
-  await expect(page.getByRole('heading', { name: 'At 2 PM' })).toBeVisible();
+  await expect(chart).toHaveAttribute('aria-valuetext', bestValue ?? '');
   await page.goto('/?mock=rest');
-  await expect(page.getByRole('button', { name: 'Now', exact: true })).toBeVisible();
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Now,/);
+  await expect(now).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Best ride', exact: true })).toHaveCount(0);
 });
 
@@ -276,12 +277,10 @@ test('an hourly refresh resets the chart, kit and weather details together', asy
   const selectedHourX = await chart.evaluate((element) => element.clientWidth / 2 + 88);
   await chart.click({ position: { x: selectedHourX, y: 40 } });
   await expect(page.getByRole('heading', { name: 'Kit for 1 PM' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'At 1 PM' })).toBeVisible();
 
   await page.clock.fastForward('01:00:00');
   await expect(chart).toHaveAttribute('aria-valuetext', /^Now,/);
   await expect(page.getByRole('heading', { name: 'Today’s kit' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Right now' })).toBeVisible();
 });
 
 test('secondary current weather details expand accessibly and retain metric guidance', async ({

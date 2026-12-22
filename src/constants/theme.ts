@@ -281,7 +281,7 @@ export const LabelText = {
 } as const;
 
 /**
- * Lines numbers up in columns (week temperatures, Right now values) and keeps
+ * Lines numbers up in columns (week temperatures, hourly stats) and keeps
  * a readout from shifting width as its digits change while the chart scrubs.
  */
 export const TabularNumbers = { fontVariant: ['tabular-nums'] } as const;
@@ -301,7 +301,7 @@ export const Spacing = {
  * sits flush with the native Settings and Search screens. Every
  * on-screen fontSize/lineHeight pairs one of these — do not hardcode sizes in
  * component styles. Sizes rank by role: the verdict headline outranks section
- * titles, which outrank the Right now values beneath them.
+ * titles, which outrank the hourly stats beneath them.
  */
 export const Type = {
   /** stickers, hour ticks, compact chips, small-caps labels, list footers (iOS footnote) */
@@ -314,7 +314,7 @@ export const Type = {
   dayTitle: { fontSize: 18, lineHeight: 22 },
   /** display: section titles */
   heading: { fontSize: 22, lineHeight: 26 },
-  /** display: big numerics, the Right now values */
+  /** display: big numerics, the hourly stats */
   stat: { fontSize: 28, lineHeight: 34 },
   /** display: the verdict headline */
   headline: { fontSize: 36, lineHeight: 40 },

@@ -8,12 +8,14 @@ import { Check, House, Navigation, Pin, X } from './icons';
 import { ThemedText } from '@/components/themed-text';
 import { useWheelyColors } from '@/hooks/use-theme';
 import { Fonts, Radius, Spacing, Type, FontWeightSemibold } from '@/constants/theme';
+import { CLIMATE_MESSAGES } from '@/domain';
 import { withAlpha } from '@/utils/colors';
 
 import { HapticPressable, PlatformIcon, PressedOpacity } from './primitives';
 import { GROUPED_ROW_MIN_HEIGHT, useGroupedListStyles } from './grouped-list';
 import {
   homeAccessibilityLabel,
+  houseNoteSection,
   isActive,
   isHome,
   isPinned,
@@ -221,6 +223,7 @@ export function LocationSearchList({
 }: Readonly<LocationSearchListProps>) {
   const c = useWheelyColors();
   const listStyles = useGroupedListStyles();
+  const houseNoteId = houseNoteSection(sections);
   const reduceMotion = useReducedMotion();
   const entering = reduceMotion ? undefined : FadeIn.duration(200);
   const exiting = reduceMotion ? undefined : FadeOut.duration(150);
@@ -291,6 +294,11 @@ export function LocationSearchList({
                 accessibilityLiveRegion="polite"
               >
                 {deviceMessage}
+              </ThemedText>
+            )}
+            {section.id === houseNoteId && (
+              <ThemedText style={[styles.deviceMessage, { color: c.mutedInk }]}>
+                {CLIMATE_MESSAGES.HOUSE_NOTE}
               </ThemedText>
             )}
             {section.id === 'recent' && !!recentMessage && (

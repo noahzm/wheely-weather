@@ -4,6 +4,7 @@ import {
   formatCompactHourSpan,
   formatHourSpan,
   formatUpdatedAgo,
+  fullDayName,
   fullHourLabel,
 } from './timeFormat';
 
@@ -94,5 +95,15 @@ describe('formatAlertExpiry', () => {
     );
     expect(formatAlertExpiry('2026-12-21T23:09:00Z', undefined, now)).toMatch(/, \d+:09 [AP]M$/);
     expect(formatAlertExpiry('soon', newYork, now)).toBeNull();
+  });
+});
+
+describe('fullDayName', () => {
+  it('names near days by distance and the rest by weekday', () => {
+    const wednesday = (offset: number) => new Date(2026, 8, 23 + offset, 12);
+    expect(fullDayName(wednesday(0), 0)).toBe('Today');
+    expect(fullDayName(wednesday(1), 1)).toBe('Tomorrow');
+    expect(fullDayName(wednesday(3), 3)).toBe('Saturday');
+    expect(fullDayName(wednesday(7), 7)).toBe('Next Wednesday');
   });
 });

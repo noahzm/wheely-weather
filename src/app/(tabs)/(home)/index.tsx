@@ -33,7 +33,6 @@ import {
   LoadingState,
   LocationPromptState,
   PinnedLocationsBar,
-  RideSpecs,
   RideVerdict,
   StaleDataNotice,
   WeatherAlerts,
@@ -41,14 +40,13 @@ import {
 } from '@/components/wheely';
 import { useSceneLayout } from '@/components/wheely/use-scene-layout';
 import { HomeBackdrop } from '@/components/wheely/home-backdrop';
-import { Stagger, useHomeEntrance } from '@/components/wheely/home-entrance';
+import { Stagger } from '@/components/wheely/home-entrance';
 import {
   WEB_TITLE_CONTENT_SPACING,
   WebCompactTitleBar,
   useWebTitleCollapse,
 } from '@/components/wheely/web-screen-header';
 import { SectionTitle } from '@/components/wheely/primitives';
-import { PreviewResetButton } from '@/components/wheely/preview-reset-button';
 import { ThemedText } from '@/components/themed-text';
 import { getVerdictSky } from '@/domain/weather-codes';
 import type { AcclimatizationContext } from '@/services/forecastSnapshot';
@@ -173,23 +171,12 @@ function HomeSections({
   const c = useWheelyColors();
   const styles = makeStyles(c);
   const reduceMotion = useReducedMotion();
-  const entrance = useHomeEntrance();
   const stackNotes = useWindowDimensions().fontScale > LARGE_TEXT_SCALE;
   const sectionsOpacity = useSharedValue(1);
   const prevPlaceRef = useRef(placeKey);
 
-  const {
-    activeScene,
-    activeKit,
-    activeDaylightWarning,
-    activeSpecs,
-    hourlyChart,
-    selectionKey,
-    selectHour,
-    isCustomSelection,
-    resetSelection,
-    resetLabel,
-  } = useSelectedHomeKit(weather, derived, placeKey);
+  const { activeScene, activeKit, activeDaylightWarning, hourlyChart, selectionKey, selectHour } =
+    useSelectedHomeKit(weather, derived, placeKey);
 
   useScenePreviewReport(activeScene, placeKey, onScenePreview);
 
@@ -231,15 +218,14 @@ function HomeSections({
       <View>
         <Stagger order={1} variant="slap">
           <RideVerdict
-            rideWindow={derived.rideWindow}
-            ratedWindow={derived.kit.rideHours}
             status={derived.status}
             score={derived.score}
-            message={derived.message}
+            detail={derived.detail}
+            note={derived.note}
+            forTomorrow={derived.forTomorrow}
             label={derived.label}
             waiting={derived.waiting}
             condition={derived.condition}
-            entrance={entrance}
           />
         </Stagger>
         {derived.alerts.length > 0 && (
@@ -262,7 +248,7 @@ function HomeSections({
           {stackNotes && hourlyNotes}
           <HourlyForecast
             chart={hourlyChart}
-            daily={weather.daily}
+            weather={weather}
             thresholds={thresholds}
             selectionKey={selectionKey}
             onSelectHour={selectHour}
@@ -275,20 +261,6 @@ function HomeSections({
       </Stagger>
 
       <Stagger order={5}>
-        <View style={styles.section}>
-          <SectionTitle
-            title={activeSpecs.title}
-            rightAccessory={
-              isCustomSelection ? (
-                <PreviewResetButton label={resetLabel} onPress={resetSelection} />
-              ) : null
-            }
-          />
-          <RideSpecs weather={activeSpecs.weather} thresholds={thresholds} />
-        </View>
-      </Stagger>
-
-      <Stagger order={6}>
         <View style={styles.section}>
           <SectionTitle title="The week ahead" />
           <DailyForecast daily={weather.daily} thresholds={thresholds} />
@@ -683,7 +655,7 @@ function HomeContent({
               </View>
             )}
             {webUpdatedText !== null && (
-              <Stagger order={7}>
+              <Stagger order={6}>
                 <ThemedText style={styles.statusMessage}>{webUpdatedText}</ThemedText>
               </Stagger>
             )}
