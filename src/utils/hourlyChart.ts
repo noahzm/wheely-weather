@@ -113,6 +113,19 @@ export function chartSnapOffsets(count: number, viewportWidth: number): number[]
   );
 }
 
+const GLIDE_MIN_MS = 340;
+const GLIDE_MAX_MS = 900;
+const GLIDE_MS_PER_HOUR = 30;
+
+/**
+ * How long a tapped hour takes to glide to the center. Longer trips take longer,
+ * so a jump from tonight to tomorrow's ride visibly passes the hours between.
+ */
+export function chartGlideDuration(fromX: number, toX: number): number {
+  const hours = Math.abs(toX - fromX) / CHART_X_STEP;
+  return Math.min(GLIDE_MAX_MS, GLIDE_MIN_MS + hours * GLIDE_MS_PER_HOUR);
+}
+
 /** Nearest magnet snap offset to a raw scroll position. */
 export function chartNearestSnapOffset(offsetX: number, offsets: readonly number[]): number {
   let nearest = offsetX;
@@ -381,7 +394,11 @@ interface ChartWindowHour {
   isPast: boolean;
 }
 
-export type ChartHour = HourlyWeather & ChartWindowHour;
+export type ChartHour = HourlyWeather &
+  ChartWindowHour & {
+    /** Calendar days from Now: 0 today, 1 tomorrow, -1 yesterday. */
+    dayOffset: number;
+  };
 
 interface ChartRideWindow {
   startHour: number;
@@ -459,6 +476,18 @@ export function chartOpeningIndex(
   return windowRange != null && windowRange.first > nowIdx ? windowRange.first : nowIdx;
 }
 
+/** Each hour's calendar day relative to the hour at `nowIdx`, from where the clock wraps. */
+export function chartDayOffsets(hours: readonly { hour: number }[], nowIdx: number): number[] {
+  let day = 0;
+  const days = hours.map(({ hour }, i) => {
+    const prev = hours[i - 1];
+    if (prev && hour < prev.hour) day += 1;
+    return day;
+  });
+  const today = days[nowIdx] ?? 0;
+  return days.map((d) => d - today);
+}
+
 export function buildHourlyChart(
   hourly: HourlyWeather[],
   pastHourly: HourlyWeather[],
@@ -466,13 +495,14 @@ export function buildHourlyChart(
 ) {
   const recentPast = pastHourly.slice(-CHART_PAST_HOURS);
   const nowIdx = recentPast.length;
-  const data: ChartHour[] = [...recentPast, ...hourly.slice(0, CHART_FUTURE_HOURS)].map(
-    (hour, idx) => ({
-      ...hour,
-      idx,
-      isPast: idx < nowIdx,
-    }),
-  );
+  const hours = [...recentPast, ...hourly.slice(0, CHART_FUTURE_HOURS)];
+  const dayOffsets = chartDayOffsets(hours, nowIdx);
+  const data: ChartHour[] = hours.map((hour, idx) => ({
+    ...hour,
+    idx,
+    isPast: idx < nowIdx,
+    dayOffset: dayOffsets[idx] ?? 0,
+  }));
   const windowIndexes = chartWindowIndexes(data, rideWindow);
   return {
     data,

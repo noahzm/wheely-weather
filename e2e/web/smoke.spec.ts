@@ -218,9 +218,12 @@ test('hourly shortcuts return to now and the recommended ride', async ({ page })
   await expect(page.getByRole('heading', { name: 'If you go at 11 AM' })).toBeVisible();
   await expect(page.getByText('Rain jacket', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Right now' })).toBeVisible();
+  // The scene follows the picked hour: rain now, clear by the ride.
+  await expect(page.getByTestId('verdict-scene-rain')).toHaveCount(1);
   await best.click();
   await expect(best).toHaveAttribute('aria-selected', 'true');
   await expect(chart).toHaveAttribute('aria-valuetext', bestValue ?? '');
+  await expect(page.getByTestId('verdict-scene-clear')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Today’s kit' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'At 2 PM' })).toBeVisible();
   await chart.focus();
@@ -231,6 +234,18 @@ test('hourly shortcuts return to now and the recommended ride', async ({ page })
   await page.goto('/?mock=rest');
   await expect(page.getByRole('button', { name: 'Now', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Best ride', exact: true })).toHaveCount(0);
+});
+
+test('the chart names the day once an hour runs past midnight', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-07-15T22:00:00') });
+  await page.goto('/?mock=ride');
+  const chart = page.getByRole('slider', { name: 'Hourly ride-condition chart' });
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Now,/);
+  await chart.focus();
+  await chart.press('End');
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Fri 17 9 AM,/);
+  await chart.press('Home');
+  await expect(chart).toHaveAttribute('aria-valuetext', /^6 PM,/);
 });
 
 test('an hourly refresh resets the chart, kit and weather details together', async ({ page }) => {

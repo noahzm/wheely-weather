@@ -49,6 +49,10 @@ const TIMELINE_LABEL_WIDTH = 56;
 const DOT_BOX = 14;
 // Center of the dots: the time label's line, the gap, then half a dot box.
 const TIMELINE_LINE_TOP = Type.micro.lineHeight + Spacing.one + 2 + DOT_BOX / 2 - 1;
+// Longer than any card and clipped by its canvas. On iOS react-native-svg keeps a
+// "100%" line at the width it was first drawn, so a new ride length, which moves
+// the outer dots, left the line short of the last one.
+const TIMELINE_LINE_LENGTH = 2000;
 const ICON_SIZE = 36;
 // Wide enough for "Before you go" to wrap as two words.
 const ZONE_LABEL_WIDTH = 62;
@@ -300,7 +304,7 @@ function KitTimeline({
           <Line
             x1="0"
             y1="1"
-            x2="100%"
+            x2={TIMELINE_LINE_LENGTH}
             y2="1"
             stroke={c.ink}
             strokeWidth={2}

@@ -27,6 +27,7 @@ export {
 export {
   getCustomKitTitle,
   getRideKitTitle,
+  getHourScene,
   getRideVerdict,
   getRideVerdictLabel,
   type RideVerdict,

@@ -4,14 +4,23 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import Animated, {
+  cancelAnimation,
+  Easing,
+  scrollTo,
+  useAnimatedReaction,
+  useAnimatedRef,
   useAnimatedScrollHandler,
+  useReducedMotion,
   useSharedValue,
+  withTiming,
+  type AnimatedRef,
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import {
   CHART_SCROLL_UNSET,
+  chartGlideDuration,
   chartIndexFromScrollOffset,
   chartScrollOffsetForIndex,
 } from '@/utils/hourlyChart';
@@ -32,7 +41,7 @@ function useInitialChartScroll(params: {
   count: number;
   maxIndex: number;
   viewportWidth: number;
-  scrollRef: RefObject<Animated.ScrollView | null>;
+  scrollRef: AnimatedRef<Animated.ScrollView>;
   scrollX: SharedValue<number>;
   lastNotifiedIdx: SharedValue<number>;
   syncSelectionFromScroll: (offsetX: number, haptic: boolean) => void;
@@ -81,17 +90,88 @@ function useInitialChartScroll(params: {
   }, [applyInitialScroll, selectionHapticEnabledRef]);
 }
 
+/**
+ * Glides the chart to a tapped hour. The ScrollView's own animated scroll takes
+ * the same third of a second however far it goes, which read as a jump between
+ * Now and a ride tomorrow, so the UI thread drives the offset instead.
+ */
+function useGlide(params: {
+  scrollRef: AnimatedRef<Animated.ScrollView>;
+  scrollX: SharedValue<number>;
+  syncSelectionFromScroll: (offsetX: number, haptic: boolean) => void;
+  beginGlide: (targetIdx: number) => void;
+  endGlide: () => void;
+}) {
+  const { scrollRef, scrollX, syncSelectionFromScroll, beginGlide, endGlide } = params;
+  const reduceMotion = useReducedMotion();
+  const glideX = useSharedValue(0);
+  const gliding = useSharedValue(false);
+
+  useAnimatedReaction(
+    () => (gliding.get() ? glideX.get() : null),
+    (x) => {
+      if (x != null) scrollTo(scrollRef, x, 0, false);
+    },
+  );
+
+  const settle = useCallback(
+    (x: number) => {
+      syncSelectionFromScroll(x, false);
+      endGlide();
+    },
+    [endGlide, syncSelectionFromScroll],
+  );
+
+  const glideTo = useCallback(
+    (targetIdx: number, x: number) => {
+      if (reduceMotion) {
+        scrollRef.current?.scrollTo({ x, animated: false });
+        settle(x);
+        return;
+      }
+      beginGlide(targetIdx);
+      const from = scrollX.get();
+      glideX.set(from);
+      gliding.set(true);
+      glideX.set(
+        withTiming(
+          x,
+          { duration: chartGlideDuration(from, x), easing: Easing.inOut(Easing.cubic) },
+          (finished) => {
+            // Cancelled by a drag or by the next tap, which take over from here.
+            if (!finished) return;
+            gliding.set(false);
+            scrollTo(scrollRef, x, 0, false);
+            scheduleOnRN(settle, x);
+          },
+        ),
+      );
+    },
+    [beginGlide, glideX, gliding, reduceMotion, scrollRef, scrollX, settle],
+  );
+
+  const cancelGlide = useCallback(() => {
+    gliding.set(false);
+    cancelAnimation(glideX);
+    endGlide();
+  }, [endGlide, glideX, gliding]);
+
+  return { glideTo, cancelGlide };
+}
+
 /** Drag and momentum callbacks: they re-sync the selection as a safety net. */
 function useDragHandlers(
   syncSelectionFromScroll: (offsetX: number, haptic: boolean) => void,
   selectionHapticEnabledRef: RefObject<boolean>,
+  cancelGlide: () => void,
 ) {
   const [isScrolling, setIsScrolling] = useState(false);
 
   const onScrollBeginDrag = useCallback(() => {
     selectionHapticEnabledRef.current = true;
+    cancelGlide();
     setIsScrolling(true);
-  }, [selectionHapticEnabledRef]);
+  }, [cancelGlide, selectionHapticEnabledRef]);
 
   const onScrollEndDrag = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -120,18 +200,20 @@ export function useHourlyScrollPicker(
 ): HourlyScrollPicker {
   const { viewportWidth, onViewportLayout, maxIndex, contentPadding, snapOffsets } =
     useChartViewport(count);
-  const scrollRef = useRef<Animated.ScrollView>(null);
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollX = useSharedValue(CHART_SCROLL_UNSET);
   // Last index dispatched to React from the scroll worklet, so the UI→JS hop
   // happens once per hour-crossing instead of on every scroll frame.
   const lastNotifiedIdx = useSharedValue(-1);
 
-  const { selectedIdx, syncSelectionFromScroll, selectionHapticEnabledRef } = useScrollSelection(
-    openingIdx,
-    maxIndex,
-    viewportWidth,
-    onSelectedChange,
-  );
+  const {
+    selectedIdx,
+    glideTargetIdx,
+    syncSelectionFromScroll,
+    selectionHapticEnabledRef,
+    beginGlide,
+    endGlide,
+  } = useScrollSelection(openingIdx, maxIndex, viewportWidth, onSelectedChange);
 
   const onContentSizeChange = useInitialChartScroll({
     openingIdx,
@@ -145,19 +227,27 @@ export function useHourlyScrollPicker(
     selectionHapticEnabledRef,
   });
 
-  const dragHandlers = useDragHandlers(syncSelectionFromScroll, selectionHapticEnabledRef);
+  const { glideTo, cancelGlide } = useGlide({
+    scrollRef,
+    scrollX,
+    syncSelectionFromScroll,
+    beginGlide,
+    endGlide,
+  });
+  const dragHandlers = useDragHandlers(
+    syncSelectionFromScroll,
+    selectionHapticEnabledRef,
+    cancelGlide,
+  );
 
   const scrollToIndex = useCallback(
     (targetIdx: number) => {
       if (viewportWidth <= 0) return;
       const clamped = Math.min(Math.max(0, targetIdx), maxIndex);
       selectionFeedback();
-      scrollRef.current?.scrollTo({
-        x: chartScrollOffsetForIndex(clamped, viewportWidth, maxIndex),
-        animated: true,
-      });
+      glideTo(clamped, chartScrollOffsetForIndex(clamped, viewportWidth, maxIndex));
     },
-    [maxIndex, viewportWidth],
+    [glideTo, maxIndex, viewportWidth],
   );
 
   const scrollHandler = useAnimatedScrollHandler({
@@ -179,6 +269,7 @@ export function useHourlyScrollPicker(
     liveScrollX: -1,
     isScrollIdle: true,
     selectedIdx,
+    glideTargetIdx,
     viewportWidth,
     contentPadding,
     snapOffsets,

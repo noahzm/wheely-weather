@@ -17,9 +17,11 @@ import {
   chartInterpolateAtCenter,
   chartLabelOpacity,
   chartContentPadding,
+  chartDayOffsets,
   chartDotOpacity,
   chartDotRadius,
   chartDotRadiusAtCenter,
+  chartGlideDuration,
   chartIndexFromScrollOffset,
   chartMaxScrollOffset,
   chartNearestSnapOffset,
@@ -424,5 +426,23 @@ describe('chartLabelOpacity', () => {
     expect(chartLabelOpacity(5, chartX(5) - width / 2 + 22, width)).toBe(0);
     expect(chartLabelOpacity(5, chartX(5) - width / 2 + 25, width)).toBeCloseTo(0.5);
     expect(chartLabelOpacity(5, 0, 0)).toBe(1);
+  });
+});
+
+describe('chartDayOffsets', () => {
+  it('counts calendar days from now in both directions', () => {
+    const hours = [22, 23, 0, 1, 12, 23, 0].map((hour) => ({ hour }));
+    expect(chartDayOffsets(hours, 3)).toEqual([-1, -1, 0, 0, 0, 0, 1]);
+    expect(chartDayOffsets(hours, 0)).toEqual([0, 0, 1, 1, 1, 1, 2]);
+    expect(chartDayOffsets([], 0)).toEqual([]);
+  });
+});
+
+describe('chartGlideDuration', () => {
+  it('takes longer over more hours, up to a ceiling', () => {
+    expect(chartGlideDuration(0, 0)).toBe(340);
+    expect(chartGlideDuration(0, CHART_X_STEP)).toBe(370);
+    expect(chartGlideDuration(10 * CHART_X_STEP, 0)).toBe(640);
+    expect(chartGlideDuration(0, 36 * CHART_X_STEP)).toBe(900);
   });
 });

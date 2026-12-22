@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   dayLabel,
+  hourDayLabel,
   getBestDayInfo,
   getDayConditionReason,
   formatDayRowNote,
@@ -44,6 +45,17 @@ const hour = (overrides: Partial<HourlyWeather> = {}) =>
     dewpoint: 50,
     ...overrides,
   });
+
+describe('hourDayLabel', () => {
+  it('names the day a charted hour falls on', () => {
+    const daily = [{ date: '2026-06-22T12:00' }, { date: '2026-06-23T12:00' }];
+    daily.push({ date: '2026-06-24T12:00' });
+    expect(hourDayLabel(-1, daily)).toBe('Yesterday');
+    expect(hourDayLabel(0, daily)).toBe('Today');
+    expect(hourDayLabel(1, daily)).toBe('Tomorrow');
+    expect(hourDayLabel(2, daily)).toBe('Wed 24');
+  });
+});
 
 describe('dayLabel', () => {
   it('returns Today for index 0', () => {

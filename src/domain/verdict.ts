@@ -14,9 +14,11 @@ import {
 } from './scoring';
 import {
   getWeatherCodeCondition,
+  getVerdictSky,
   getWeatherDescription,
   isSnowy,
   isThunderstorm,
+  type Sky,
 } from './weather-codes';
 
 import { formatHourSpan, fullHourLabel } from '../utils/timeFormat';
@@ -141,6 +143,19 @@ function getBetterTomorrowWindow(
   );
   if (RANK[tomorrowCondition] <= RANK[condition]) return null;
   return { startHour: tomorrow.rideWindow.startHour, endHour: tomorrow.rideWindow.endHour };
+}
+
+/** The home scene for one hour of the chart: its sky, and whether the cat sits it out. */
+export function getHourScene(
+  condition: Condition,
+  weather: Pick<Weather, 'weatherCode' | 'temperature' | 'dewpoint' | 'heatIndex'>,
+  thresholds: Thresholds = THRESHOLDS,
+): { sky: Sky | null; parked: boolean } {
+  const status = conditionToStatus(condition);
+  return {
+    sky: getVerdictSky(status, false, weather.weatherCode, weather, thresholds),
+    parked: status === 'no',
+  };
 }
 
 /**
