@@ -27,6 +27,11 @@
       },
       "channel": "production"
     },
+    "testflight": {
+      "extends": "production",
+      "environment": "production",
+      "channel": "testflight"
+    },
     "screenshots": {
       "extends": "base",
       "distribution": "internal",
@@ -61,6 +66,11 @@
   },
   "submit": {
     "production": {
+      "ios": {
+        "ascAppId": "6788117343"
+      }
+    },
+    "testflight": {
       "ios": {
         "ascAppId": "6788117343"
       }
