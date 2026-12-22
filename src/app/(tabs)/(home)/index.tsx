@@ -62,6 +62,7 @@ import {
 } from '@/hooks/use-home-state';
 import { useLargeTitleScrollToTop } from '@/hooks/use-large-title-scroll-to-top';
 import { useMinimumRefreshing } from '@/hooks/use-minimum-refreshing';
+import { useScenePreviewReport, type ScenePreview } from '@/hooks/use-scene-preview';
 import { useWheelyColors } from '@/hooks/use-theme';
 import { GearStylePicker } from '@/components/wheely/gear-style-picker';
 import { HourlyNoteStickers } from '@/components/wheely/hourly-note-stickers';
@@ -154,6 +155,7 @@ function HomeSections({
   refreshing = false,
   placeKey,
   utcOffsetSeconds,
+  onScenePreview,
 }: Readonly<{
   weather: Weather;
   derived: HomeState;
@@ -163,6 +165,8 @@ function HomeSections({
   placeKey: string;
   /** The place's UTC offset, so alert times read on its clock. */
   utcOffsetSeconds?: number;
+  /** Called with the picked hour's sky, or null back on the opening hour. */
+  onScenePreview: (preview: ScenePreview | null) => void;
 }>) {
   const c = useWheelyColors();
   const styles = makeStyles(c);
@@ -173,16 +177,19 @@ function HomeSections({
   const prevPlaceRef = useRef(placeKey);
 
   const {
+    activeScene,
     activeKit,
     activeDaylightWarning,
     activeSpecs,
     hourlyChart,
     selectionKey,
-    setSelectedHourlyIdx,
+    selectHour,
     isCustomSelection,
     resetSelection,
     resetLabel,
   } = useSelectedHomeKit(weather, derived, placeKey);
+
+  useScenePreviewReport(activeScene, placeKey, onScenePreview);
 
   // Coordinate place-switch fade-in and refresh dimming in one effect so
   // switching to an uncached place (where `placeKey` and `refreshing` settle
@@ -253,9 +260,10 @@ function HomeSections({
           {stackNotes && hourlyNotes}
           <HourlyForecast
             chart={hourlyChart}
+            daily={weather.daily}
             thresholds={thresholds}
             selectionKey={selectionKey}
-            onSelectHour={setSelectedHourlyIdx}
+            onSelectHour={selectHour}
           />
         </View>
       </Stagger>
@@ -292,10 +300,12 @@ export default function HomeScreen() {
   const forecast = useForecast();
   const router = useRouter();
   const [locating, setLocating] = useState(false);
+  const [scenePreview, setScenePreview] = useState<ScenePreview | null>(null);
 
   const weather = forecast.snapshot?.weather ?? null;
   const location = forecast.snapshot?.location ?? '';
   const isMock = Boolean(forecast.snapshot?.mockScenario);
+  const placeKey = `${forecast.snapshot?.mockScenario ?? ''}|${location}`;
   const city = resolveHomeCity(forecast.savedLocation?.name, location, isMock);
   const followingDevice =
     !isMock &&
@@ -349,6 +359,11 @@ export default function HomeScreen() {
           )
         : null);
   }
+  let parked = sections?.derived.status === 'no' || sections?.derived.waiting;
+  if (scene && scenePreview?.placeKey === placeKey) {
+    scene = scenePreview.sky;
+    parked = scenePreview.parked;
+  }
 
   const title = city
     ? `${city} Ride Forecast — Wheely Weather`
@@ -368,6 +383,9 @@ export default function HomeScreen() {
         forecast={forecast}
         sections={sections}
         scene={scene}
+        parked={parked}
+        placeKey={placeKey}
+        onScenePreview={setScenePreview}
         onScroll={sky.onScroll}
         city={city}
         temperature={weather && formatTemperature(weather.temperature, tempUnit)}
@@ -522,6 +540,9 @@ function HomeContent({
   forecast,
   sections,
   scene,
+  parked,
+  placeKey,
+  onScenePreview,
   onScroll,
   city,
   temperature,
@@ -535,6 +556,9 @@ function HomeContent({
   forecast: ReturnType<typeof useForecast>;
   sections: HomeSectionsData | null;
   scene: SceneKind | null;
+  parked?: boolean;
+  placeKey: string;
+  onScenePreview: (preview: ScenePreview | null) => void;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   city: string;
   /** The current temperature, already in the rider's unit. */
@@ -612,7 +636,7 @@ function HomeContent({
         {scene && (
           <HomeBackdrop
             kind={scene}
-            parked={sections?.derived.status === 'no' || sections?.derived.waiting}
+            parked={parked}
             skyWidth={skyWidth}
             offset={sceneLayout.offset}
             groundTop={sceneLayout.groundTop}
@@ -648,7 +672,8 @@ function HomeContent({
                   derived={sections.derived}
                   thresholds={sections.thresholds}
                   refreshing={forecast.refreshing}
-                  placeKey={`${forecast.snapshot?.mockScenario ?? ''}|${forecast.snapshot?.location ?? ''}`}
+                  placeKey={placeKey}
+                  onScenePreview={onScenePreview}
                   utcOffsetSeconds={forecast.snapshot?.utcOffsetSeconds}
                 />
               </View>

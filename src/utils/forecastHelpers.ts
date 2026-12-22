@@ -38,6 +38,12 @@ export function dayLabel(date: Date | string, index: number): string {
   return `${weekday} ${num}`;
 }
 
+/** The day an hour on the chart falls on, by its calendar days from now. */
+export function hourDayLabel(dayOffset: number, daily: readonly { date: Date | string }[]): string {
+  if (dayOffset < 0) return 'Yesterday';
+  return dayLabel(daily[dayOffset]?.date ?? '', dayOffset);
+}
+
 const CONDITION_SCORE: Record<Condition, number> = {
   good: 300,
   fair: 200,

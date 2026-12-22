@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import type Animated from 'react-native-reanimated';
-import type { SharedValue, useAnimatedScrollHandler } from 'react-native-reanimated';
+import type { AnimatedRef, SharedValue, useAnimatedScrollHandler } from 'react-native-reanimated';
 
 import {
   chartContentPadding,
@@ -16,13 +16,15 @@ type ScrollEventHandler = (event: NativeSyntheticEvent<NativeScrollEvent>) => vo
 
 /** What both platform hooks return; each leaves the other platform's handlers undefined. */
 export interface HourlyScrollPicker {
-  scrollRef: RefObject<Animated.ScrollView | null>;
+  scrollRef: RefObject<Animated.ScrollView | null> | AnimatedRef<Animated.ScrollView>;
   scrollX: SharedValue<number>;
   /** Web's JS-side scroll offset; -1 on native, which animates from `scrollX`. */
   liveScrollX: number;
   /** Web: false while scrolling or gliding. Always true on native. */
   isScrollIdle: boolean;
   selectedIdx: number;
+  /** The hour a tap is gliding to; null when the chart isn't gliding. */
+  glideTargetIdx: number | null;
   viewportWidth: number;
   contentPadding: number;
   snapOffsets: number[];
@@ -59,6 +61,10 @@ export function useChartViewport(count: number) {
 /**
  * The hour under the needle. Selection haptics stay off until the rider first
  * drags, so the initial centering and relayouts don't buzz.
+ *
+ * A glide to a tapped hour passes over every hour between. The chart's own
+ * readout follows along, but `onSelectedChange` waits for `endGlide`, so the kit,
+ * weather details and scene change once instead of flickering through them all.
  */
 export function useScrollSelection(
   openingIdx: number,
@@ -69,18 +75,40 @@ export function useScrollSelection(
   const [selectedIdx, setSelectedIdx] = useState(openingIdx);
   const selectedIdxRef = useRef(openingIdx);
   const selectionHapticEnabledRef = useRef(false);
+  const reportedIdxRef = useRef(openingIdx);
+  const glidingRef = useRef(false);
+  const [glideTargetIdx, setGlideTargetIdx] = useState<number | null>(null);
+
+  const reportSelection = useCallback(() => {
+    const idx = selectedIdxRef.current;
+    const prevIdx = reportedIdxRef.current;
+    if (glidingRef.current || idx === prevIdx) return;
+    reportedIdxRef.current = idx;
+    onSelectedChange?.(idx, prevIdx);
+  }, [onSelectedChange]);
+
+  const beginGlide = useCallback((targetIdx: number) => {
+    glidingRef.current = true;
+    setGlideTargetIdx(targetIdx);
+  }, []);
+
+  /** Ends a glide, finished or interrupted, and reports the hour it stopped on. */
+  const endGlide = useCallback(() => {
+    glidingRef.current = false;
+    setGlideTargetIdx(null);
+    reportSelection();
+  }, [reportSelection]);
 
   const applySelection = useCallback(
     (idx: number, haptic: boolean) => {
       const clamped = Math.min(Math.max(0, idx), maxIndex);
-      const prevIdx = selectedIdxRef.current;
-      if (clamped === prevIdx) return;
+      if (clamped === selectedIdxRef.current) return;
       selectedIdxRef.current = clamped;
       setSelectedIdx(clamped);
-      onSelectedChange?.(clamped, prevIdx);
-      if (haptic) selectionFeedback();
+      reportSelection();
+      if (haptic && !glidingRef.current) selectionFeedback();
     },
-    [maxIndex, onSelectedChange],
+    [maxIndex, reportSelection],
   );
 
   const syncSelectionFromScroll = useCallback(
@@ -94,5 +122,12 @@ export function useScrollSelection(
     [applySelection, maxIndex, viewportWidth],
   );
 
-  return { selectedIdx, syncSelectionFromScroll, selectionHapticEnabledRef };
+  return {
+    selectedIdx,
+    glideTargetIdx,
+    syncSelectionFromScroll,
+    selectionHapticEnabledRef,
+    beginGlide,
+    endGlide,
+  };
 }

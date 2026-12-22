@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 
+import type { DailyWeather } from '@/types/weather';
 import { getHourConditionReasons } from '@/utils';
+import { hourDayLabel } from '@/utils/forecastHelpers';
 import { fullHourLabel } from '@/utils/timeFormat';
 import { useResolvedTempUnit } from '@/hooks/settings-context';
 import { useWheelyColors } from '@/hooks/use-theme';
@@ -30,6 +32,7 @@ export function useHourlyForecastChart(
     onSelectHour?: (hourlyIndex: number | null) => void;
   }>,
   thresholds: Thresholds,
+  daily: readonly DailyWeather[],
 ) {
   const { nowIdx, openingIdx, onSelectHour } = hours;
   const {
@@ -38,6 +41,7 @@ export function useHourlyForecastChart(
     liveScrollX,
     isScrollIdle,
     selectedIdx,
+    glideTargetIdx,
     viewportWidth,
     contentPadding,
     snapOffsets,
@@ -80,6 +84,7 @@ export function useHourlyForecastChart(
   }
 
   const hourLabelText = selectedIdx === nowIdx ? 'Now' : fullHourLabel(selected.hour);
+  const dayLabelText = hourDayLabel(selected.dayOffset, daily);
   const conditionLabel = CONDITION_DISPLAY[asCondition(selected.condition)];
   const initialScrollX =
     viewportWidth > 0
@@ -92,6 +97,7 @@ export function useHourlyForecastChart(
     liveScrollX,
     isScrollIdle,
     selectedIdx,
+    glideTargetIdx,
     viewportWidth,
     contentPadding,
     snapOffsets,
@@ -108,6 +114,7 @@ export function useHourlyForecastChart(
     reasonOpen,
     reasonOpenProgress,
     hourLabelText,
+    dayLabelText,
     conditionLabel,
     initialScrollX,
     onScrollBeginDrag,

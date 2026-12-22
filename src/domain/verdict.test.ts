@@ -4,7 +4,13 @@ import { resolveThresholds } from './acclimatization';
 import { THRESHOLDS } from './constants';
 import { getDailyCondition, getOverallStatus } from './scoring';
 import { formatVerdictDetail } from './copy';
-import { getCustomKitTitle, getRideKitTitle, getRideVerdict, getRideVerdictLabel } from './verdict';
+import {
+  getCustomKitTitle,
+  getHourScene,
+  getRideKitTitle,
+  getRideVerdict,
+  getRideVerdictLabel,
+} from './verdict';
 
 import type { Condition, DailyWeather, HourlyWeather, Weather } from '@/types/weather';
 
@@ -402,5 +408,23 @@ describe('getCustomKitTitle', () => {
     expect(
       getCustomKitTitle(weather, { startHour: 0, endHour: 3, tomorrow: true, startIndex: 6 }, 3),
     ).toBe('Kit for 12 AM');
+  });
+});
+
+describe('getHourScene', () => {
+  it("paints the hour's own sky and parks the cat on a no-go hour", () => {
+    const mild = { temperature: 65, dewpoint: 50 };
+    expect(getHourScene('good', { ...mild, weatherCode: 1 })).toEqual({
+      sky: 'clear',
+      parked: false,
+    });
+    expect(getHourScene('marginal', { ...mild, weatherCode: 63 })).toEqual({
+      sky: 'rain',
+      parked: false,
+    });
+    expect(getHourScene('bad', { ...mild, weatherCode: 3 })).toEqual({
+      sky: 'overcast',
+      parked: true,
+    });
   });
 });

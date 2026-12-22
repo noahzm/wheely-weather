@@ -12,9 +12,11 @@ import {
   Type,
   type WheelyPalette,
   FontWeightSemibold,
+  LabelText,
   TabularNumbers,
 } from '@/constants/theme';
 import type { Thresholds } from '@/domain/constants';
+import type { DailyWeather } from '@/types/weather';
 import { AnimatedConditionChip, ConditionChipWidthProbe } from './animated-condition-chip';
 import { HourlyShortcutButtons } from './hourly-shortcut-buttons';
 import { BrutalCard, CardInnerRadius, HapticPressable, asCondition } from './primitives';
@@ -136,6 +138,12 @@ function makeStyles(c: WheelyPalette) {
       textAlign: 'right',
     },
 
+    hourReadout: { flexShrink: 1 },
+    hourReadoutDay: {
+      color: c.mutedInk,
+      ...LabelText,
+      ...Type.micro,
+    },
     hourReadoutLead: {
       color: c.ink,
       fontFamily: Fonts.bold,
@@ -235,6 +243,7 @@ function HourlyForecastBody({
   openingIdx,
   bestRideIdx,
   thresholds,
+  daily,
   windowBand,
   onSelectHour,
 }: Readonly<{
@@ -244,12 +253,18 @@ function HourlyForecastBody({
   openingIdx: number;
   bestRideIdx: number | null;
   thresholds: Thresholds;
+  daily: readonly DailyWeather[];
   windowBand: WindowBand;
   onSelectHour?: (hourlyIndex: number | null) => void;
 }>) {
   const { styles } = useStyles();
   const c = useWheelyColors();
-  const chart = useHourlyForecastChart(data, { nowIdx, openingIdx, onSelectHour }, thresholds);
+  const chart = useHourlyForecastChart(
+    data,
+    { nowIdx, openingIdx, onSelectHour },
+    thresholds,
+    daily,
+  );
   const maxIndex = Math.max(0, data.length - 1);
 
   // Shared by the sticker chip and the chart's selection marker so both blend
@@ -271,13 +286,18 @@ function HourlyForecastBody({
   return (
     <View style={styles.hourlyBody}>
       <View style={styles.shortcutRow}>
-        <ThemedText style={styles.hourReadoutLead}>
-          {chart.hourLabelText} · {formatTemp(chart.selected.temperature)}
-        </ThemedText>
+        {/* The day sits on its own line: beside the hour it would push the
+            shortcuts onto a second row, but only on some hours. */}
+        <View style={styles.hourReadout}>
+          <ThemedText style={styles.hourReadoutDay}>{chart.dayLabelText}</ThemedText>
+          <ThemedText style={styles.hourReadoutLead}>
+            {chart.hourLabelText} · {formatTemp(chart.selected.temperature)}
+          </ThemedText>
+        </View>
         <HourlyShortcutButtons
           nowIdx={nowIdx}
           bestRideIdx={bestRideIdx}
-          selectedIdx={chart.selectedIdx}
+          selectedIdx={chart.glideTargetIdx ?? chart.selectedIdx}
           onSelectIndex={chart.scrollToIndex}
         />
       </View>
@@ -441,15 +461,18 @@ function HourlyChartScroller({
     chartWidth,
     smoothPath,
     hourLabelText,
+    dayLabelText,
     conditionLabel,
     selectedReason,
+    selected,
     initialScrollX,
     selectedIdx,
     scrollToIndex,
   } = chart;
   const isWeb = Platform.OS === 'web';
   const snapToOffsets = isWeb || snapOffsets.length === 0 ? undefined : snapOffsets;
-  const accessibilityText = chartAccessibilityText(hourLabelText, conditionLabel, selectedReason);
+  const spokenHour = selected.dayOffset === 0 ? hourLabelText : `${dayLabelText} ${hourLabelText}`;
+  const accessibilityText = chartAccessibilityText(spokenHour, conditionLabel, selectedReason);
 
   const handleAccessibilityAction = makeChartAccessibilityAction(
     selectedIdx,
@@ -609,11 +632,14 @@ function HourlyChartShell({
 
 export function HourlyForecast({
   chart,
+  daily,
   thresholds,
   selectionKey,
   onSelectHour,
 }: Readonly<{
   chart: ReturnType<typeof buildHourlyChart>;
+  /** Names the day of hours past tomorrow. */
+  daily: readonly DailyWeather[];
   thresholds: Thresholds;
   selectionKey: string;
   /** Called with an index in `hourly` when scrubbed away from opening, or `null` at opening. */
@@ -643,6 +669,7 @@ export function HourlyForecast({
             openingIdx={openingIdx}
             bestRideIdx={bestRideIdx}
             thresholds={thresholds}
+            daily={daily}
             windowBand={windowBand}
             onSelectHour={onSelectHour}
           />

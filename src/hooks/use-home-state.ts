@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   getCustomKitTitle,
   getDaylightWarning,
+  getHourScene,
   getRainTiming,
   getRideKitTitle,
   getRideVerdict,
@@ -121,12 +122,18 @@ export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKe
     activeRideDuration,
   ].join('|');
   const [selectedHourlyIdx, setSelectedHourlyIdx] = useState<number | null>(null);
+  const [hasPicked, setHasPicked] = useState(false);
   const [resetCount, setResetCount] = useState(0);
   const [shownSelectionKey, setShownSelectionKey] = useState(selectionKey);
   if (shownSelectionKey !== selectionKey) {
     setShownSelectionKey(selectionKey);
     setSelectedHourlyIdx(null);
+    setHasPicked(false);
   }
+  const selectHour = (hourlyIndex: number | null) => {
+    setSelectedHourlyIdx(hourlyIndex);
+    setHasPicked(true);
+  };
   const isCustomSelection = selectedHourlyIdx !== null;
   const resetSelection = () => {
     setSelectedHourlyIdx(null);
@@ -162,13 +169,23 @@ export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKe
     ),
   };
 
+  // Null while the scene is the verdict's own: on the opening hour. A "wait" verdict
+  // paints the sky outside now, though, so once the rider has used the chart, coming
+  // back to the best ride shows that hour's sky instead.
+  const openingSceneIdx = hasPicked && derived.waiting ? activeHourlyIdx : null;
+  const selectedCondition = weather.hourly[selectedHourlyIdx ?? openingSceneIdx ?? -1]?.condition;
+  const activeScene = selectedCondition
+    ? getHourScene(selectedCondition, activeSpecs.weather, derived.kit.thresholds)
+    : null;
+
   return {
+    activeScene,
     activeKit,
     activeDaylightWarning,
     activeSpecs,
     hourlyChart,
     selectionKey: `${selectionKey}|${resetCount}`,
-    setSelectedHourlyIdx,
+    selectHour,
     isCustomSelection,
     resetSelection,
     resetLabel,

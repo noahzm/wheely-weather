@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Image, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import { AccessibilityInfo, Image, StyleSheet } from 'react-native';
+import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import grainTexture from '@/assets/images/scene-grain.png';
@@ -22,6 +22,7 @@ const CARD_OVERLAP = 28;
 /** Fallback verdict-card offset before `onLayout` measures `groundTop`. */
 const DEFAULT_GROUND_TOP = 196;
 
+const SCENE_FADE_MS = 320;
 const SCENE_GRAIN_OPACITY = 0.24;
 // The painted field extends 40 points below the tires. Leave a strip of
 // grass visible above the card, then fade into the paper behind it.
@@ -92,19 +93,22 @@ export function HomeBackdrop({
   const showScene = !bare && groundTop != null;
 
   return (
-    <View
+    <Animated.View
       testID={`verdict-scene-${kind}`}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[
         styles.backdrop,
         { top: activeOffset - ABOVE, height: plateBottom, backgroundColor: skyColor },
+        // Picking an hour on the chart can change the sky while it's in view.
+        !reduceMotion && styles.skyChange,
       ]}
     >
       {showScene && (
         <Animated.View
           key={`${kind}-${parked}`}
-          entering={reduceMotion ? undefined : FadeIn.duration(220)}
+          entering={reduceMotion ? undefined : FadeIn.duration(SCENE_FADE_MS)}
+          exiting={reduceMotion ? undefined : FadeOut.duration(SCENE_FADE_MS)}
           style={styles.panorama}
         >
           <RisoSceneArt
@@ -126,7 +130,7 @@ export function HomeBackdrop({
         </Defs>
         <Rect width="100%" height="100%" fill="url(#groundFade)" />
       </Svg>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -138,14 +142,17 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     pointerEvents: 'none',
   },
+  skyChange: { transitionProperty: 'backgroundColor', transitionDuration: SCENE_FADE_MS },
   panorama: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: FADE_HEIGHT,
   },
-  fade: { position: 'absolute', bottom: 0, left: 0 },
+  // Over the outgoing scene too, which web moves to the front while it fades out.
+  fade: { position: 'absolute', bottom: 0, left: 0, zIndex: 1 },
   sceneGrain: {
+    zIndex: 1,
     position: 'absolute',
     top: 0,
     left: 0,

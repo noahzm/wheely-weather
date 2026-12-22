@@ -4,11 +4,12 @@
 // lives in use-hourly-scroll-picker.ts.
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
-import Animated, { useSharedValue } from 'react-native-reanimated';
+import Animated, { useReducedMotion, useSharedValue } from 'react-native-reanimated';
 
 import {
   CHART_SCROLL_UNSET,
   chartClampScrollOffset,
+  chartGlideDuration,
   chartNearestSnapOffset,
   chartScrollOffsetForIndex,
 } from '@/utils/hourlyChart';
@@ -28,6 +29,13 @@ function easeOutCubic(t: number): number {
   return 1 - (1 - t) ** 3;
 }
 
+/** A tapped hour's glide starts gently too, so the eye can follow it from here to there. */
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+}
+
+const MAGNET_MOTION = { duration: SNAP_ANIM_MS, easing: easeOutCubic };
+
 type ScrollRef = RefObject<Animated.ScrollView | null>;
 type PublishScrollOffset = (offsetX: number, haptic: boolean) => void;
 
@@ -41,8 +49,9 @@ function useGlide(params: {
   scrollRef: ScrollRef;
   publishScrollOffset: PublishScrollOffset;
   setIsScrollIdle: (idle: boolean) => void;
+  endGlide: () => void;
 }) {
-  const { scrollRef, publishScrollOffset, setIsScrollIdle } = params;
+  const { scrollRef, publishScrollOffset, setIsScrollIdle, endGlide } = params;
   const magnetFrameRef = useRef<number | null>(null);
   const isMagnetAnimatingRef = useRef(false);
   const programmaticXRef = useRef<number | null>(null);
@@ -74,20 +83,21 @@ function useGlide(params: {
       publishScrollOffset(target, false);
       scrollProgrammatically(target);
       setIsScrollIdle(true);
+      endGlide();
     },
-    [cancelMagnetAnimation, publishScrollOffset, scrollProgrammatically, setIsScrollIdle],
+    [cancelMagnetAnimation, endGlide, publishScrollOffset, scrollProgrammatically, setIsScrollIdle],
   );
 
   const animateSnapTo = useCallback(
-    (from: number, to: number) => {
+    (from: number, to: number, motion = MAGNET_MOTION) => {
       cancelMagnetAnimation();
       isMagnetAnimatingRef.current = true;
       setIsScrollIdle(false);
       const startTime = performance.now();
 
       const step = (now: number) => {
-        const t = Math.min(1, (now - startTime) / SNAP_ANIM_MS);
-        const x = from + (to - from) * easeOutCubic(t);
+        const t = Math.min(1, (now - startTime) / motion.duration);
+        const x = from + (to - from) * motion.easing(t);
         publishScrollOffset(x, false);
         scrollProgrammatically(x);
 
@@ -130,6 +140,7 @@ function useMagnetSnap(params: {
   liveScrollXRef: RefObject<number>;
   publishScrollOffset: PublishScrollOffset;
   setIsScrollIdle: (idle: boolean) => void;
+  endGlide: () => void;
 }) {
   const { viewportWidth, maxIndex, snapOffsets, liveScrollXRef } = params;
 
@@ -200,6 +211,7 @@ function useMagnetSnap(params: {
     cancelMagnetAnimation,
     cancelWheelIdleSnap,
     animateSnapTo,
+    finishSnap,
     isProgrammaticScroll: glide.isProgrammaticScroll,
     scrollProgrammatically: glide.scrollProgrammatically,
     isMagnetAnimatingRef,
@@ -246,6 +258,7 @@ function useScrollHandlers(params: {
   publishScrollOffset: PublishScrollOffset;
   setIsScrollIdle: (idle: boolean) => void;
   selectionHapticEnabledRef: RefObject<boolean>;
+  endGlide: () => void;
 }) {
   const {
     magnet,
@@ -253,6 +266,7 @@ function useScrollHandlers(params: {
     publishScrollOffset,
     setIsScrollIdle,
     selectionHapticEnabledRef,
+    endGlide,
   } = params;
   const {
     cancelMagnetAnimation,
@@ -271,7 +285,14 @@ function useScrollHandlers(params: {
     setIsScrollIdle(false);
     cancelMagnetAnimation();
     cancelWheelIdleSnap();
-  }, [cancelMagnetAnimation, cancelWheelIdleSnap, selectionHapticEnabledRef, setIsScrollIdle]);
+    endGlide();
+  }, [
+    cancelMagnetAnimation,
+    cancelWheelIdleSnap,
+    endGlide,
+    selectionHapticEnabledRef,
+    setIsScrollIdle,
+  ]);
 
   const onScrollEndDrag = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -296,7 +317,10 @@ function useScrollHandlers(params: {
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       // The glide already published this offset; only a real scroll interrupts it.
       if (isProgrammaticScroll(event.nativeEvent.contentOffset.x)) return;
-      if (isMagnetAnimatingRef.current) cancelMagnetAnimation();
+      if (isMagnetAnimatingRef.current) {
+        cancelMagnetAnimation();
+        endGlide();
+      }
 
       const offsetX = clampScrollOffset(event.nativeEvent.contentOffset.x);
       publishScrollOffset(offsetX, true);
@@ -306,6 +330,7 @@ function useScrollHandlers(params: {
     [
       cancelMagnetAnimation,
       clampScrollOffset,
+      endGlide,
       isMagnetAnimatingRef,
       isProgrammaticScroll,
       publishScrollOffset,
@@ -330,12 +355,15 @@ export function useHourlyScrollPicker(
   const scrollX = useSharedValue(CHART_SCROLL_UNSET);
   const liveScrollXRef = useRef(-1);
 
-  const { selectedIdx, syncSelectionFromScroll, selectionHapticEnabledRef } = useScrollSelection(
-    openingIdx,
-    maxIndex,
-    viewportWidth,
-    onSelectedChange,
-  );
+  const {
+    selectedIdx,
+    glideTargetIdx,
+    syncSelectionFromScroll,
+    selectionHapticEnabledRef,
+    beginGlide,
+    endGlide,
+  } = useScrollSelection(openingIdx, maxIndex, viewportWidth, onSelectedChange);
+  const reduceMotion = useReducedMotion();
 
   const publishScrollOffset = useCallback(
     (offsetX: number, haptic: boolean) => {
@@ -355,6 +383,7 @@ export function useHourlyScrollPicker(
     liveScrollXRef,
     publishScrollOffset,
     setIsScrollIdle,
+    endGlide,
   });
 
   useInitialChartScroll({
@@ -372,9 +401,10 @@ export function useHourlyScrollPicker(
     publishScrollOffset,
     setIsScrollIdle,
     selectionHapticEnabledRef,
+    endGlide,
   });
 
-  const { animateSnapTo, cancelWheelIdleSnap } = magnet;
+  const { animateSnapTo, cancelWheelIdleSnap, finishSnap } = magnet;
   const scrollToIndex = useCallback(
     (targetIdx: number) => {
       if (viewportWidth <= 0) return;
@@ -383,9 +413,26 @@ export function useHourlyScrollPicker(
       selectionFeedback();
       cancelWheelIdleSnap();
       const current = liveScrollXRef.current;
-      if (Math.abs(current - targetOffset) > 1) animateSnapTo(current, targetOffset);
+      if (reduceMotion) {
+        finishSnap(targetOffset);
+        return;
+      }
+      if (Math.abs(current - targetOffset) <= 1) return;
+      beginGlide(clamped);
+      animateSnapTo(current, targetOffset, {
+        duration: chartGlideDuration(current, targetOffset),
+        easing: easeInOutCubic,
+      });
     },
-    [animateSnapTo, cancelWheelIdleSnap, maxIndex, viewportWidth],
+    [
+      animateSnapTo,
+      beginGlide,
+      cancelWheelIdleSnap,
+      finishSnap,
+      maxIndex,
+      reduceMotion,
+      viewportWidth,
+    ],
   );
 
   return {
@@ -394,6 +441,7 @@ export function useHourlyScrollPicker(
     liveScrollX,
     isScrollIdle,
     selectedIdx,
+    glideTargetIdx,
     viewportWidth,
     contentPadding,
     snapOffsets,
