@@ -307,7 +307,7 @@ function MetricCell({
   const hasFooter = !!qualifier || showChip;
   const cellA11yLabel = [
     `${label}: ${value}`,
-    qualifier?.replace('\n', ', '),
+    qualifier?.replaceAll('\n', ', '),
     conditionText,
     'Tap for cycling guidance',
   ]
