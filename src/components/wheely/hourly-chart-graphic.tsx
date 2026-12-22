@@ -12,7 +12,6 @@ import { type WheelyPalette } from '@/constants/theme';
 import {
   CHART_HEIGHT,
   CHART_PLOT_BOTTOM,
-  CHART_WINDOW_LABEL_BOTTOM,
   chartCenterXFromClampedScroll,
   chartCenterXFromScroll,
   chartClampScrollOffset,
@@ -41,11 +40,10 @@ const NOW_LINE_BOTTOM = CHART_PLOT_BOTTOM + 8;
 
 const GRIDLINE_CONDITIONS = ['good', 'fair', 'marginal', 'poor', 'bad'] as const;
 const GRIDLINE_INSET = 12;
-// Covers the plot only and stays narrow so neighboring dots stay crisp. The hour
-// labels below fade themselves out before the edge can slice them.
+// Stays narrow so neighboring dots stay crisp, and covers the hour labels' row
+// too, so the ride window's band fades out over its whole height.
 const EDGE_FADE_WIDTH = 28;
 const EDGE_FADE_SOLID_STOP = 0.3;
-const EDGE_FADE_HEIGHT = CHART_WINDOW_LABEL_BOTTOM + 2;
 // Ticks sit on a 2-hour grid anchored at "Now" so spacing stays even in both
 // directions; off-grid hours never get labels (no forced first/last tick).
 const HOUR_LABEL_EVERY = 2;
@@ -277,7 +275,7 @@ export function HourlyChartEdgeFades() {
     <>
       <Svg
         width={EDGE_FADE_WIDTH}
-        height={EDGE_FADE_HEIGHT}
+        height={CHART_HEIGHT}
         style={[styles.edgeFadeLeft, { pointerEvents: 'none' }]}
       >
         <Defs>
@@ -287,11 +285,11 @@ export function HourlyChartEdgeFades() {
             <Stop offset="1" stopColor={c.paper} stopOpacity="0" />
           </LinearGradient>
         </Defs>
-        <Rect width={EDGE_FADE_WIDTH} height={EDGE_FADE_HEIGHT} fill="url(#hourlyEdgeFadeL)" />
+        <Rect width={EDGE_FADE_WIDTH} height={CHART_HEIGHT} fill="url(#hourlyEdgeFadeL)" />
       </Svg>
       <Svg
         width={EDGE_FADE_WIDTH}
-        height={EDGE_FADE_HEIGHT}
+        height={CHART_HEIGHT}
         style={[styles.edgeFadeRight, { pointerEvents: 'none' }]}
       >
         <Defs>
@@ -301,7 +299,7 @@ export function HourlyChartEdgeFades() {
             <Stop offset="1" stopColor={c.paper} stopOpacity="1" />
           </LinearGradient>
         </Defs>
-        <Rect width={EDGE_FADE_WIDTH} height={EDGE_FADE_HEIGHT} fill="url(#hourlyEdgeFadeR)" />
+        <Rect width={EDGE_FADE_WIDTH} height={CHART_HEIGHT} fill="url(#hourlyEdgeFadeR)" />
       </Svg>
     </>
   );

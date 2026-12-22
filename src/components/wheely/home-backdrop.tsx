@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Image, StyleSheet } from 'react-native';
-import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
+import { AccessibilityInfo, Image, Platform, StyleSheet } from 'react-native';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import grainTexture from '@/assets/images/scene-grain.png';
 import { SceneColors } from '@/constants/theme';
 import { useWheelyColors } from '@/hooks/use-theme';
-import type { SceneKind } from '@/utils/homeScene';
+import { keepScenes, sceneKey, type HomeScene, type SceneKind } from '@/utils/homeScene';
 
 import { RisoSceneArt } from './riso-scene-art';
 
@@ -21,6 +21,8 @@ const CARD_OVERLAP = 28;
 const DEFAULT_GROUND_TOP = 196;
 
 const SCENE_FADE_MS = 320;
+/** Lets the page finish arriving before the next scenes load behind it. */
+const UPCOMING_DELAY_MS = 1500;
 const SCENE_GRAIN_OPACITY = 0.24;
 // The painted field extends 40 points below the tires. Leave a strip of
 // grass visible above the card, then fade into the paper behind it.
@@ -50,10 +52,60 @@ const SKY_COLORS: Readonly<Record<SceneKind, string>> = {
   'night-sleet': SceneColors.nightSnowSky,
 };
 
+/**
+ * Which scenes are mounted, and which one shows. iOS decodes a scene's sheets
+ * on the main thread the first time they reach the screen, which froze the app
+ * for up to a second mid-switch. So the scenes the chart's buttons lead to load
+ * ahead, hidden, and scenes already seen stay mounted. A new scene only takes
+ * over once its art has loaded, so its sky never shows behind the old one's hills.
+ */
+function useSceneStack(current: HomeScene, upcoming: readonly HomeScene[]) {
+  const currentKey = sceneKey(current);
+  const [kept, setKept] = useState<HomeScene[]>([current]);
+  const latest = kept.at(-1);
+  if (!latest || sceneKey(latest) !== currentKey) setKept(keepScenes(kept, current));
+
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    // Browsers decode off the main thread, so web skips the extra downloads.
+    if (Platform.OS === 'web') return;
+    const timer = setTimeout(() => {
+      setSettled(true);
+    }, UPCOMING_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+
+  const [ready, setReady] = useState<readonly string[]>([]);
+  const [shownKey, setShownKey] = useState(currentKey);
+  if (shownKey !== currentKey && ready.includes(currentKey)) setShownKey(currentKey);
+
+  const mounted = [...kept];
+  if (settled) {
+    for (const scene of upcoming) {
+      if (!mounted.some((other) => sceneKey(other) === sceneKey(scene))) mounted.push(scene);
+    }
+  }
+  const mountedKeys = new Set(mounted.map((scene) => sceneKey(scene)));
+  return {
+    mounted,
+    keptKeys: new Set(kept.map((scene) => sceneKey(scene))),
+    // The scene on its way out can be dropped before the next one is ready.
+    shownKey: mountedKeys.has(shownKey) ? shownKey : currentKey,
+    markReady: (key: string) => {
+      setReady((keys) =>
+        keys.includes(key) ? keys : [...keys.filter((k) => mountedKeys.has(k)), key],
+      );
+    },
+  };
+}
+
 // The weather sits underneath both the location heading and the verdict.
 export function HomeBackdrop({
   kind,
   parked = false,
+  upcoming = [],
   offset = 0,
   skyWidth = 0,
   groundTop,
@@ -63,6 +115,8 @@ export function HomeBackdrop({
   kind: SceneKind;
   /** Not a time to ride, so the cat stays off the bike whatever the sky. */
   parked?: boolean;
+  /** Scenes one tap away, to load before they're needed. */
+  upcoming?: readonly HomeScene[];
   offset?: number;
   skyWidth?: number;
   groundTop: number | null;
@@ -92,7 +146,12 @@ export function HomeBackdrop({
       preference.remove();
     };
   }, []);
-  const skyColor = SKY_COLORS[kind];
+  const { mounted, keptKeys, shownKey, markReady } = useSceneStack(
+    { scene: kind, parked },
+    upcoming,
+  );
+  const shown = mounted.find((scene) => sceneKey(scene) === shownKey);
+  const skyColor = SKY_COLORS[shown?.scene ?? kind];
 
   const resolvedGround = groundTop ?? DEFAULT_GROUND_TOP;
   const activeOffset = Math.max(0, offset);
@@ -114,18 +173,35 @@ export function HomeBackdrop({
     >
       {showScene && (
         <Animated.View
-          key={`${kind}-${parked}`}
           entering={reduceMotion ? undefined : FadeIn.duration(SCENE_FADE_MS)}
-          exiting={reduceMotion ? undefined : FadeOut.duration(SCENE_FADE_MS)}
-          style={styles.panorama}
+          style={styles.scenes}
         >
-          <RisoSceneArt
-            kind={kind}
-            parked={parked}
-            paused={offscreen || reduceMotion}
-            skyWidth={skyWidth}
-            titleBottom={resolvedGround - activeOffset - GROUND_GAP}
-          />
+          {mounted.map((scene) => {
+            const key = sceneKey(scene);
+            const visible = key === shownKey;
+            return (
+              <Animated.View
+                key={key}
+                style={[
+                  styles.panorama,
+                  { opacity: visible ? 1 : 0 },
+                  !reduceMotion && styles.sceneChange,
+                ]}
+              >
+                <RisoSceneArt
+                  kind={scene.scene}
+                  parked={scene.parked}
+                  paused={!visible || offscreen || reduceMotion}
+                  staged={!keptKeys.has(key)}
+                  skyWidth={skyWidth}
+                  titleBottom={resolvedGround - activeOffset - GROUND_GAP}
+                  onReady={() => {
+                    markReady(key);
+                  }}
+                />
+              </Animated.View>
+            );
+          })}
         </Animated.View>
       )}
       <Image source={grainTexture} resizeMode="repeat" style={styles.sceneGrain} />
@@ -151,6 +227,8 @@ const styles = StyleSheet.create({
     pointerEvents: 'none',
   },
   skyChange: { transitionProperty: 'backgroundColor', transitionDuration: SCENE_FADE_MS },
+  scenes: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  sceneChange: { transitionProperty: 'opacity', transitionDuration: SCENE_FADE_MS },
   panorama: {
     position: 'absolute',
     left: 0,

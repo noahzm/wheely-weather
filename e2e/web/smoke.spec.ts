@@ -354,7 +354,7 @@ test('the rider pauses offscreen and responds to live reduced-motion changes', a
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?mock=ride');
   const rider = page.getByTestId('riso-rider');
-  // Four columns of 336px frames. Native ships a 3x version of this sheet.
+  // Four columns of 336px frames. Native ships a 2x version of this sheet.
   await expect(rider.locator('img')).toHaveJSProperty('naturalWidth', 1344);
   const moving = async () => {
     const start = await rider.getAttribute('style');

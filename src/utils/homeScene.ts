@@ -21,3 +21,20 @@ export type SceneKind = Sky | `night-${Sky}`;
 export function sceneKind(sky: Sky, dark: boolean): SceneKind {
   return dark ? `night-${sky}` : sky;
 }
+
+/** A painted scene: its sky, and whether the cat is off the bike. */
+export interface HomeScene {
+  scene: SceneKind;
+  parked: boolean;
+}
+
+export const sceneKey = ({ scene, parked }: HomeScene): string => `${scene}-${parked}`;
+
+/**
+ * The scenes to keep mounted: the ones already up, then `next` last. Past
+ * `limit` the oldest go, since every scene holds tens of megabytes of pixels.
+ */
+export function keepScenes(kept: readonly HomeScene[], next: HomeScene, limit = 2): HomeScene[] {
+  const others = kept.filter((scene) => sceneKey(scene) !== sceneKey(next));
+  return [...others, next].slice(-limit);
+}

@@ -1,16 +1,14 @@
 import { useEffect } from 'react';
 
 import type { Sky } from '@/domain/weather-codes';
-import { sceneKind, type SceneKind } from '@/utils/homeScene';
+import { sceneKind, type HomeScene } from '@/utils/homeScene';
 
 /** Scrubbing the chart repaints the scene once it rests on an hour, not on each one passed. */
 const SCENE_SETTLE_MS = 250;
 
 /** The scene for an hour picked on the chart, tied to the place it was picked for. */
-export interface ScenePreview {
+export interface ScenePreview extends HomeScene {
   placeKey: string;
-  scene: SceneKind;
-  parked: boolean;
 }
 
 /** Reports the picked hour's scene once the chart settles, or null back on the opening hour. */

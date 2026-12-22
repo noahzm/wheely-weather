@@ -204,12 +204,14 @@ function SceneryStrip({
   distance,
   pass,
   layer = 'terrain',
+  onLoadEnd,
 }: Readonly<{
   source: ImageSourcePropType;
   width: number;
   distance?: number;
   pass: number;
   layer?: keyof typeof STRIPS;
+  onLoadEnd: () => void;
 }>) {
   const { top, height } = STRIPS[layer];
   const origin = Math.round((TILE_WIDTH - width) / 2) + (distance ?? 0);
@@ -223,6 +225,7 @@ function SceneryStrip({
           key={i}
           source={source}
           fadeDuration={0}
+          onLoadEnd={i === 0 ? onLoadEnd : undefined}
           style={[
             styles.scenery,
             {
@@ -236,12 +239,42 @@ function SceneryStrip({
   );
 }
 
+// The rider is always one; the field comes next, then whichever of these the scene has.
+function countSheets({
+  upper,
+  clouds: hasClouds,
+  ridge,
+}: Record<'upper' | 'clouds' | 'ridge', boolean>) {
+  return 2 + Number(upper) + Number(hasClouds) + (ridge ? 2 : 0);
+}
+
+const SHEET_SLOTS = 5;
+const SHEET_STAGGER_MS = 250;
+
+/** How many of the scene's sheet slots to mount: all of them, or one more at a time while staged. */
+function useStagedSheets(staged: boolean) {
+  const [count, setCount] = useState(0);
+  const waiting = staged && count < SHEET_SLOTS;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => {
+      setCount((n) => n + 1);
+    }, SHEET_STAGGER_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [waiting, count]);
+  return staged ? count : SHEET_SLOTS;
+}
+
 export function RisoSceneArt({
   kind,
   parked = false,
   paused,
   skyWidth,
   titleBottom,
+  staged = false,
+  onReady,
 }: Readonly<{
   kind: SceneKind;
   /** Not a time to ride: the cat stands by its bike and the scenery holds still. */
@@ -249,6 +282,10 @@ export function RisoSceneArt({
   paused: boolean;
   skyWidth: number;
   titleBottom: number;
+  /** Mounted ahead of time: bring in one sheet at a time, so no frame waits on them all. */
+  staged?: boolean;
+  /** Called once every sheet has loaded. */
+  onReady: () => void;
 }>) {
   const { width } = useWindowDimensions();
   const panorama = useRef<ComponentRef<typeof View>>(null);
@@ -296,6 +333,14 @@ export function RisoSceneArt({
   const scale = Math.min(1.09, width / RISO_VIEW_W);
   const pass = frame % INK_PASSES;
   const upper = upperSheets[kind];
+  const showUpper = upper != null && skyWidth >= 48;
+  const sheetCount = countSheets({ upper: showUpper, clouds: !isHot(kind), ridge: ridge != null });
+  const mounted = useStagedSheets(staged);
+  const loaded = useRef(new Set<string>());
+  function markLoaded(sheet: string) {
+    loaded.current.add(sheet);
+    if (loaded.current.size >= sheetCount) onReady();
+  }
   // The fair-weather frames have more transparent space before the first cloud.
   const leadingSky = kind === 'clear' || kind === 'night-clear' ? 78 : 0;
   const skyRight =
@@ -306,7 +351,7 @@ export function RisoSceneArt({
     <View ref={panorama} style={styles.panorama}>
       {/* Keep the sky beside the title, above any pinned places or notices.
           A long title can leave too little room for legible weather marks. */}
-      {upper && skyWidth >= 48 && (
+      {showUpper && mounted > 1 && (
         <View
           style={[
             styles.upperWindow,
@@ -321,6 +366,9 @@ export function RisoSceneArt({
             fadeDuration={0}
             resizeMode="stretch"
             testID="riso-upper-sky"
+            onLoadEnd={() => {
+              markLoaded('upper');
+            }}
             style={[
               styles.sheet,
               {
@@ -335,16 +383,22 @@ export function RisoSceneArt({
           />
         </View>
       )}
-      {!isHot(kind) && (
+      {!isHot(kind) && mounted > 2 && (
         <SceneryStrip
           source={isFair(kind) ? strips.fair : strips.grey}
           layer="clouds"
+          onLoadEnd={() => {
+            markLoaded('clouds');
+          }}
           width={width}
           pass={pass}
         />
       )}
-      {ridge && (
+      {ridge && mounted > 3 && (
         <SceneryStrip
+          onLoadEnd={() => {
+            markLoaded('ridge');
+          }}
           width={width}
           layer="moving"
           source={ridge}
@@ -352,15 +406,23 @@ export function RisoSceneArt({
           distance={riding ? tick * 2 : undefined}
         />
       )}
-      <SceneryStrip
-        width={width}
-        source={field}
-        layer={ridge ? 'moving' : 'terrain'}
-        pass={pass}
-        distance={riding ? tick * 6 : undefined}
-      />
-      {ridge && (
+      {mounted > 0 && (
         <SceneryStrip
+          width={width}
+          source={field}
+          layer={ridge ? 'moving' : 'terrain'}
+          pass={pass}
+          distance={riding ? tick * 6 : undefined}
+          onLoadEnd={() => {
+            markLoaded('field');
+          }}
+        />
+      )}
+      {ridge && mounted > 4 && (
+        <SceneryStrip
+          onLoadEnd={() => {
+            markLoaded('track');
+          }}
           width={width}
           layer="gravel"
           source={strips.track}
@@ -372,6 +434,9 @@ export function RisoSceneArt({
         <Image
           testID="riso-rider"
           source={rider}
+          onLoadEnd={() => {
+            markLoaded('rider');
+          }}
           resizeMode="stretch"
           fadeDuration={0}
           style={[
