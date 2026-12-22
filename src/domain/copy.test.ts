@@ -69,6 +69,13 @@ describe('verdict labels', () => {
     expect(getVerdictLabel('no', 'A')).not.toBe('');
   });
 
+  it('addresses you directly in borderline verdicts', () => {
+    vi.setSystemTime(new Date(2026, 6, 2, 9));
+    const labels = Array.from({ length: 60 }, (_, i) => getVerdictLabel('maybe', `Place ${i}`));
+    expect(labels).toContain('Your choice');
+    expect(labels.join(' ')).not.toMatch(/\brider\b/i);
+  });
+
   it('keeps no-status labels distinct from the hero opener and free of hedging', () => {
     vi.setSystemTime(new Date(2026, 6, 2, 9, 0, 0));
     const seen = new Set<string>();

@@ -115,6 +115,7 @@ function useGlide(params: {
     isMagnetAnimatingRef,
     cancelMagnetAnimation,
     isProgrammaticScroll,
+    scrollProgrammatically,
     finishSnap,
     animateSnapTo,
   };
@@ -200,6 +201,7 @@ function useMagnetSnap(params: {
     cancelWheelIdleSnap,
     animateSnapTo,
     isProgrammaticScroll: glide.isProgrammaticScroll,
+    scrollProgrammatically: glide.scrollProgrammatically,
     isMagnetAnimatingRef,
   };
 }
@@ -212,21 +214,29 @@ function useInitialChartScroll(params: {
   count: number;
   maxIndex: number;
   viewportWidth: number;
-  scrollRef: ScrollRef;
+  scrollProgrammatically: (x: number) => void;
   publishScrollOffset: PublishScrollOffset;
 }) {
-  const { openingIdx, count, maxIndex, viewportWidth, scrollRef, publishScrollOffset } = params;
+  const {
+    openingIdx,
+    count,
+    maxIndex,
+    viewportWidth,
+    scrollProgrammatically,
+    publishScrollOffset,
+  } = params;
   const hasInitialScroll = useRef(false);
 
   // Web lays out synchronously and keeps its position across relayouts, so
-  // unlike native this never needs re-asserting.
+  // unlike native this never needs re-asserting. Its scroll event must read as
+  // programmatic: taken for the rider's, it cancelled a shortcut tapped just after load.
   useEffect(() => {
     if (viewportWidth <= 0 || count === 0 || hasInitialScroll.current) return;
     hasInitialScroll.current = true;
     const x = chartScrollOffsetForIndex(openingIdx, viewportWidth, maxIndex);
-    scrollRef.current?.scrollTo({ x, animated: false });
+    scrollProgrammatically(x);
     publishScrollOffset(x, false);
-  }, [viewportWidth, count, openingIdx, maxIndex, scrollRef, publishScrollOffset]);
+  }, [viewportWidth, count, openingIdx, maxIndex, scrollProgrammatically, publishScrollOffset]);
 }
 
 /** Wires the ScrollView's scroll and drag callbacks to selection and the magnet. */
@@ -352,7 +362,7 @@ export function useHourlyScrollPicker(
     count,
     maxIndex,
     viewportWidth,
-    scrollRef,
+    scrollProgrammatically: magnet.scrollProgrammatically,
     publishScrollOffset,
   });
 

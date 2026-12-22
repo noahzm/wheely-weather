@@ -169,6 +169,7 @@ export function RideVerdict({
         ...c.condition[resolvedCondition],
       };
 
+  const forTomorrow = !waiting && (rideWindow ?? ratedWindow)?.tomorrow === true;
   const headlineText = (label ?? message.lead).replace(/(, but|:)$/i, '').trim();
   const issuesSentence = formatIssuesAsSentence(message.issues);
   const detailSentence = label ? formatVerdictDetail(status, message) : issuesSentence;
@@ -176,6 +177,7 @@ export function RideVerdict({
   const stars = score == null ? 0 : scoreToStars(score);
 
   const spokenMessage = [
+    forTomorrow ? 'Tomorrow.' : '',
     meta.defaultLabel,
     headlineText,
     score == null ? '' : `Ride score ${stars} out of 5 stars.`,
@@ -196,7 +198,7 @@ export function RideVerdict({
         <View style={styles.verdictClip}>
           <View style={[styles.headerBand, { backgroundColor: meta.bg }]}>
             <ThemedText style={[styles.conditionLabel, { color: meta.ink }]}>
-              {meta.stamp}
+              {forTomorrow ? `Tomorrow · ${meta.stamp}` : meta.stamp}
             </ThemedText>
             {score != null && (
               <StarRating

@@ -47,14 +47,18 @@ for (const [terrain, skies] of Object.entries({
     .extract({ left: 0, top: 166, width, height: 36 })
     .png()
     .toBuffer();
-  for (const sky of skies) {
-    const dir = `targets/widget/Assets.xcassets/ride-${sky}.imageset`;
+  // The dry skies have a second drawing, for a verdict that says not to ride.
+  const parked =
+    terrain === 'day' || terrain === 'wet-field' ? skies.map((s) => 'parked-' + s) : [];
+  for (const scene of [...skies, ...parked]) {
+    const name = scene.startsWith('parked-') ? scene : 'ride-' + scene;
+    const dir = `targets/widget/Assets.xcassets/${name}.imageset`;
     await mkdir(dir, { recursive: true });
     await sharp({ create: { width, height, channels: 4, background: 'transparent' } })
       .composite([
         { input: hills, left: 0, top: 72 },
         { input: trail, left: 0, top: 166 },
-        await crop(sky, 12, 168, 336),
+        await crop(scene, 12, 168, 336),
       ])
       .png({ palette: true, dither: 0 })
       .toFile(dir + '/1x.png');

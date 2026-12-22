@@ -9,6 +9,7 @@ import {
   saveCachedForecast,
 } from './forecastCache';
 import type { ForecastSnapshot } from './forecastSnapshot';
+import * as labelRepair from './locationLabelRepair';
 import { buildMockWeather } from './mockWeather';
 import type { SavedLocation } from './settingsCodec';
 
@@ -94,6 +95,23 @@ describe('loadCachedForecast', () => {
     expect(cached?.savedLocation).toEqual(PORTLAND);
     expect(cached?.snapshot.location).toBe('Portland');
     expect(getMemoryCachedForecast(PORTLAND)).not.toBeNull();
+  });
+
+  it('hydrates a corrected forecast offline without looking up the legacy saved name', async () => {
+    const corrected = { ...RALEIGH, name: 'Raleigh, NC' };
+    await saveCachedForecast(buildSnapshot({ location: corrected.name }), corrected);
+    clearMemoryCachedForecasts();
+    storeActiveLocation({ ...RALEIGH, name: 'Georgetown, Raleigh, USA' });
+    const repair = vi.spyOn(labelRepair, 'repairLegacyLocationLabel');
+    try {
+      await expect(loadCachedForecast()).resolves.toMatchObject({
+        savedLocation: corrected,
+        snapshot: { location: corrected.name },
+      });
+      expect(repair).not.toHaveBeenCalled();
+    } finally {
+      repair.mockRestore();
+    }
   });
 
   it('misses when the cache was written for a different location', async () => {

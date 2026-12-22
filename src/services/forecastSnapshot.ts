@@ -53,6 +53,8 @@ export interface ForecastSnapshot {
   rideDuration?: RideDuration;
   /** Whether `weather` was built with night riding enabled. */
   nightRiding?: boolean;
+  /** The place's UTC offset, for alert times. Absent for mocks. */
+  utcOffsetSeconds?: number;
   /**
    * The payload `weather` was parsed from, so the widget can rate the hours
    * ahead (`forecastFromHour`). Memory only: the disk cache doesn't store it,
@@ -177,6 +179,7 @@ export async function getForecastSnapshot({
       },
       rideDuration,
       nightRiding,
+      utcOffsetSeconds: data.utc_offset_seconds,
       forecastData: data,
     },
     extras,

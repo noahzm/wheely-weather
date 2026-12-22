@@ -393,16 +393,17 @@ export const getDaylightWarning = (
 ): string | null => {
   if (!hourly || !daylight) return null;
   const { sunriseHour, sunsetHour } = daylight;
-  if (
-    rideWindow &&
-    (rideWindow.startHour < sunriseHour ||
-      rideWindow.endHour > sunsetHour ||
-      rideWindow.endHour < rideWindow.startHour)
-  ) {
-    return DAYLIGHT_MESSAGES.DARK_WARNING;
+  // A picked window settles it: loose good hours after dark don't matter when
+  // the suggested ride is in daylight.
+  if (rideWindow) {
+    const { startHour, endHour } = rideWindow;
+    const pastMidnight = endHour < startHour;
+    if (pastMidnight || endHour > sunsetHour) return DAYLIGHT_MESSAGES.DARK_WARNING;
+    return startHour < sunriseHour ? DAYLIGHT_MESSAGES.BEFORE_SUNRISE : null;
   }
   const goodHours = hourly.filter((h) => h.condition === 'good' || h.condition === 'fair');
   if (goodHours.length === 0) return null;
+  if (goodHours.every((h) => h.hour < sunriseHour)) return DAYLIGHT_MESSAGES.BEFORE_SUNRISE;
   if (goodHours.every((h) => h.hour < sunriseHour || h.hour >= sunsetHour))
     return DAYLIGHT_MESSAGES.DARK_WARNING;
   return null;

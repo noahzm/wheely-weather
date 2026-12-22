@@ -8,6 +8,7 @@ import {
   useAppearance,
   useExposureLevel,
   useHomeLocation,
+  useHomeLocationLabel,
   useHomeLocationAuto,
   useNightRiding,
   useRideDuration,
@@ -30,9 +31,7 @@ export default function SettingsScreen() {
 
   const active = forecast.savedLocation;
   const homeBaseline = forecast.snapshot?.acclimatization.homeBaseline ?? null;
-  const homeLabel =
-    homeLocation?.name ??
-    (homeLocation ? `${homeLocation.lat.toFixed(1)}, ${homeLocation.lon.toFixed(1)}` : null);
+  const homeLabel = useHomeLocationLabel(homeLocation);
 
   const homeLocationAuto = useHomeLocationAuto();
   const router = useRouter();

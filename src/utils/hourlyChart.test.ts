@@ -15,6 +15,7 @@ import {
   chartClampScrollOffset,
   chartCenterXFromClampedScroll,
   chartInterpolateAtCenter,
+  chartLabelOpacity,
   chartContentPadding,
   chartDotOpacity,
   chartDotRadius,
@@ -412,5 +413,16 @@ describe('chartWindowLabel', () => {
     expect(chartWindowLabel(4 * CHART_X_STEP)).toBe('Ride window');
     expect(chartWindowLabel(3 * CHART_X_STEP)).toBe('Ride window');
     expect(chartWindowLabel(2 * CHART_X_STEP)).toBe('Ride');
+  });
+});
+
+describe('chartLabelOpacity', () => {
+  it('hides a label until all of it fits inside the chart', () => {
+    const width = 300;
+    expect(chartLabelOpacity(5, chartX(5), width)).toBe(1);
+    expect(chartLabelOpacity(5, chartX(5) - width / 2, width)).toBe(0);
+    expect(chartLabelOpacity(5, chartX(5) - width / 2 + 22, width)).toBe(0);
+    expect(chartLabelOpacity(5, chartX(5) - width / 2 + 25, width)).toBeCloseTo(0.5);
+    expect(chartLabelOpacity(5, 0, 0)).toBe(1);
   });
 });

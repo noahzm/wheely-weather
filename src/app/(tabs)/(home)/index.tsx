@@ -5,6 +5,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -21,7 +22,7 @@ import Animated, {
 import { Stack, useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Head from 'expo-router/head';
-import { Navigation } from '@/components/wheely/icons';
+import { HomeCityHeading, skyInk, WEB_SKY_ROOM } from '@/components/wheely/home-city-heading';
 
 import {
   CurrentLocationBadge,
@@ -36,8 +37,6 @@ import {
   RideVerdict,
   StaleDataNotice,
   WeatherAlerts,
-  WebScreenHeader,
-  WebScreenTitle,
   bottomNavBarHeight,
 } from '@/components/wheely';
 import { useSceneLayout } from '@/components/wheely/use-scene-layout';
@@ -48,7 +47,7 @@ import {
   WebCompactTitleBar,
   useWebTitleCollapse,
 } from '@/components/wheely/web-screen-header';
-import { PlatformIcon, SectionTitle } from '@/components/wheely/primitives';
+import { SectionTitle } from '@/components/wheely/primitives';
 import { PreviewResetButton } from '@/components/wheely/preview-reset-button';
 import { ThemedText } from '@/components/themed-text';
 import { getVerdictSky } from '@/domain/weather-codes';
@@ -66,39 +65,25 @@ import { useMinimumRefreshing } from '@/hooks/use-minimum-refreshing';
 import { useWheelyColors } from '@/hooks/use-theme';
 import { GearStylePicker } from '@/components/wheely/gear-style-picker';
 import { HourlyNoteStickers } from '@/components/wheely/hourly-note-stickers';
-import { resolveHomeCity } from '@/utils/locationTitle';
+import { homeTitle, resolveHomeCity } from '@/utils/locationTitle';
+import { formatTemperature } from '@/utils/temperature';
 import { formatUpdatedAgo } from '@/utils/timeFormat';
 import type { Weather } from '@/types/weather';
 import { contentColumnStyle, screenGutterStyle } from '@/components/wheely/content-column';
-import { SceneColors, Spacing, TRANSPARENT, Type, type WheelyPalette } from '@/constants/theme';
+import {
+  LARGE_TEXT_SCALE,
+  SceneColors,
+  Spacing,
+  TRANSPARENT,
+  Type,
+  type WheelyPalette,
+} from '@/constants/theme';
 import { isSkyUnderStatusBar } from '@/utils/homeScene';
 import { largeTitleStyle } from '@/utils/large-title-stack-options';
 
 const isWeb = Platform.OS === 'web';
 const isIOS = Platform.OS === 'ios';
 const PLACE_FADE_MS = 260;
-
-/**
- * Web has no navigation bar over its title, so while the scene shows, this
- * keeps the city heading tucked cleanly inside the calm upper-left sky.
- */
-const WEB_SKY_ROOM = Spacing.four;
-
-// Color-free, so it lives outside the palette-driven `makeStyles`.
-const headingStyles = StyleSheet.create({
-  cityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    maxWidth: '100%',
-  },
-  heading: {
-    alignSelf: 'stretch',
-  },
-  skyRoom: {
-    paddingTop: WEB_SKY_ROOM,
-  },
-});
 
 // Home spacing system: 16 (Spacing.three) from any title to its card's edge —
 // stickers and pills that straddle that edge rise into the gap rather than
@@ -107,44 +92,6 @@ const headingStyles = StyleSheet.create({
 // stamps that hang off a card's bottom (the hourly "Poor" burst) need room
 // above the next title.
 const SECTION_GAP = 28;
-
-// Use dark lettering on the lighter inks, including the heat and alert skies.
-function skyInk(scene: SceneKind | null) {
-  if (scene == null) return;
-  return scene === 'heat' || scene === 'partly' || scene === 'storm'
-    ? SceneColors.outline
-    : SceneColors.ink;
-}
-
-function WebCityHeading({
-  city,
-  following,
-  scene = null,
-}: Readonly<{ city: string; following: boolean; scene?: SceneKind | null }>) {
-  const c = useWheelyColors();
-  if (!isWeb || city.length === 0) return null;
-  const ink = skyInk(scene) ?? c.ink;
-  return (
-    <View style={[headingStyles.heading, scene && headingStyles.skyRoom]}>
-      <WebScreenHeader
-        variant="title"
-        withScreenGutter={false}
-        title={
-          <View
-            accessibilityRole="header"
-            accessibilityLabel={
-              following ? `Location: ${city}, following your current location` : `Location: ${city}`
-            }
-            style={headingStyles.cityRow}
-          >
-            <WebScreenTitle color={ink}>{city}</WebScreenTitle>
-            {following && <PlatformIcon icon={Navigation} size={20} color={ink} filled />}
-          </View>
-        }
-      />
-    </View>
-  );
-}
 
 function HomeSceneChrome({
   scene,
@@ -206,6 +153,7 @@ function HomeSections({
   thresholds,
   refreshing = false,
   placeKey,
+  utcOffsetSeconds,
 }: Readonly<{
   weather: Weather;
   derived: HomeState;
@@ -213,11 +161,14 @@ function HomeSections({
   refreshing?: boolean;
   /** The place the forecast is for; a change fades the new place's sections in. */
   placeKey: string;
+  /** The place's UTC offset, so alert times read on its clock. */
+  utcOffsetSeconds?: number;
 }>) {
   const c = useWheelyColors();
   const styles = makeStyles(c);
   const reduceMotion = useReducedMotion();
   const entrance = useHomeEntrance();
+  const stackNotes = useWindowDimensions().fontScale > LARGE_TEXT_SCALE;
   const sectionsOpacity = useSharedValue(1);
   const prevPlaceRef = useRef(placeKey);
 
@@ -255,6 +206,15 @@ function HomeSections({
     opacity: sectionsOpacity.value,
   }));
 
+  const hourlyNotes =
+    weather.hourly.length > 0 ? (
+      <HourlyNoteStickers
+        rainTiming={derived.rainTiming}
+        daylightWarning={activeDaylightWarning}
+        stacked={stackNotes}
+      />
+    ) : null;
+
   return (
     <Animated.View style={[styles.sectionsWrap, animatedStyle]}>
       {/* Alerts belong to the verdict, so they group with it and skip the
@@ -276,7 +236,7 @@ function HomeSections({
         {derived.alerts.length > 0 && (
           <Stagger order={2}>
             <View style={styles.alerts}>
-              <WeatherAlerts alerts={derived.alerts} />
+              <WeatherAlerts alerts={derived.alerts} utcOffsetSeconds={utcOffsetSeconds} />
             </View>
           </Stagger>
         )}
@@ -285,20 +245,12 @@ function HomeSections({
       <Stagger order={3}>
         <View style={styles.section}>
           {/* The notes ride in the title row (like the kit's style picker) and
-              straddle the card's top edge, so they don't push the card down. */}
+              straddle the card's top edge, so they don't push the card down. Large
+              text leaves no room beside the title, so there they get their own row. */}
           <View style={styles.overlappingTitle}>
-            <SectionTitle
-              title="Hour by hour"
-              rightAccessory={
-                weather.hourly.length > 0 ? (
-                  <HourlyNoteStickers
-                    rainTiming={derived.rainTiming}
-                    daylightWarning={activeDaylightWarning}
-                  />
-                ) : null
-              }
-            />
+            <SectionTitle title="Hour by hour" rightAccessory={stackNotes ? null : hourlyNotes} />
           </View>
+          {stackNotes && hourlyNotes}
           <HourlyForecast
             chart={hourlyChart}
             thresholds={thresholds}
@@ -418,6 +370,7 @@ export default function HomeScreen() {
         scene={scene}
         onScroll={sky.onScroll}
         city={city}
+        temperature={weather && formatTemperature(weather.temperature, tempUnit)}
         followingDevice={followingDevice}
         locating={locating}
         setLocating={setLocating}
@@ -468,7 +421,6 @@ function HomeLocationPromptScreen({
         ]}
       >
         <View style={styles.safeArea}>
-          <WebCityHeading city="" following={false} />
           <View style={styles.content}>
             <LocationPromptState
               busy={locating}
@@ -494,14 +446,23 @@ function homeRefreshControl({
   refreshing,
   onRefresh,
   title,
+  sceneInk,
   c,
-}: Readonly<{ refreshing: boolean; onRefresh: () => void; title?: string; c: WheelyPalette }>) {
+}: Readonly<{
+  refreshing: boolean;
+  onRefresh: () => void;
+  title?: string;
+  /** Set while the sky is behind the spinner. */
+  sceneInk?: string;
+  c: WheelyPalette;
+}>) {
   return (
     <RefreshControl
       refreshing={refreshing}
       onRefresh={onRefresh}
       title={title}
-      titleColor={c.mutedInk}
+      titleColor={sceneInk ?? c.mutedInk}
+      tintColor={sceneInk}
       colors={[c.primary, c.accent]}
       progressBackgroundColor={c.paper}
     />
@@ -525,6 +486,7 @@ function HomePlaceRow({
         savedLocation={forecast.savedLocation}
         followingDevice={followingDevice}
         onScene={scene != null}
+        sceneInk={skyInk(scene)}
         onSelectCurrentLocation={() => {
           void forecast.useDeviceLocation();
         }}
@@ -562,6 +524,7 @@ function HomeContent({
   scene,
   onScroll,
   city,
+  temperature,
   followingDevice,
   locating,
   setLocating,
@@ -574,6 +537,8 @@ function HomeContent({
   scene: SceneKind | null;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   city: string;
+  /** The current temperature, already in the rider's unit. */
+  temperature: string | null;
   followingDevice: boolean;
   locating: boolean;
   setLocating: (val: boolean) => void;
@@ -586,6 +551,7 @@ function HomeContent({
   const scrollRef = useRef<ScrollViewInstance>(null);
   // A repeat Weather tab tap scrolls past the collapsed title's edge to reopen it.
   const sceneLayout = useSceneLayout(onScroll);
+  const [skyWidth, setSkyWidth] = useState(0);
   const scrollProps = useLargeTitleScrollToTop(scrollRef, showRefreshing, sceneLayout.onScroll);
   const titleCollapsed = useWebTitleCollapse(scene ? WEB_SKY_ROOM : 0);
   if (forecast.loading) {
@@ -615,8 +581,11 @@ function HomeContent({
     forecast.snapshot,
     forecast.statusMessage,
   );
+  const sceneInk = skyInk(scene);
   const headerContent: ReactNode = headerText ? (
-    <ThemedText style={styles.statusMessage}>{headerText}</ThemedText>
+    <ThemedText style={[styles.statusMessage, sceneInk != null && { color: sceneInk }]}>
+      {headerText}
+    </ThemedText>
   ) : null;
 
   const scrollHostStyle = isWeb ? styles.scrollHost : undefined;
@@ -632,6 +601,7 @@ function HomeContent({
           refreshing: showRefreshing,
           onRefresh: forecast.refresh,
           title: refreshTitle,
+          sceneInk,
           c,
         })}
         contentContainerStyle={[
@@ -642,6 +612,8 @@ function HomeContent({
         {scene && (
           <HomeBackdrop
             kind={scene}
+            parked={sections?.derived.status === 'no' || sections?.derived.waiting}
+            skyWidth={skyWidth}
             offset={sceneLayout.offset}
             groundTop={sceneLayout.groundTop}
             offscreen={sceneLayout.offscreen}
@@ -656,7 +628,13 @@ function HomeContent({
           style={styles.pageGrain}
         />
         <View style={styles.safeArea}>
-          <WebCityHeading city={city} following={followingDevice} scene={scene} />
+          <HomeCityHeading
+            city={city}
+            temperature={temperature}
+            following={followingDevice}
+            scene={scene}
+            onSkyWidth={setSkyWidth}
+          />
           <View style={styles.content} onLayout={sceneLayout.onContentLayout}>
             <HomePlaceRow forecast={forecast} followingDevice={followingDevice} scene={scene} />
             {forecast.errorKind && sections && (
@@ -671,6 +649,7 @@ function HomeContent({
                   thresholds={sections.thresholds}
                   refreshing={forecast.refreshing}
                   placeKey={`${forecast.snapshot?.mockScenario ?? ''}|${forecast.snapshot?.location ?? ''}`}
+                  utcOffsetSeconds={forecast.snapshot?.utcOffsetSeconds}
                 />
               </View>
             )}
@@ -682,7 +661,9 @@ function HomeContent({
           </View>
         </View>
       </ScrollView>
-      {isWeb && city.length > 0 && <WebCompactTitleBar title={city} visible={titleCollapsed} />}
+      {isWeb && city.length > 0 && (
+        <WebCompactTitleBar title={homeTitle(city, temperature)} visible={titleCollapsed} />
+      )}
     </View>
   );
 }

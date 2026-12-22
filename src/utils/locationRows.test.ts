@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  CURRENT_PILL_ID,
   buildSections,
   homeAccessibilityLabel,
   isActive,
@@ -8,14 +9,36 @@ import {
   isPinned,
   isSavablePlace,
   pinAccessibilityLabel,
+  pinPillId,
   placeKey,
   resolveSuggestedPlace,
   sameCoords,
+  selectedPillId,
 } from './locationRows';
 
 const PORTLAND = { lat: 45.5, lon: -122.6, label: 'Portland' };
 const AUSTIN = { lat: 30.3, lon: -97.7, label: 'Austin' };
 const DENVER = { lat: 39.7, lon: -105, label: 'Denver' };
+
+describe('selectedPillId', () => {
+  const pinnedLocations = [PORTLAND, AUSTIN];
+  it('names the pin on screen, the Current pill, or neither', () => {
+    const at = (savedLocation: typeof DENVER | null, followingDevice = false) =>
+      selectedPillId({
+        pinnedLocations,
+        savedLocation: savedLocation && {
+          ...savedLocation,
+          name: savedLocation.label,
+          source: 'manual',
+        },
+        followingDevice,
+      });
+    expect(at(AUSTIN)).toBe(pinPillId(AUSTIN));
+    expect(at(AUSTIN, true)).toBe(CURRENT_PILL_ID);
+    expect(at(DENVER)).toBeNull();
+    expect(at(null)).toBeNull();
+  });
+});
 
 const ids = (sections: ReturnType<typeof buildSections>) => sections.map((s) => s.id);
 

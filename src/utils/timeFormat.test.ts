@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { formatHourSpan, formatUpdatedAgo, fullHourLabel } from './timeFormat';
+import {
+  formatAlertExpiry,
+  formatCompactHourSpan,
+  formatHourSpan,
+  formatUpdatedAgo,
+  fullHourLabel,
+} from './timeFormat';
 
 describe('fullHourLabel', () => {
   it('formats midnight as 12 AM', () => {
@@ -55,5 +61,38 @@ describe('formatUpdatedAgo', () => {
     const midnight = new Date('2024-06-01T00:15:00');
     expect(formatUpdatedAgo(noon, NOW)).toBe('Updated 12:15 PM');
     expect(formatUpdatedAgo(midnight, NOW)).toBe('Updated 12:15 AM');
+  });
+});
+
+describe('formatCompactHourSpan', () => {
+  it('says AM or PM once when both ends share it', () => {
+    expect(formatCompactHourSpan(12, 15)).toBe('12–3 PM');
+    expect(formatCompactHourSpan(7, 10)).toBe('7–10 AM');
+    expect(formatCompactHourSpan(9, 12)).toBe('9 AM–12 PM');
+    expect(formatCompactHourSpan(0, 24)).toBe('12 AM–midnight');
+  });
+});
+
+describe('formatAlertExpiry', () => {
+  // 1 PM on Monday, Dec 21 in New York.
+  const now = new Date('2026-12-21T18:00:00Z');
+  const newYork = -5 * 3600;
+
+  it('names the day on the place’s own clock', () => {
+    expect(formatAlertExpiry('2026-12-21T23:09:00Z', newYork, now)).toBe('today, 6:09 PM');
+    expect(formatAlertExpiry('2026-12-22T14:00:00Z', newYork, now)).toBe('tomorrow, 9 AM');
+    expect(formatAlertExpiry('2026-12-23T23:00:00Z', newYork, now)).toBe('Wed, 6 PM');
+    expect(formatAlertExpiry('2026-12-30T23:00:00Z', newYork, now)).toBe('Dec 30, 6 PM');
+    // Already tomorrow in Sydney.
+    expect(formatAlertExpiry('2026-12-22T01:00:00Z', 11 * 3600, now)).toBe('today, 12 PM');
+  });
+
+  it('falls back to the time’s own offset, and drops unreadable times', () => {
+    expect(formatAlertExpiry('2026-12-21T18:09:00-05:00', undefined, now)).toBe('today, 6:09 PM');
+    expect(formatAlertExpiry('2026-12-22T09:30:00+05:30', undefined, now)).toBe(
+      'tomorrow, 9:30 AM',
+    );
+    expect(formatAlertExpiry('2026-12-21T23:09:00Z', undefined, now)).toMatch(/, \d+:09 [AP]M$/);
+    expect(formatAlertExpiry('soon', newYork, now)).toBeNull();
   });
 });

@@ -237,6 +237,21 @@ export function chartDotRadiusAtCenter(
   return base;
 }
 
+// Half the widest hour label ("10 AM"), then the stretch it fades in over.
+const HOUR_LABEL_HALF_WIDTH = 22;
+const HOUR_LABEL_FADE = 6;
+
+/**
+ * Hour label opacity: 0 until the whole label fits inside the viewport, so a
+ * resting chart never shows a sliced time at its edges. Worklet-safe.
+ */
+export function chartLabelOpacity(idx: number, centerX: number, viewportWidth: number): number {
+  'worklet';
+  if (viewportWidth <= 0) return 1;
+  const room = viewportWidth / 2 - Math.abs(chartX(idx) - centerX) - HOUR_LABEL_HALF_WIDTH;
+  return Math.min(1, Math.max(0, room / HOUR_LABEL_FADE));
+}
+
 /** Static dot opacity: past hours are muted, except the "now" dot. */
 export function chartDotOpacity(isPast: boolean, isNow: boolean): number {
   return isPast && !isNow ? DOT_OPACITY_MUTED : 1;

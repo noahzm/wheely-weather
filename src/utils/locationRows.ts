@@ -1,4 +1,4 @@
-import type { RecentLocation } from '@/services/locationStorage';
+import type { RecentLocation, SavedLocation } from '@/services/locationStorage';
 
 /** A location row, plus the synthetic "use current location" entry. */
 export type RowItem = RecentLocation & {
@@ -28,6 +28,29 @@ export function sameCoords(
   other: { lat: number; lon: number } | null | undefined,
 ): boolean {
   return other?.lat === place.lat && other.lon === place.lon;
+}
+
+/** The Current pill's scroll id in the pinned places bar. */
+export const CURRENT_PILL_ID = 'current';
+
+/** A pinned place's scroll id in the pinned places bar. */
+export function pinPillId(place: { lat: number; lon: number }): string {
+  return `${place.lat}-${place.lon}`;
+}
+
+/** The pill for the place on screen, or null when it isn't one of the pins. */
+export function selectedPillId({
+  pinnedLocations,
+  savedLocation,
+  followingDevice,
+}: {
+  pinnedLocations: RecentLocation[];
+  savedLocation: SavedLocation | null;
+  followingDevice: boolean;
+}): string | null {
+  if (followingDevice) return CURRENT_PILL_ID;
+  const pin = pinnedLocations.find((place) => sameCoords(place, savedLocation));
+  return pin ? pinPillId(pin) : null;
 }
 
 /** True if the given coordinates match the saved home location. */
@@ -64,7 +87,7 @@ export function isSavablePlace(item: RowItem): boolean {
  */
 export async function resolveSuggestedPlace(
   place: RowItem,
-  resolve: (id: string) => Promise<{ lat: number; lon: number } | null>,
+  resolve: (id: string) => Promise<{ lat: number; lon: number; label?: string } | null>,
 ): Promise<RecentLocation | null> {
   if (!place._completionId) return place;
   const coords = await resolve(place._completionId);
@@ -72,7 +95,7 @@ export async function resolveSuggestedPlace(
   return {
     lat: coords.lat,
     lon: coords.lon,
-    label: place.label,
+    label: coords.label ?? place.label,
     displayName: place.displayName,
   };
 }

@@ -27,8 +27,8 @@ describe('largeTitleStackOptions', () => {
     expect(opts.headerTintColor).toBe(WheelyTheme.light.ink);
     expect(opts.headerTitleStyle.fontFamily).toBe(HEADING_FONT);
     expect(opts.headerLargeTitleStyle.fontFamily).toBe(HEADING_FONT);
-    expect(opts.headerTitleStyle.fontWeight).toBe('400');
-    expect(opts.headerLargeTitleStyle.fontWeight).toBe('400');
+    expect(opts.headerTitleStyle.fontWeight).toBe('700');
+    expect(opts.headerLargeTitleStyle.fontWeight).toBe('700');
   });
 
   it('sets regular headerBlurEffect on iOS versions prior to 26', () => {

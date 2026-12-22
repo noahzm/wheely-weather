@@ -8,7 +8,11 @@ import {
 } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { type RecentLocation, type SavedLocation } from '@/services/locationStorage';
+import {
+  removeRecentLocation,
+  type RecentLocation,
+  type SavedLocation,
+} from '@/services/locationStorage';
 import { getForecastErrorKind } from '@/services/forecastSnapshot';
 import { getMemoryCachedForecast, type ForecastCacheSettings } from '@/services/forecastCache';
 import {
@@ -20,6 +24,7 @@ import {
 } from '@/hooks/settings-context';
 import { isSuspendedTimeout } from '@/services/http';
 import { captureError } from '@/services/telemetry';
+import { placeKey, sameCoords } from '@/utils/locationRows';
 
 import {
   applyForecastSuccess,
@@ -55,6 +60,26 @@ function useTogglePin(
   );
 }
 
+function useRemoveRecent(
+  setState: Dispatch<SetStateAction<ForecastState>>,
+  removedRecentsRef: { current: Set<string> },
+) {
+  return async (place: RecentLocation) => {
+    try {
+      await removeRecentLocation(place);
+      removedRecentsRef.current.add(placeKey(place));
+      setState((current) => ({
+        ...current,
+        recentLocations: current.recentLocations.filter((entry) => !sameCoords(entry, place)),
+      }));
+      return true;
+    } catch (error) {
+      captureError(error, { where: 'removeRecentLocation' });
+      return false;
+    }
+  };
+}
+
 function peekOverrideCache(
   locationOverride: SavedLocation | null | undefined,
   refreshOnly: boolean,
@@ -80,6 +105,34 @@ function useForecastRelocation(
   // Native's foreground watch brings a fresh fix on resume; only web waits on GPS.
   const relocateOnResume = useCallback(() => relocate(Platform.OS === 'web'), [relocate]);
   return { canRelocate, relocate, relocateOnResume };
+}
+
+function usePullToRefresh({
+  needsLocationRef,
+  relocatingRef,
+  setState,
+  relocate,
+  loadForecast,
+}: {
+  needsLocationRef: { current: boolean };
+  relocatingRef: { current: boolean };
+  setState: Dispatch<SetStateAction<ForecastState>>;
+  relocate: ReturnType<typeof useForecastRelocation>['relocate'];
+  loadForecast: (locationOverride?: SavedLocation | null, refreshOnly?: boolean) => Promise<void>;
+}) {
+  // Start the controlled refresh spinner before waiting for GPS. loadForecast
+  // settles the spinner even when there is no fresh fix or the load fails.
+  return useCallback(() => {
+    if (needsLocationRef.current || relocatingRef.current) return;
+    relocatingRef.current = true;
+    setState((current) => ({ ...current, refreshing: true }));
+    void relocate(true, 0)
+      .catch(() => null)
+      .then((moved) => loadForecast(moved ?? undefined, true))
+      .finally(() => {
+        relocatingRef.current = false;
+      });
+  }, [loadForecast, needsLocationRef, relocate, relocatingRef, setState]);
 }
 
 /**
@@ -110,10 +163,13 @@ export function useWeatherForecast(mockScenario: string | null) {
   // Last-initiated-wins sequencing: a slower in-flight load must not overwrite a newer one.
   const loadGenRef = useRef(0);
   const loadingRef = useRef(false);
+  const removedRecentsRef = useRef(new Set<string>());
+  const removeRecent = useRemoveRecent(setState, removedRecentsRef);
 
   const loadForecast = useCallback(
     async (locationOverride?: SavedLocation | null, refreshOnly = false) => {
       const gen = ++loadGenRef.current;
+      removedRecentsRef.current.clear();
       loadingRef.current = true;
       const settings = { homeLocation, exposureLevel, rideDuration, nightRiding };
       const cached = peekOverrideCache(locationOverride, refreshOnly, settings);
@@ -128,6 +184,10 @@ export function useWeatherForecast(mockScenario: string | null) {
       try {
         const result = await loadForecastData(locationOverride, mockScenario, settings);
         if (gen !== loadGenRef.current) return;
+        // This load may have read Recent before a rider removed a row.
+        result.recentLocations = result.recentLocations.filter(
+          (place) => !removedRecentsRef.current.has(placeKey(place)),
+        );
         if (result.kind === 'needsLocation') {
           applyNeedsLocation(result, setState, needsLocationRef);
           return;
@@ -197,25 +257,13 @@ export function useWeatherForecast(mockScenario: string | null) {
     loadForecast,
   );
 
-  // Pull-to-refresh re-locates first, so a rider following their device gets the
-  // forecast for where they are now, not where they were when they last opened.
-  //
-  // `refreshing` goes true at once, before the GPS wait: RefreshControl is
-  // controlled, so leaving it false snapped the spinner shut on release, then
-  // `loadForecast` reopened it after the fix arrived (the pull stuttered). A
-  // failed fix still reloads the current place, so the flag always settles.
-  const refresh = useCallback(() => {
-    if (needsLocationRef.current || relocatingRef.current) return;
-    relocatingRef.current = true;
-    setState((current) => ({ ...current, refreshing: true }));
-    void relocation
-      .relocate(true, 0)
-      .catch(() => null)
-      .then((moved) => loadForecast(moved ?? undefined, true))
-      .finally(() => {
-        relocatingRef.current = false;
-      });
-  }, [loadForecast, relocation]);
+  const refresh = usePullToRefresh({
+    needsLocationRef,
+    relocatingRef,
+    setState,
+    relocate: relocation.relocate,
+    loadForecast,
+  });
 
   const { setManualLocation, useDeviceLocation } = useLocationActions({
     setState,
@@ -233,5 +281,6 @@ export function useWeatherForecast(mockScenario: string | null) {
     setManualLocation,
     useDeviceLocation,
     togglePin,
+    removeRecent: mockScenario ? undefined : removeRecent,
   };
 }

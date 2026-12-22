@@ -151,6 +151,7 @@ export default function LocationSearchScreen() {
     busy,
     message,
     deviceMessage,
+    recentMessage,
     isLoading,
     isSearching,
     resultsCount,
@@ -162,6 +163,7 @@ export default function LocationSearchScreen() {
     handleSelect,
     handleTogglePin,
     handleToggleHome,
+    handleRemoveRecent,
   } = useLocationSearchScreen(() => searchBarRef.current?.cancelSearch());
 
   const listProps = {
@@ -169,6 +171,7 @@ export default function LocationSearchScreen() {
     busy,
     message,
     deviceMessage,
+    recentMessage,
     isLoading,
     isSearching,
     resultsCount,
@@ -179,6 +182,7 @@ export default function LocationSearchScreen() {
     onSelect: handleSelect,
     onTogglePin: handleTogglePin,
     onToggleHome: handleToggleHome,
+    onRemoveRecent: handleRemoveRecent,
   };
 
   return (

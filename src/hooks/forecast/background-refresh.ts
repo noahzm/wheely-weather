@@ -2,10 +2,15 @@ import { getLocales } from 'expo-localization';
 
 import { loadCachedForecast, saveCachedForecast } from '@/services/forecastCache';
 import { getForecastSnapshot } from '@/services/forecastSnapshot';
-import { loadAllSettings, loadSavedLocation } from '@/services/locationStorage';
-import { publishWidgetSnapshot } from '@/services/widgetStorage';
+import {
+  loadAllSettings,
+  loadPinnedLocations,
+  loadSavedLocation,
+} from '@/services/locationStorage';
+import { publishWidgetPlaceSnapshot, publishWidgetSnapshot } from '@/services/widgetStorage';
 import type { TempUnit } from '@/utils/temperature';
-import { buildWidgetSnapshot } from '@/services/widgetSnapshot';
+import { buildWidgetSnapshot, widgetPlaceId } from '@/services/widgetSnapshot';
+import { isPinned } from '@/utils/locationRows';
 
 import { applyExtras } from './merge-extras';
 import { isSnapshotForSettings } from '@/services/snapshotMemoryCache';
@@ -61,6 +66,12 @@ export async function refreshWidgetInBackground(
       ? (getLocales()[0].temperatureUnit ?? 'fahrenheit')
       : settings.tempUnit;
   const widget = buildWidgetSnapshot(complete, tempUnit, settings.gearMode);
-  if (widget) publishWidgetSnapshot(widget);
+  if (widget) {
+    publishWidgetSnapshot(widget);
+    // A widget set to this pinned city reads its own copy (as in use-widget-sync).
+    if (isPinned(savedLocation, await loadPinnedLocations())) {
+      publishWidgetPlaceSnapshot(widgetPlaceId(savedLocation), widget);
+    }
+  }
   return 'refreshed';
 }

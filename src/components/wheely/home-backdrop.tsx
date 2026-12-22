@@ -44,13 +44,18 @@ const SKY_COLORS: Readonly<Record<SceneKind, string>> = {
 // The weather sits underneath both the location heading and the verdict.
 export function HomeBackdrop({
   kind,
+  parked = false,
   offset = 0,
+  skyWidth = 0,
   groundTop,
   offscreen = false,
   bare = false,
 }: Readonly<{
   kind: SceneKind;
+  /** Not a time to ride, so the cat stays off the bike whatever the sky. */
+  parked?: boolean;
   offset?: number;
+  skyWidth?: number;
   groundTop: number | null;
   offscreen?: boolean;
   bare?: boolean;
@@ -98,11 +103,17 @@ export function HomeBackdrop({
     >
       {showScene && (
         <Animated.View
-          key={kind}
+          key={`${kind}-${parked}`}
           entering={reduceMotion ? undefined : FadeIn.duration(220)}
           style={styles.panorama}
         >
-          <RisoSceneArt kind={kind} paused={offscreen || reduceMotion} />
+          <RisoSceneArt
+            kind={kind}
+            parked={parked}
+            paused={offscreen || reduceMotion}
+            skyWidth={skyWidth}
+            titleBottom={resolvedGround - activeOffset - GROUND_GAP}
+          />
         </Animated.View>
       )}
       <Image source={grainTexture} resizeMode="repeat" style={styles.sceneGrain} />

@@ -301,12 +301,6 @@ export function asCondition(value: unknown): Condition {
     : 'fair';
 }
 
-/** Formats a Date or ISO string as a locale time string. */
-export function formatTime(value: Date | string | null | undefined): string {
-  if (!value) return '';
-  return new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-}
-
 // ─── SectionTitle ────────────────────────────────────────────────────────────
 
 const sectionHeadingStyles = StyleSheet.create({

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { THRESHOLDS } from '../../domain/constants';
 import { buildMockWeather } from '../../services/mockWeather';
+import { widgetPlaceId } from '../../services/widgetSnapshot';
 import { formatTemperature } from '../../utils/temperature';
 
 import type { ForecastSnapshot } from '@/services/forecastSnapshot';
@@ -11,23 +12,29 @@ import type { ForecastExtras } from '@/types/weather';
 const mocks = vi.hoisted(() => ({
   loadAllSettings: vi.fn(),
   loadSavedLocation: vi.fn(),
+  loadPinnedLocations: vi.fn(),
   loadCachedForecast: vi.fn(),
   saveCachedForecast: vi.fn<(snapshot: ForecastSnapshot, place: SavedLocation) => Promise<void>>(),
   getForecastSnapshot: vi.fn(),
   publishWidgetSnapshot: vi.fn(),
+  publishWidgetPlaceSnapshot: vi.fn(),
   getLocales: vi.fn(() => [{ temperatureUnit: 'celsius' }]),
 }));
 
 vi.mock('@/services/locationStorage', () => ({
   loadAllSettings: mocks.loadAllSettings,
   loadSavedLocation: mocks.loadSavedLocation,
+  loadPinnedLocations: mocks.loadPinnedLocations,
 }));
 vi.mock('@/services/forecastCache', () => ({
   loadCachedForecast: mocks.loadCachedForecast,
   saveCachedForecast: mocks.saveCachedForecast,
 }));
 vi.mock('@/services/forecastSnapshot', () => ({ getForecastSnapshot: mocks.getForecastSnapshot }));
-vi.mock('@/services/widgetStorage', () => ({ publishWidgetSnapshot: mocks.publishWidgetSnapshot }));
+vi.mock('@/services/widgetStorage', () => ({
+  publishWidgetSnapshot: mocks.publishWidgetSnapshot,
+  publishWidgetPlaceSnapshot: mocks.publishWidgetPlaceSnapshot,
+}));
 vi.mock('expo-localization', () => ({ getLocales: mocks.getLocales }));
 
 const { BACKGROUND_REFRESH_MIN_AGE_MS, refreshWidgetInBackground } =
@@ -81,6 +88,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.loadAllSettings.mockResolvedValue(settings());
   mocks.loadSavedLocation.mockResolvedValue(PLACE);
+  mocks.loadPinnedLocations.mockResolvedValue([]);
   mocks.loadCachedForecast.mockResolvedValue(null);
 });
 
@@ -163,6 +171,22 @@ describe('refreshWidgetInBackground', () => {
     expect(mocks.publishWidgetSnapshot.mock.calls[1]?.[0]).toMatchObject({
       temperature: formatTemperature(temperature, 'fahrenheit'),
     });
+  });
+
+  it('also updates the pinned copy when the saved place is pinned, and only then', async () => {
+    stubFetch();
+    await refreshWidgetInBackground(NOW);
+    expect(mocks.publishWidgetPlaceSnapshot).not.toHaveBeenCalled();
+
+    mocks.loadPinnedLocations.mockResolvedValue([
+      { lat: PLACE.lat, lon: PLACE.lon, label: 'Durham, NC' },
+    ]);
+    stubFetch();
+    await refreshWidgetInBackground(NOW);
+    expect(mocks.publishWidgetPlaceSnapshot).toHaveBeenCalledExactlyOnceWith(
+      widgetPlaceId(PLACE),
+      mocks.publishWidgetSnapshot.mock.calls[1]?.[0],
+    );
   });
 
   it('still publishes when the extras come back empty', async () => {

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { abbreviateTrailingUSState, abbreviateUSState } from './us-states';
+import { abbreviateTrailingUSState, abbreviateUSState, isUSState } from './us-states';
+
+describe('isUSState', () => {
+  it('recognizes USPS names and abbreviations', () => {
+    expect(isUSState('North Carolina')).toBe(true);
+    expect(isUSState('NC')).toBe(true);
+    expect(isUSState('Ontario')).toBe(false);
+  });
+});
 
 describe('abbreviateUSState', () => {
   it('abbreviates a full state name', () => {
