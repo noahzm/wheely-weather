@@ -248,6 +248,23 @@ test('the chart names the day once an hour runs past midnight', async ({ page })
   await expect(chart).toHaveAttribute('aria-valuetext', /^6 PM,/);
 });
 
+test('the scene turns to night for hours after dark', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-07-15T11:00:00') });
+  await page.goto('/?mock=ride');
+  await expect(page.getByTestId('verdict-scene-clear')).toHaveCount(1);
+  const chart = page.getByRole('slider', { name: 'Hourly ride-condition chart' });
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Now,/);
+  await expect.poll(() => chart.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await chart.focus();
+  await chart.press('End');
+  await expect(chart).toHaveAttribute('aria-valuetext', /10 PM,/);
+  await expect(page.getByTestId('verdict-scene-night-partly')).toHaveCount(1);
+  await expect(page.getByTestId('riso-rider').last().locator('img')).toHaveAttribute(
+    'src',
+    /night-partly/,
+  );
+});
+
 test('an hourly refresh resets the chart, kit and weather details together', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-07-15T11:00:00') });
   await page.goto('/?mock=ride');
@@ -299,6 +316,7 @@ test('secondary current weather details expand accessibly and retain metric guid
 });
 
 test('dry heat and heavy rain keep distinct verdict landscapes', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-07-15T11:00:00') });
   await page.goto('/?mock=heat');
   await expect(page.getByRole('heading', { name: /Location: Mock: Hot Day/ })).toBeVisible();
   await expect(page.getByTestId('verdict-scene-heat')).toBeVisible();

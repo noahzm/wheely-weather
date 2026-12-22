@@ -60,7 +60,7 @@ function landscape(far, near, dry = false) {
 
 // A level track crosses the hills. Leave the tire line (y=340) clear
 // and scatter the gravel in small, irregular groups along the shoulders.
-function greenway(surface, fleck) {
+function greenway(surface, fleck, glint = paper) {
   const edge = line(
     'M-324 327H-295Q-237 324 -168 327T-34 326Q12 328 63 326T147 328Q205 324 283 327T417 326Q506 329 584 326T747 327Q812 325 928 327H964V385H-324Z',
     surface,
@@ -88,7 +88,7 @@ function greenway(surface, fleck) {
   const glints = line(
     'M-249 344h12M-112 334h6M-32 345h15M74 334h8M161 344h12M262 333h14M384 345h10M468 331h9M536 346h12M625 334h8M728 344h14M839 334h6M916 344h9',
     'none',
-    paper,
+    glint,
     2.3,
   );
   return edge + stones + glints;
@@ -112,6 +112,53 @@ const layers = {
   'fair-clouds': edges + place(182, 264, 0.23, line(cloud, paper, ink, 8)),
 };
 
+// The same drawings after dark: the day's inks pulled toward a deep blue, with
+// the clouds matching render-riso-scenes.mjs and stars in the gaps between them.
+const cloudInk = '#a9b4e0';
+const nightGravel = greenway('#6d6391', '#2c2a4a', '#9c94c4');
+const nightDamp = greenway('#51557c', '#24263f', '#8790c0');
+const nightDay = landscape('#1f5277', '#2b7061');
+const nightWet = landscape('#2f5a80', '#1b5266');
+const moonlit = (art) => art.replaceAll(paper, cloudInk);
+// Keep them off the moon and the rider's ears, which hold the middle of the strip.
+const stars = [
+  [-296, 226, 6],
+  [-248, 160, 7],
+  [-120, 172, 5],
+  [-62, 214, 7],
+  [-10, 158, 6],
+  [138, 168, 6],
+  [244, 172, 6],
+  [352, 170, 7],
+  [500, 172, 6],
+  [548, 154, 5],
+  [660, 184, 7],
+  [704, 226, 5],
+  [832, 160, 6],
+  [930, 188, 7],
+]
+  .map(([x, y, r]) =>
+    place(
+      x,
+      y,
+      r,
+      line('M0 -1L.28 -.28L1 0L.28 .28L0 1L-.28 .28L-1 0L-.28 -.28Z', '#ffe9a6', ink, 0),
+    ),
+  )
+  .join('');
+Object.assign(layers, {
+  'night-day': nightDay.field,
+  'night-day-ridge': nightDay.ridge,
+  'night-wet-field': nightWet.field,
+  'night-wet-ridge': nightWet.ridge,
+  'night-gravel': nightGravel,
+  'night-wet': nightWet.still + nightDamp,
+  'night-winter': landscape('#5a74b4', cloudInk).still,
+  'night-heat': landscape('#8a4a5c', '#b0603f', true).still + nightGravel,
+  'night-clouds': moonlit(layers.clouds),
+  'night-fair-clouds': stars + moonlit(layers['fair-clouds']),
+});
+
 // Only stack the strip occupied by each drawing.
 const width = 1280;
 // The moving field and ridge stop just under the track. Parked poses
@@ -126,7 +173,7 @@ const crops = {
   gravel: [320, 60],
 };
 for (const [kind, art] of Object.entries(layers)) {
-  const [top, height] = crops[kind] ?? [188, 192];
+  const [top, height] = crops[kind.replace('night-', '')] ?? [188, 192];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * 3}" height="${height * 3}" viewBox="-320 ${top} ${width} ${height}" shape-rendering="crispEdges" stroke-linecap="round" stroke-linejoin="round">${art}</svg>`;
   const data = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer();
   const pixels = Buffer.concat(passes.map((pass) => printFrame(data, pass, width, height, true)));

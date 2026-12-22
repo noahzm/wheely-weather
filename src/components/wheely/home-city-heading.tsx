@@ -2,9 +2,9 @@ import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-
 
 import { SceneColors, SectionText, Spacing, Type } from '@/constants/theme';
 import { useWheelyColors } from '@/hooks/use-theme';
+import type { SceneKind } from '@/utils/homeScene';
 import { homeTitle } from '@/utils/locationTitle';
 
-import type { SceneKind } from './home-backdrop';
 import { Navigation } from './icons';
 import { PlatformIcon } from './primitives';
 import { WebScreenHeader, WebScreenTitle } from './web-screen-header';
@@ -48,6 +48,7 @@ const headingStyles = StyleSheet.create({
 });
 
 // Use dark lettering on the lighter inks, including the heat and alert skies.
+// Every night sky is dark enough for the light lettering.
 export function skyInk(scene: SceneKind | null) {
   if (scene == null) return;
   return scene === 'heat' || scene === 'partly' || scene === 'storm'
@@ -75,7 +76,7 @@ export function HomeCityHeading({
   function measureSky(event: LayoutChangeEvent) {
     onSkyWidth(event.nativeEvent.layout.width);
   }
-  const slot = scene && scene !== 'heat' && (
+  const slot = scene && scene !== 'heat' && scene !== 'night-heat' && (
     <View style={headingStyles.cloudSlot} onLayout={measureSky} />
   );
   if (Platform.OS !== 'web') {
