@@ -8,7 +8,7 @@ This is the single source of truth for AI assistants working in this repo. No ot
 
 ## Commands
 
-CI (`.github/workflows/ci.yml`, Node 26) runs these in order — match this order when validating:
+CI (`.github/workflows/ci.yml`, Node 26) runs these, with the code checks (first four) and the web checks (last two) in parallel jobs — match this order when validating:
 
 ```bash
 npm run format:check   # Prettier check
@@ -19,7 +19,7 @@ npm run build:web      # expo export --platform web
 npm run verify:web     # every exported page loads its JS bundle
 ```
 
-- `npm run check` runs all 6 steps locally with coverage, then `npm run doctor` and `npm run verify:worker`. `check:code` is the shared format → lint → types → coverage gate used by CI and Cloudflare. CI also runs the Worker runtime check, then installs Chromium/WebKit and runs `npm run test:web`.
+- `npm run check` runs all 6 steps locally with coverage, then `npm run doctor` and `npm run verify:worker`. `check:code` is the shared format → lint → types → coverage gate used by CI and Cloudflare. CI's code job also runs the Worker runtime check; its web job reuses Metro's transform cache between runs, then installs Chromium/WebKit and runs `npm run test:web` with four workers.
 - `npm run verify:web` (`scripts/verify-web-export.mjs`) fails if any page in `dist/` lacks its bundle `<script>` tags, references a missing local script, or contains an inline `<script>` whose SHA-256 hash isn't allowed by `public/_headers`' `Content-Security-Policy`. Unit tests never load the exported site, so this is the only automated check that the web app actually starts and satisfies CSP.
 - Single unit test: `npx vitest run --project unit src/domain/weather-codes.test.ts`
 - `npm run test:coverage` enforces the thresholds in `vitest.config.mts` over all of `src/domain`, `src/utils`, `src/services`, `workers`, and pure helpers in `src/hooks/forecast` (platform `*.ios`/`*.web` files and React hooks excluded): statements 93, branches 90, functions and lines 95, and `src/domain/**` held higher — 95% statements/lines, 100% functions, branches 90. CI runs it, so falling below a floor fails the build.
