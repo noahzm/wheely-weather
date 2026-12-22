@@ -38,7 +38,6 @@ const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
     'For the devoted',
     'Flip a coin',
     'Type 2 fun',
-    'A little crusty',
     'Could be a story',
     'It’s fine, kinda',
   ],
