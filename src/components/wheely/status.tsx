@@ -150,7 +150,7 @@ export function LoadingState() {
   return (
     <View style={styles.centerState}>
       <ActivityIndicator size="large" color={c.ink} />
-      <ThemedText style={styles.statusMessage}>Consulting a guy at the shop…</ThemedText>
+      <ThemedText style={styles.statusMessage}>Looking out the window…</ThemedText>
     </View>
   );
 }

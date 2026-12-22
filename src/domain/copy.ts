@@ -31,6 +31,7 @@ const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
     'Take the long way',
     'Supple conditions',
     'Skip the meeting',
+    'Go the pretty way',
   ],
   maybe: [
     'Character building',
@@ -40,6 +41,8 @@ const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
     'Type 2 fun',
     'Could be a story',
     'It’s fine, kinda',
+    'Definitely optional',
+    'Bring a sandwich',
   ],
   // Only committed labels here: hedged phrasing ("Probably shouldn't") reads
   // wrong next to the definitive "Sit this one out" message body.
@@ -51,6 +54,7 @@ const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
     'Wax your chain',
     'Admire your lugs',
     'The sky has a flat',
+    'The bike can wait',
   ],
 };
 
@@ -64,8 +68,14 @@ const WAIT_LABELS: Record<Exclude<RideStatus, 'no'>, readonly ((time: string) =>
     (t) => `Coffee till ${t}`,
     (t) => `Snacks till ${t}`,
     (t) => `Wrench till ${t}`,
+    (t) => `Putter till ${t}`,
   ],
-  maybe: [(t) => `Coffee till ${t}`, (t) => `Snacks till ${t}`, (t) => `Wrench till ${t}`],
+  maybe: [
+    (t) => `Coffee till ${t}`,
+    (t) => `Snacks till ${t}`,
+    (t) => `Wrench till ${t}`,
+    (t) => `Putter till ${t}`,
+  ],
 };
 
 /**
