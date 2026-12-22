@@ -63,7 +63,8 @@ interface RideSpecMetric {
 // The verdict and hourly drawer name gusts when they set the rating, so the
 // Wind cell surfaces them too — otherwise a gust-driven rating has no number
 // here to explain itself. Gusts only appear when they exceed the sustained
-// reading (rounded, so "8 mph" never pairs with "gusts 8 mph").
+// reading (rounded, so "8 mph" never pairs with "gusts 8 mph"), on their own
+// line: the cell is too narrow for "SW · gusts 11", which broke after the dot.
 function windQualifier(weather: Weather, formatWind: (mph: number) => string): string | null {
   const parts: string[] = [];
   if (weather.windDirection != null) {
@@ -73,7 +74,7 @@ function windQualifier(weather: Weather, formatWind: (mph: number) => string): s
     const gustNum = formatWind(weather.windGust).split(' ')[0] ?? '';
     parts.push(`gusts\u00A0${gustNum}`);
   }
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return parts.length > 0 ? parts.join('\n') : null;
 }
 
 const HOLDS_RIDE_BACK: ReadonlySet<Condition> = new Set(['marginal', 'poor', 'bad']);
@@ -304,7 +305,12 @@ function MetricCell({
   // the problems stand out (the spoken label still names every rating).
   const showChip = rating != null && HOLDS_RIDE_BACK.has(rating);
   const hasFooter = !!qualifier || showChip;
-  const cellA11yLabel = [`${label}: ${value}`, qualifier, conditionText, 'Tap for cycling guidance']
+  const cellA11yLabel = [
+    `${label}: ${value}`,
+    qualifier?.replace('\n', ', '),
+    conditionText,
+    'Tap for cycling guidance',
+  ]
     .filter(Boolean)
     .join(', ');
 
