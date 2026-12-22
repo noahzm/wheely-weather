@@ -20,7 +20,6 @@ import { formatHourSpan } from './timeFormat';
 import type { Condition, DailyWeather, HourlyWeather } from '@/types/weather';
 import type { TempUnit } from './temperature';
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_NAMES_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const STORM_CODES = new Set([95, 96, 99]);
 // Freezing fog and freezing drizzle or rain: ice on the road, rated bad.
@@ -75,8 +74,7 @@ function bestDayRationale(
   const gust = day.windGust ?? wind;
   const high = day.rideWindow?.tempHigh ?? day.high;
   const warmThreshold = 80 + (thresholds.TEMPERATURE.FAIR_MAX - THRESHOLDS.TEMPERATURE.FAIR_MAX);
-  if (rain <= 10 && wind <= 8 && gust <= 15)
-    return `A rich little ${DAY_NAMES[new Date(day.date).getDay()]}`;
+  if (rain <= 10 && wind <= 8 && gust <= 15) return 'Dry roads, zero excuses';
   if (gust > 15) return 'Mostly calm with manageable gusts';
   if (high < thresholds.TEMPERATURE.FAIR_MIN && rain <= 20) return 'Cool and clear';
   if (high > warmThreshold && rain <= 20) return 'Tan line weather';
@@ -356,7 +354,7 @@ function dayReasonAtTier(
 // name no cause, so the week row's note (`getDayRowNote`) leaves them out. The
 // day's drawer does too, except the ones worth reading for their own sake.
 const DAY_REASON_FALLBACK = {
-  bad: 'An emotional day for bikes',
+  bad: 'The bike says no',
   poor: 'Tough riding',
   marginal: 'Nice out, kinda',
   fair: 'Fair window',

@@ -327,10 +327,10 @@ describe('getRideKitTitle', () => {
   it('says whose kit it is', () => {
     const rated = { ...windy, windSpeed: 5 };
     expect(getRideKitTitle({ status: 'yes', when: 'wait', condition: 'good', rated })).toBe(
-      'Today’s fit',
+      'Today’s kit',
     );
     expect(getRideKitTitle({ status: 'maybe', when: 'tomorrow', condition: 'fair', rated })).toBe(
-      'Tomorrow’s fit',
+      'Tomorrow’s kit',
     );
   });
 

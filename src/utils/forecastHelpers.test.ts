@@ -106,7 +106,7 @@ describe('getBestDayInfo', () => {
 
   // Each row isolates one rationale branch for the single (best) day.
   it.each([
-    ['A rich little Monday', { rainChance: 5, windSpeed: 6 }],
+    ['Dry roads, zero excuses', { rainChance: 5, windSpeed: 6 }],
     ['Cool and clear', { rainChance: 15, windSpeed: 9, high: 45 }],
     ['Tan line weather', { rainChance: 15, windSpeed: 9, high: 85 }],
     ['Calm enough to hear your freehub', { rainChance: 15, windSpeed: 9, high: 70 }],
@@ -151,7 +151,7 @@ describe('getDayConditionReason', () => {
     ['Dangerous heat (97°)', { condition: 'bad', high: 97 }],
     ['Oppressive humidity (dew 79°)', { condition: 'bad', dewpoint: 79 }],
     ['Freezing temps', { condition: 'bad', low: 30 }],
-    ['An emotional day for bikes', { condition: 'bad' }],
+    ['The bike says no', { condition: 'bad' }],
     // poor
     ['Very windy (27 mph)', { condition: 'poor', windSpeed: 27 }],
     ['Rain very likely (70%)', { condition: 'poor', rainChance: 70 }],

@@ -207,7 +207,7 @@ test('hourly shortcuts return to now and the recommended ride', async ({ page })
   const now = page.getByRole('button', { name: 'Now', exact: true });
   const best = page.getByRole('button', { name: 'Best ride', exact: true });
   await expect(best).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('heading', { name: 'Today’s fit' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today’s kit' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'At 2 PM' })).toBeVisible();
   await expect(page.getByText('Best ride · 2 PM–5 PM', { exact: true })).toBeVisible();
   const bestValue = await chart.getAttribute('aria-valuetext');
@@ -221,7 +221,7 @@ test('hourly shortcuts return to now and the recommended ride', async ({ page })
   await best.click();
   await expect(best).toHaveAttribute('aria-selected', 'true');
   await expect(chart).toHaveAttribute('aria-valuetext', bestValue ?? '');
-  await expect(page.getByRole('heading', { name: 'Today’s fit' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today’s kit' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'At 2 PM' })).toBeVisible();
   await chart.focus();
   await chart.press('ArrowRight');
@@ -246,7 +246,7 @@ test('an hourly refresh resets the chart, kit and weather details together', asy
 
   await page.clock.fastForward('01:00:00');
   await expect(chart).toHaveAttribute('aria-valuetext', /^Now,/);
-  await expect(page.getByRole('heading', { name: 'Today’s fit' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today’s kit' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Right now' })).toBeVisible();
 });
 

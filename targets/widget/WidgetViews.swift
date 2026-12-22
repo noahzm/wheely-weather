@@ -796,7 +796,7 @@ private struct KitSummaryCard: View {
     let palette = look.palette
     VStack(alignment: .leading, spacing: 6) {
       HStack(alignment: .firstTextBaseline, spacing: 6) {
-        Text(display.isStale ? "Today’s fit" : "Ride kit")
+        Text(display.isStale ? "Today’s kit" : "Ride kit")
           .labelText(10)
           .foregroundStyle(look.fullColor ? palette.ink : .primary)
         Spacer(minLength: 4)

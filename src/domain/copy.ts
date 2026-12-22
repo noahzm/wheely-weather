@@ -262,8 +262,8 @@ export const STATUS_MESSAGES = {
   BETTER_TOMORROW: (range: string) => `Better tomorrow ${range}`,
   UNTIL: (time: string) => `Until ${time}`,
   RIGHT_NOW: (issue: string) => `Right now: ${issue}.`,
-  KIT_TODAY: 'Today’s fit',
-  KIT_TOMORROW: 'Tomorrow’s fit',
+  KIT_TODAY: 'Today’s kit',
+  KIT_TOMORROW: 'Tomorrow’s kit',
   // KIT_SICKOS is for unpleasant days only; KIT_ANYWAY covers the dangerous ones.
   KIT_ANYWAY: 'If you go anyway',
   KIT_SICKOS: 'For the sickos',
