@@ -1,9 +1,10 @@
 import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { Sunrise, Umbrella } from './icons';
+import { Sunrise, Sunset, Umbrella, type IconComponent } from './icons';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 
 import { ThemedText } from '@/components/themed-text';
+import { DAYLIGHT_MESSAGES } from '@/domain/copy';
 import { useWheelyColors } from '@/hooks/use-theme';
 import { Spacing, Type, type WheelyPalette } from '@/constants/theme';
 import { PlatformIcon, StickerTag } from './primitives';
@@ -32,6 +33,12 @@ function makeStyles(c: WheelyPalette) {
       gap: Spacing.one,
       paddingRight: Spacing.three,
       marginBottom: -(TITLE_GAP + CARD_OVERLAP),
+      pointerEvents: 'none',
+    },
+    // Large text: a row of its own between the title and the card, in the flow.
+    stackedStickers: {
+      alignItems: 'flex-start',
+      gap: Spacing.one,
       pointerEvents: 'none',
     },
     noteSticker: {
@@ -69,9 +76,17 @@ function formatStickerText(text: string): string {
   return `${glued.slice(0, lastSpaceIdx)}\u00A0${lastWord}`;
 }
 
-function HourlyNoteSticker({ icon, text }: Readonly<{ icon: SFSymbol; text: string }>) {
+const FALLBACK_ICONS = {
+  'umbrella.fill': Umbrella,
+  'sunrise.fill': Sunrise,
+  'sunset.fill': Sunset,
+} as const satisfies Partial<Record<SFSymbol, IconComponent>>;
+
+function HourlyNoteSticker({
+  icon,
+  text,
+}: Readonly<{ icon: keyof typeof FALLBACK_ICONS; text: string }>) {
   const { c, styles } = useStyles();
-  const FallbackIcon = icon === 'umbrella.fill' ? Umbrella : Sunrise;
 
   return (
     <Animated.View entering={FadeInDown.delay(180).springify().damping(15)}>
@@ -79,7 +94,7 @@ function HourlyNoteSticker({ icon, text }: Readonly<{ icon: SFSymbol; text: stri
         {Platform.OS === 'ios' ? (
           <SymbolView name={icon} size={13} tintColor={c.ink} />
         ) : (
-          <PlatformIcon icon={FallbackIcon} size={13} color={c.ink} filled />
+          <PlatformIcon icon={FALLBACK_ICONS[icon]} size={13} color={c.ink} filled />
         )}
         <ThemedText style={styles.noteStickerText}>{formatStickerText(text)}</ThemedText>
       </StickerTag>
@@ -90,17 +105,27 @@ function HourlyNoteSticker({ icon, text }: Readonly<{ icon: SFSymbol; text: stri
 export function HourlyNoteStickers({
   rainTiming,
   daylightWarning,
+  stacked = false,
 }: Readonly<{
   rainTiming?: string | null;
   daylightWarning?: string | null;
+  /** Sit in a row of their own instead of beside the title. */
+  stacked?: boolean;
 }>) {
   const { styles } = useStyles();
   if (!rainTiming && !daylightWarning) return null;
 
   return (
-    <View style={styles.noteStickers}>
+    <View style={stacked ? styles.stackedStickers : styles.noteStickers}>
       {!!rainTiming && <HourlyNoteSticker icon="umbrella.fill" text={rainTiming} />}
-      {!!daylightWarning && <HourlyNoteSticker icon="sunrise.fill" text={daylightWarning} />}
+      {!!daylightWarning && (
+        <HourlyNoteSticker
+          icon={
+            daylightWarning === DAYLIGHT_MESSAGES.BEFORE_SUNRISE ? 'sunrise.fill' : 'sunset.fill'
+          }
+          text={daylightWarning}
+        />
+      )}
     </View>
   );
 }

@@ -1,11 +1,19 @@
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import {
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+  type ScrollViewInstance,
+} from 'react-native';
 import { Navigation, Pin } from './icons';
 import { SymbolView } from 'expo-symbols';
 
 import { ThemedText } from '@/components/themed-text';
 import { useWheelyColors } from '@/hooks/use-theme';
 import { resolveLocationChipName } from '@/utils/locationTitle';
-import { sameCoords } from '@/utils/locationRows';
+import { CURRENT_PILL_ID, pinPillId, sameCoords, selectedPillId } from '@/utils/locationRows';
 import {
   Fonts,
   Radius,
@@ -86,6 +94,39 @@ function useStyles(onScene: boolean) {
   return { c: palette, styles };
 }
 
+/** Scrolls the bar so the pill for the place on screen is in sight. */
+function useSelectedPillInView(selected: string | null) {
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const viewportRef = useRef(0);
+  const pillsRef = useRef(new Map<string, { x: number; width: number }>());
+
+  function reveal(animated: boolean) {
+    const pill = selected ? pillsRef.current.get(selected) : undefined;
+    if (!pill || viewportRef.current === 0) return;
+    const x = Math.max(0, pill.x + pill.width / 2 - viewportRef.current / 2);
+    scrollRef.current?.scrollTo({ x, animated });
+  }
+
+  useEffect(() => {
+    reveal(true);
+    // Only a new selection moves the bar; layout changes call reveal themselves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
+
+  return {
+    scrollRef,
+    onBarLayout: (event: LayoutChangeEvent) => {
+      viewportRef.current = event.nativeEvent.layout.width;
+      reveal(false);
+    },
+    onPillLayout: (id: string) => (event: LayoutChangeEvent) => {
+      const { x, width } = event.nativeEvent.layout;
+      pillsRef.current.set(id, { x, width });
+      if (id === selected) reveal(false);
+    },
+  };
+}
+
 export function PinnedLocationsBar({
   pinnedLocations,
   savedLocation,
@@ -105,6 +146,9 @@ export function PinnedLocationsBar({
   onSelectPinnedLocation: (place: RecentLocation) => void;
 }>) {
   const { c, styles } = useStyles(onScene);
+  const { scrollRef, onBarLayout, onPillLayout } = useSelectedPillInView(
+    selectedPillId({ pinnedLocations, savedLocation, followingDevice }),
+  );
 
   if (pinnedLocations.length === 0) {
     return null;
@@ -113,6 +157,8 @@ export function PinnedLocationsBar({
   return (
     <View style={styles.container}>
       <ScrollView
+        ref={scrollRef}
+        onLayout={onBarLayout}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -120,6 +166,7 @@ export function PinnedLocationsBar({
         accessibilityLabel="Pinned locations"
       >
         <HapticPressable
+          onLayout={onPillLayout(CURRENT_PILL_ID)}
           onPress={() => {
             onSelectCurrentLocation();
           }}
@@ -159,7 +206,8 @@ export function PinnedLocationsBar({
           const name = resolveLocationChipName(place);
           return (
             <HapticPressable
-              key={`${place.lat}-${place.lon}`}
+              key={pinPillId(place)}
+              onLayout={onPillLayout(pinPillId(place))}
               onPress={() => {
                 onSelectPinnedLocation(place);
               }}

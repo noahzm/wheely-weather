@@ -12,6 +12,7 @@ import { useForecast } from '@/hooks/forecast-context';
 import {
   useExposureLevel,
   useHomeLocation,
+  useHomeLocationLabel,
   useNightRiding,
   useResolvedTempUnit,
   useRideDuration,
@@ -63,6 +64,7 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
   const [busy, setBusy] = useState(false);
   // Shown under "Use Current Location" when a fix fails; cleared on the next try.
   const [deviceMessage, setDeviceMessage] = useState('');
+  const [recentMessage, setRecentMessage] = useState('');
   const [selectionError, setSelectionError] = useState<{ query: string; message: string }>({
     query: '',
     message: '',
@@ -118,21 +120,26 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
     void forecast.togglePin(item);
   };
 
+  const { removeRecent } = forecast;
+  const handleRemoveRecent =
+    removeRecent &&
+    (async (item: RowItem) => {
+      setRecentMessage('');
+      if (!(await removeRecent(item))) {
+        setRecentMessage('Couldn’t remove that recent place. Try again.');
+      }
+    });
+
   const handleSelect = (item: RowItem) => {
     if (item._kind === 'device') void handleUseDevice();
     else void choosePlace(item);
   };
 
-  // Home is stored as a SavedLocation but listed as a RecentLocation row, so it
-  // needs a label; fall back to coordinates when the saved entry has no name.
-  const homeRow: RecentLocation | null = homeLocation
-    ? {
-        lat: homeLocation.lat,
-        lon: homeLocation.lon,
-        label:
-          homeLocation.name ?? `${homeLocation.lat.toFixed(1)}, ${homeLocation.lon.toFixed(1)}`,
-      }
-    : null;
+  const homeLabel = useHomeLocationLabel(homeLocation);
+  const homeRow: RecentLocation | null =
+    homeLocation && homeLabel
+      ? { lat: homeLocation.lat, lon: homeLocation.lon, label: homeLabel }
+      : null;
 
   const handleToggleHome = (item: RowItem) => {
     if (!isSavablePlace(item)) return;
@@ -163,6 +170,7 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
     busy,
     message: selectionMessage || message,
     deviceMessage,
+    recentMessage,
     isLoading,
     isSearching,
     resultsCount: results.length,
@@ -174,5 +182,6 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
     handleSelect,
     handleTogglePin,
     handleToggleHome,
+    handleRemoveRecent,
   };
 }

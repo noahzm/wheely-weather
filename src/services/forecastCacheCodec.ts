@@ -1,3 +1,4 @@
+import { needsLocationLabelRepair } from '@/utils/locationTitle';
 import { resolveThresholds } from '../domain/acclimatization';
 
 import {
@@ -37,6 +38,7 @@ interface ForecastCachePayload {
   exposureLevel: ExposureLevel;
   rideDuration: RideDuration;
   nightRiding?: boolean;
+  utcOffsetSeconds?: number;
   weather: Weather;
 }
 
@@ -111,6 +113,7 @@ function isForecastCachePayload(value: unknown): value is ForecastCachePayload {
     isExposureLevel(record.exposureLevel) &&
     isRideDuration(record.rideDuration) &&
     (record.nightRiding === undefined || typeof record.nightRiding === 'boolean') &&
+    (record.utcOffsetSeconds === undefined || isFiniteNumber(record.utcOffsetSeconds)) &&
     isWeatherShape(record.weather)
   );
 }
@@ -146,6 +149,7 @@ export function encodeForecastCache(
     exposureLevel: snapshot.acclimatization.exposureLevel,
     rideDuration: snapshot.rideDuration ?? DEFAULT_RIDE_DURATION,
     nightRiding: snapshot.nightRiding ?? DEFAULT_NIGHT_RIDING,
+    utcOffsetSeconds: snapshot.utcOffsetSeconds,
     weather: snapshot.weather,
   };
   return JSON.stringify(payload);
@@ -176,11 +180,16 @@ export function decodeForecastCache(
   if (!sameLocation(parsed.location, currentLocation)) return null;
 
   const { homeBaseline, homeLocation, exposureLevel, rideDuration, nightRiding } = parsed;
+  // A successful Apple lookup can be newer than the original name still
+  // on disk. Keep that correction offline; accept explicit new labels.
+  const currentName = currentLocation.name;
+  const useCurrent =
+    currentName && currentName !== parsed.location.name && !needsLocationLabelRepair(currentName);
   return {
-    savedLocation: parsed.location,
+    savedLocation: useCurrent ? currentLocation : parsed.location,
     snapshot: {
       weather: parsed.weather,
-      location: parsed.locationName,
+      location: useCurrent ? currentName : parsed.locationName,
       lastUpdated: new Date(parsed.fetchedAt),
       isManualLocation: parsed.source === 'manual',
       isDeviceLocation: parsed.source === 'device',
@@ -188,6 +197,7 @@ export function decodeForecastCache(
       source: parsed.source,
       rideDuration,
       nightRiding: nightRiding ?? DEFAULT_NIGHT_RIDING,
+      utcOffsetSeconds: parsed.utcOffsetSeconds,
       acclimatization: {
         homeBaseline,
         homeLocation,

@@ -15,45 +15,55 @@ enum SceneSky: String {
 }
 
 extension SceneSky {
-  var color: Color {
+  /// The scene's asset. Only the dry skies ride, so only they have a second,
+  /// parked drawing; the rest never leave the bike's side.
+  func scene(parked: Bool) -> String {
     switch self {
-    case .clear: return Color(hex: 0x3255A4)
-    case .partly: return Color(hex: 0x9D7AD2)
-    case .heat: return Color(hex: 0xFF6C2F)
-    case .storm: return Color(hex: 0xF15060)
-    default: return Color(hex: 0x3D5588)
+    case .clear, .partly, .overcast, .fog: return (parked ? "parked-" : "ride-") + rawValue
+    default: return "ride-" + rawValue
+    }
+  }
+
+  func color(for scheme: ColorScheme) -> Color {
+    let dark = scheme == .dark
+    switch self {
+    case .clear: return Color(hex: dark ? 0x294887 : 0x93C9F5)
+    case .partly: return Color(hex: dark ? 0x594480 : 0xCDB2F0)
+    case .heat: return Color(hex: dark ? 0x923C25 : 0xFF9356)
+    case .storm: return Color(hex: dark ? 0x852F50 : 0xFF8790)
+    default: return Color(hex: dark ? 0x35476A : 0xAFC6DB)
     }
   }
 }
 
-enum SceneInk {
-  static let ink = Palette.light.paper
-  static func primary(for sky: SceneSky?) -> Color {
-    sky == .heat || sky == .partly || sky == .storm ? Palette.light.ink : ink
-  }
-  static func secondary(for sky: SceneSky?) -> Color { primary(for: sky) }
-}
-
-/// The illustration follows the actual header height. Anchor the rightmost
-/// 336 pixels (rider and weather) and crop the landscape on the left.
+/// Anchor the rider and weather on the right and crop the panorama on the left.
 struct SceneBackdrop: View {
   let sky: SceneSky
+  let parked: Bool
+  let scheme: ColorScheme
   let fraction: CGFloat
-  let clearance: CGFloat
+  var topClearance: CGFloat = 0
 
   var body: some View {
     GeometryReader { proxy in
-      let available = max(0, proxy.size.height - clearance)
-      let scale = min(proxy.size.width * fraction / 336, available / 202)
-      sky.color
-      Image("ride-" + sky.rawValue)
-        .resizable().interpolation(.none)
-        .frame(width: 1280 * scale, height: 202 * scale)
-        .frame(width: proxy.size.width, height: available, alignment: .bottomTrailing)
+      let size = proxy.size
+      let scale = min(size.width * fraction / 336, max(0, size.height - topClearance) / 202)
+      sky.color(for: scheme)
+        .overlay(alignment: .bottomTrailing) {
+          Image(sky.scene(parked: parked))
+            .resizable()
+            .interpolation(.high)
+            .frame(width: 1280 * scale, height: 202 * scale)
+        }
         .clipped()
-      LinearGradient(colors: [.clear, Palette.light.background], startPoint: .top, endPoint: .bottom)
-        .frame(height: 22 * scale + clearance)
-        .offset(y: available - 22 * scale)
+        // Fade only the trail below the wheels into the widget container.
+        .mask {
+          VStack(spacing: 0) {
+            Color.white
+            LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom)
+              .frame(height: 20 * scale)
+          }
+        }
     }
     .accessibilityHidden(true)
   }

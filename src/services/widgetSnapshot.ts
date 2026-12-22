@@ -9,6 +9,7 @@ import {
   type RideHours,
   type RideVerdict,
 } from '@/domain';
+import { resolveKitIcon } from '@/components/wheely/kit-icon-keys';
 import { applyAirQualityToToday } from '@/domain/air-quality';
 import type { Thresholds } from '@/domain/constants';
 import { getVerdictSky, type Sky } from '@/domain/weather-codes';
@@ -25,7 +26,7 @@ import type { Condition, RideStatus, Weather } from '@/types/weather';
 import { formatWidgetLocation } from '@/utils/locationTitle';
 import { scoreToStars } from '@/utils/starRating';
 import { formatTemperature, type TempUnit } from '@/utils/temperature';
-import { formatHourSpan } from '@/utils/timeFormat';
+import { formatCompactHourSpan, formatHourSpan } from '@/utils/timeFormat';
 import { weatherSfSymbol } from '@/utils/weatherSymbols';
 
 export type WidgetKitKind = 'wear' | 'pack' | 'prep';
@@ -33,7 +34,10 @@ export type WidgetKitKind = 'wear' | 'pack' | 'prep';
 /** One clothing or gear item shown in the large home screen widget. */
 export interface WidgetKitItem {
   label: string;
+  /** SF Symbol for tinted home screens, and where `icon` has no drawing. */
   symbol: string;
+  /** The app's drawn kit icon (`kit-<name>` in the widget's assets), when it has one. */
+  icon?: string;
   kind: WidgetKitKind;
   note?: string;
 }
@@ -159,12 +163,14 @@ function toWidgetKitItem(
   kind: WidgetKitKind,
   tempUnit: TempUnit,
 ): WidgetKitItem {
+  const drawn = resolveKitIcon(item.icon);
   let note: string | undefined;
   if (item.timing) note = formatKitTiming(item.timing);
   else if (item.reason) note = formatKitReason(item.reason, tempUnit);
   return {
     label: item.label,
     symbol: kitSfSymbol(item.icon, kind),
+    ...(drawn.kind === 'kit' ? { icon: drawn.name } : {}),
     kind,
     ...(note ? { note } : {}),
   };
@@ -216,11 +222,24 @@ function widgetDetail(verdict: RideVerdict): string {
     : formatIssuesAsSentence(message.issues) || message.lead;
 }
 
+/**
+ * The timing with its span said the short way ("Tomorrow 12–3 PM"), which fits
+ * the small widget on one line where "12 PM–3 PM" broke in the middle.
+ */
+function compactTiming({ window }: RideVerdict, timing: string): string {
+  if (!window) return timing;
+  const { startHour, endHour } = window;
+  return timing.replace(
+    formatHourSpan(startHour, endHour),
+    formatCompactHourSpan(startHour, endHour),
+  );
+}
+
 /** Shorter detail for the small widget so 2-line headlines don't truncate numbers. */
 function widgetShortDetail(verdict: RideVerdict): string {
   const { status, message, rated } = verdict;
   if (message.now) return message.now;
-  if (message.timing) return message.timing;
+  if (message.timing) return compactTiming(verdict, message.timing);
   if (status === 'yes') return rated.condition;
   const primary = message.issues[0];
   return primary ?? message.lead;

@@ -10,6 +10,7 @@ import {
   ProgressView,
   Section,
   Spacer,
+  SwipeActions,
   Text,
   VStack,
 } from '@expo/ui/swift-ui';
@@ -18,6 +19,7 @@ import {
   accessibilityHidden,
   Animation,
   animation,
+  background,
   bold,
   buttonStyle,
   contentShape,
@@ -27,6 +29,7 @@ import {
   labelStyle,
   lineLimit,
   listStyle,
+  scrollContentBackground,
   scrollDismissesKeyboard,
   shapes,
   tag,
@@ -116,7 +119,9 @@ function PlaceVerdictBadge({ verdict }: Readonly<{ verdict: PlaceVerdict | null 
  * managed (as on web), and Settings › Home climate links back to it. Both stay
  * inline rather than behind a swipe because a swipe action's glyph is forced
  * white by SwiftUI, and white cannot sit on the accent (1.6:1); on the row
- * itself the accent reads at ~11.8:1.
+ * itself the accent reads at ~11.8:1. Removing a recent place is a swipe, as
+ * in Apple's lists: white on the system red reads, and a third button left no
+ * room for the verdict.
  */
 function PinnableRow({
   item,
@@ -128,6 +133,7 @@ function PinnableRow({
   onSelect,
   onTogglePin,
   onToggleHome,
+  onRemoveRecent,
 }: Readonly<{
   item: RowItem;
   busy: boolean;
@@ -138,6 +144,7 @@ function PinnableRow({
   onSelect: () => void;
   onTogglePin: () => void;
   onToggleHome: () => void;
+  onRemoveRecent?: () => void;
 }>) {
   const c = useWheelyColors();
   const scheme = useColorSchemeName();
@@ -146,7 +153,7 @@ function PinnableRow({
   // c.ink (#000000) provides crisp 21:1 contrast for active checkmark and pinned pin.
   const activeGlyphColor = scheme === 'dark' ? c.accent : c.ink;
 
-  return (
+  const row = (
     <HStack alignment="center">
       <Button
         modifiers={[
@@ -211,6 +218,21 @@ function PinnableRow({
       />
     </HStack>
   );
+  if (!onRemoveRecent) return row;
+  return (
+    <SwipeActions>
+      {row}
+      <SwipeActions.Actions edge="trailing">
+        <Button
+          role="destructive"
+          label={`Remove ${item.label} from Recent`}
+          systemImage="trash"
+          modifiers={[labelStyle('iconOnly'), disabled(busy)]}
+          onPress={onRemoveRecent}
+        />
+      </SwipeActions.Actions>
+    </SwipeActions>
+  );
 }
 
 /**
@@ -271,6 +293,7 @@ function LocationSectionView({
   busy,
   message,
   deviceMessage,
+  recentMessage,
   pinnedLocations,
   homeLocation,
   activeLocation,
@@ -278,11 +301,13 @@ function LocationSectionView({
   onSelect,
   onTogglePin,
   onToggleHome,
+  onRemoveRecent,
 }: Readonly<{
   section: LocationSection;
   busy: boolean;
   message: string;
   deviceMessage: string;
+  recentMessage: string;
   pinnedLocations: LocationSearchListProps['pinnedLocations'];
   homeLocation: LocationSearchListProps['homeLocation'];
   activeLocation: LocationSearchListProps['activeLocation'];
@@ -290,6 +315,7 @@ function LocationSectionView({
   onSelect: (item: RowItem) => void;
   onTogglePin: (item: RowItem) => void;
   onToggleHome: (item: RowItem) => void;
+  onRemoveRecent?: (item: RowItem) => void;
 }>) {
   if (section.id === 'options') {
     return (
@@ -315,7 +341,10 @@ function LocationSectionView({
   }
 
   return (
-    <Section title={section.title}>
+    <Section
+      title={section.title}
+      footer={section.id === 'recent' && recentMessage ? <Text>{recentMessage}</Text> : undefined}
+    >
       <List.ForEach data={section.data} keyExtractor={placeKey} recycling={false}>
         {({ item }) => (
           <PinnableRow
@@ -334,6 +363,13 @@ function LocationSectionView({
             onToggleHome={() => {
               onToggleHome(item);
             }}
+            onRemoveRecent={
+              section.id === 'recent' && onRemoveRecent
+                ? () => {
+                    onRemoveRecent(item);
+                  }
+                : undefined
+            }
           />
         )}
       </List.ForEach>
@@ -349,6 +385,7 @@ export function LocationSearchList({
   busy,
   message,
   deviceMessage,
+  recentMessage,
   isLoading,
   isSearching,
   resultsCount,
@@ -359,7 +396,9 @@ export function LocationSearchList({
   onSelect,
   onTogglePin,
   onToggleHome,
+  onRemoveRecent,
 }: Readonly<LocationSearchListProps>) {
+  const c = useWheelyColors();
   const showProgress = isSearching && isLoading;
   // ContentUnavailableView is for "nothing to show" — no matches, or a failed
   // search. Using it for the in-flight state made a heavy placeholder card
@@ -372,6 +411,9 @@ export function LocationSearchList({
         <List
           modifiers={[
             listStyle('insetGrouped'),
+            // The app's paper instead of the system's grouped grey.
+            scrollContentBackground('hidden'),
+            background(c.background),
             // Scrolling puts the keyboard away so results under it can be reached;
             // the search field's X would clear the query instead.
             scrollDismissesKeyboard('immediately'),
@@ -398,6 +440,7 @@ export function LocationSearchList({
               busy={busy}
               message={isLoading ? '' : message}
               deviceMessage={deviceMessage}
+              recentMessage={recentMessage}
               pinnedLocations={pinnedLocations}
               homeLocation={homeLocation}
               activeLocation={activeLocation}
@@ -405,6 +448,7 @@ export function LocationSearchList({
               onSelect={onSelect}
               onTogglePin={onTogglePin}
               onToggleHome={onToggleHome}
+              onRemoveRecent={onRemoveRecent}
             />
           ))}
         </List>
