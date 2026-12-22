@@ -23,38 +23,35 @@ function seededHash(str: string): number {
 
 const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
   yes: [
-    'Let’s ride',
-    'Good to go',
-    'Ride day',
-    'Wheels up',
-    'Cleared to ride',
     'Send it',
     'Party pace',
     'Go get lost',
     'Free miles',
+    'Call in sick',
+    'Take the long way',
+    'Supple conditions',
+    'Skip the meeting',
   ],
   maybe: [
-    'Not terrible',
-    'Borderline',
-    'Could go either way',
-    'Rideable, barely',
-    'Your call',
-    'Rider’s choice',
-    'Sketchy but doable',
     'Character building',
-    'Flip a coin',
+    'Sketchy but doable',
     'For the devoted',
+    'Flip a coin',
+    'Type 2 fun',
+    'A little crusty',
+    'Could be a story',
+    'It’s fine, kinda',
   ],
   // Only committed labels here: hedged phrasing ("Probably shouldn't") reads
   // wrong next to the definitive "Sit this one out" message body.
   no: [
-    'Not today',
-    'Rest day',
-    'Skip it',
-    'Hard pass',
-    'Trainer weather',
-    'Wrench day',
     'Couch miles',
+    'Wrench day',
+    'Trainer weather',
+    'Hard pass',
+    'Wax your chain',
+    'Admire your lugs',
+    'The sky has a flat',
   ],
 };
 
@@ -64,12 +61,12 @@ const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
  */
 const WAIT_LABELS: Record<Exclude<RideStatus, 'no'>, readonly ((time: string) => string)[]> = {
   yes: [
-    (t) => `Ride at ${t}`,
-    (t) => `Wait till ${t}`,
-    (t) => `Hold till ${t}`,
     (t) => `Roll out at ${t}`,
+    (t) => `Coffee till ${t}`,
+    (t) => `Snacks till ${t}`,
+    (t) => `Wrench till ${t}`,
   ],
-  maybe: [(t) => `Better at ${t}`, (t) => `Wait till ${t}`, (t) => `Hold till ${t}`],
+  maybe: [(t) => `Coffee till ${t}`, (t) => `Snacks till ${t}`, (t) => `Wrench till ${t}`],
 };
 
 /**
@@ -241,7 +238,7 @@ export const ISSUE_PHRASES = {
 };
 
 const GOOD_WIND_CLAUSE: Record<Condition, string> = {
-  good: 'with light winds',
+  good: 'and the wind can’t be bothered',
   fair: 'and breezy',
   marginal: 'and windy',
   poor: 'and windy',
@@ -252,7 +249,7 @@ export const STATUS_MESSAGES = {
   // Not "today": the verdict can be rating tomorrow's window after dark.
   THUNDERSTORM: 'Thunderstorms expected. Stay off the road.',
   // The wind clause follows the wind's own rating, so a ride day with a fair
-  // breeze doesn't claim "light winds" above a chart that says "Breezy".
+  // breeze doesn't claim a calm one above a chart that says "Breezy".
   GOOD: (tempLabel: string, cond: string, wind: Condition) =>
     `${tempLabel}, ${cond.toLowerCase()}, ${GOOD_WIND_CLAUSE[wind]}.`,
   MAYBE_IDEAL: 'On the edge of comfortable.',
@@ -266,9 +263,11 @@ export const STATUS_MESSAGES = {
   BETTER_TOMORROW: (range: string) => `Better tomorrow ${range}`,
   UNTIL: (time: string) => `Until ${time}`,
   RIGHT_NOW: (issue: string) => `Right now: ${issue}.`,
-  KIT_TODAY: 'Today’s kit',
-  KIT_TOMORROW: 'Tomorrow’s kit',
+  KIT_TODAY: 'Today’s fit',
+  KIT_TOMORROW: 'Tomorrow’s fit',
+  // KIT_SICKOS is for unpleasant days only; KIT_ANYWAY covers the dangerous ones.
   KIT_ANYWAY: 'If you go anyway',
+  KIT_SICKOS: 'For the sickos',
   KIT_FOR_HOUR: (time: string) => `Kit for ${time}`,
   KIT_ANYWAY_AT: (time: string) => `If you go at ${time}`,
   TOMORROW_WINDOW: (range: string) => `Tomorrow ${range}`,

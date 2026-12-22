@@ -1,4 +1,4 @@
-import { THRESHOLDS, type Thresholds } from './constants';
+import { HEAT_INDEX_HAZARD, THRESHOLDS, type Thresholds } from './constants';
 import { getVerdictLabel, STATUS_MESSAGES as MSG } from './copy';
 import { selectRideHours, type RideHours } from './gear';
 import { describeNow, getMessage } from './ride-factors';
@@ -9,9 +9,15 @@ import {
   evaluateCondition,
   getCurrentCondition,
   getOverallCondition,
+  getWeatherHeatIndex,
   RANK,
 } from './scoring';
-import { getWeatherDescription, isThunderstorm } from './weather-codes';
+import {
+  getWeatherCodeCondition,
+  getWeatherDescription,
+  isSnowy,
+  isThunderstorm,
+} from './weather-codes';
 
 import { formatHourSpan, fullHourLabel } from '../utils/timeFormat';
 import type { TempUnit } from '../utils/temperature';
@@ -140,7 +146,7 @@ function getBetterTomorrowWindow(
 /**
  * The home screen and widget verdict. Rates the day's best ride window rather
  * than the current hour: a wet 7 AM no longer brands a dry afternoon a
- * "Wrench day", and a calm 10 PM no longer says "Let's ride" in the dark. With
+ * "Wrench day", and a calm 10 PM no longer says "Send it" in the dark. With
  * no daylight left today it rates tomorrow's best window instead.
  */
 export function getRideVerdict(
@@ -211,7 +217,7 @@ export function getRideVerdict(
   };
 }
 
-/** The verdict's headline; in the wait state it names when to head out ("Wait till 2 PM"). */
+/** The verdict's headline; in the wait state it names when to head out ("Coffee till 2 PM"). */
 export function getRideVerdictLabel(verdict: RideVerdict, location = ''): string {
   const waitFrom =
     verdict.when === 'wait' && verdict.window ? fullHourLabel(verdict.window.startHour) : null;
@@ -219,11 +225,47 @@ export function getRideVerdictLabel(verdict: RideVerdict, location = ''): string
 }
 
 /**
- * The kit section's heading. The kit dresses for the rated window, so it says
- * when that is; on a no-go day it's advice for riding anyway, not a nudge to go.
+ * Whether a no-go day is dangerous rather than just unpleasant: a storm, ice,
+ * snow, cold rain, heat, bad air, an active alert, or anything rated bad.
  */
-export function getRideKitTitle(verdict: Pick<RideVerdict, 'status' | 'when'>): string {
-  if (verdict.status === 'no') return MSG.KIT_ANYWAY;
+function isHazardous(
+  { condition, rated }: Pick<RideVerdict, 'condition' | 'rated'>,
+  thresholds: Thresholds,
+): boolean {
+  const { temperature, weatherCode, aqi } = rated;
+  return (
+    condition === 'bad' ||
+    rated.hasThunderstorms ||
+    (rated.nwsAlerts?.length ?? 0) > 0 ||
+    getWeatherCodeCondition(weatherCode) === 'bad' ||
+    isSnowy(temperature, weatherCode) ||
+    evaluateColdRainHazard(
+      {
+        temp: temperature,
+        rainChance: rated.rainChance,
+        precip: rated.precipitation,
+        code: weatherCode,
+      },
+      thresholds,
+    ) != null ||
+    RANK[evaluateCondition(temperature, 'temperature', thresholds)] <= RANK.poor ||
+    (getWeatherHeatIndex(rated) ?? 0) >= HEAT_INDEX_HAZARD.WARNING ||
+    (aqi != null && RANK[evaluateCondition(aqi, 'aqi', thresholds)] <= RANK.poor)
+  );
+}
+
+/**
+ * The kit section's heading. The kit dresses for the rated window, so it says
+ * when that is; on a no-go day it's advice for riding anyway, not a nudge to
+ * go, and it only jokes about that when the day isn't dangerous.
+ */
+export function getRideKitTitle(
+  verdict: Pick<RideVerdict, 'status' | 'when' | 'condition' | 'rated'>,
+  thresholds: Thresholds = THRESHOLDS,
+): string {
+  if (verdict.status === 'no') {
+    return isHazardous(verdict, thresholds) ? MSG.KIT_ANYWAY : MSG.KIT_SICKOS;
+  }
   if (verdict.when === 'tomorrow') return MSG.KIT_TOMORROW;
   return MSG.KIT_TODAY;
 }

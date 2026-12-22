@@ -8,5 +8,5 @@ name: Wait for a later window
 - extendedWaitUntil:
     # The verdict headline's preventOrphans glues the space before the time
     # into U+00A0, so the separator after the phrase is not always a plain space.
-    visible: '(Ride at|Wait till|Hold till|Roll out at|Better at)[\s\u00A0].*'
+    visible: '(Roll out at|Coffee till|Snacks till|Wrench till)[\s\u00A0].*'
     timeout: 10000

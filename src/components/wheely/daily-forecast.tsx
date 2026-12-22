@@ -12,7 +12,7 @@ import {
   formatDayRowNote,
   getDayConditionReason,
   getDayRowNote,
-  isGenericDayReason,
+  isFillerDayReason,
 } from '@/utils/forecastHelpers';
 import { useWheelyColors } from '@/hooks/use-theme';
 import { useTemperatureDisplay } from '@/hooks/use-temperature-display';
@@ -261,8 +261,8 @@ function DayRowDetail({
   const [gearMode] = useGearMode();
   const { formatRange, formatWind } = useTemperatureDisplay();
   const dayReason = getDayConditionReason(day, tempUnit, thresholds);
-  // A reason that names no cause ("Fair window") is left out; the numbers speak.
-  const reasonText = bestRationale ?? (isGenericDayReason(dayReason) ? null : dayReason);
+  // A plain reason that names no cause ("Fair window") is left out; the numbers speak.
+  const reasonText = bestRationale ?? (isFillerDayReason(dayReason) ? null : dayReason);
   const noRideToday =
     day.rideWindowUnavailable === true || day.condition === 'poor' || day.condition === 'bad';
   const gear = noRideToday ? null : getDayGearSuggestion(day, gearMode, thresholds);

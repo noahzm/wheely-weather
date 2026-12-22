@@ -20,6 +20,7 @@ import { formatHourSpan } from './timeFormat';
 import type { Condition, DailyWeather, HourlyWeather } from '@/types/weather';
 import type { TempUnit } from './temperature';
 
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_NAMES_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const STORM_CODES = new Set([95, 96, 99]);
 // Freezing fog and freezing drizzle or rain: ice on the road, rated bad.
@@ -74,11 +75,12 @@ function bestDayRationale(
   const gust = day.windGust ?? wind;
   const high = day.rideWindow?.tempHigh ?? day.high;
   const warmThreshold = 80 + (thresholds.TEMPERATURE.FAIR_MAX - THRESHOLDS.TEMPERATURE.FAIR_MAX);
-  if (rain <= 10 && wind <= 8 && gust <= 15) return 'Low wind and dry roads';
+  if (rain <= 10 && wind <= 8 && gust <= 15)
+    return `A rich little ${DAY_NAMES[new Date(day.date).getDay()]}`;
   if (gust > 15) return 'Mostly calm with manageable gusts';
   if (high < thresholds.TEMPERATURE.FAIR_MIN && rain <= 20) return 'Cool and clear';
-  if (high > warmThreshold && rain <= 20) return 'Warm and dry';
-  if (wind <= 10) return 'Calm and steady';
+  if (high > warmThreshold && rain <= 20) return 'Tan line weather';
+  if (wind <= 10) return 'Calm enough to hear your freehub';
   if (rain <= 20) return 'Comfortable and dry';
   return 'Solid riding weather';
 }
@@ -351,14 +353,19 @@ function dayReasonAtTier(
 }
 
 // What a day's reason falls back to when no metric explains its rating. They
-// name no cause, so the week row's note (`getDayRowNote`) leaves them out.
+// name no cause, so the week row's note (`getDayRowNote`) leaves them out. The
+// day's drawer does too, except the ones worth reading for their own sake.
 const DAY_REASON_FALLBACK = {
-  bad: 'Rough day to ride',
+  bad: 'An emotional day for bikes',
   poor: 'Tough riding',
-  marginal: 'Mixed conditions',
+  marginal: 'Nice out, kinda',
   fair: 'Fair window',
 } as const;
 const GENERIC_DAY_REASONS: ReadonlySet<string> = new Set(Object.values(DAY_REASON_FALLBACK));
+const FILLER_DAY_REASONS: ReadonlySet<string> = new Set([
+  DAY_REASON_FALLBACK.poor,
+  DAY_REASON_FALLBACK.fair,
+]);
 
 function badDayReason(metrics: DayMetrics, tempUnit: TempUnit, thresholds: Thresholds): string {
   return dayReasonAtTier(metrics, 'bad', tempUnit, thresholds) ?? DAY_REASON_FALLBACK.bad;
@@ -491,7 +498,7 @@ function hourDewReason(
 const HOUR_REASON_FALLBACK: Record<string, string> = {
   bad: 'Rough hour to ride',
   poor: 'Tough riding',
-  marginal: 'Mixed conditions',
+  marginal: 'Nice out, kinda',
 };
 
 function resolveHourRainReasons(
@@ -611,7 +618,7 @@ export function getHourConditionReasons(
   const reasons = limited.map((r) => r.text);
 
   if (reasons.length === 0 && hour.condition !== 'good' && hour.condition !== 'fair') {
-    reasons.push(HOUR_REASON_FALLBACK[hour.condition] ?? 'Mixed conditions');
+    reasons.push(HOUR_REASON_FALLBACK[hour.condition] ?? 'Nice out, kinda');
   }
 
   return reasons;
@@ -652,6 +659,11 @@ export function getDayConditionReason(
 /** True for a day reason that names no cause ("Fair window", "Tough riding"). */
 export function isGenericDayReason(reason: string): boolean {
   return GENERIC_DAY_REASONS.has(reason);
+}
+
+/** True for a generic reason too plain to show in the day's drawer ("Fair window"). */
+export function isFillerDayReason(reason: string): boolean {
+  return FILLER_DAY_REASONS.has(reason);
 }
 
 /** "Very windy (24 mph)" → "Very windy": drops a reason's trailing figures. */

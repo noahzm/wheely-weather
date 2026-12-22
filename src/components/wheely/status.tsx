@@ -98,7 +98,7 @@ export function ErrorState({
           <PlatformIcon icon={Icon} size={42} color={c.ink} filled style={styles.centerIcon} />
         )}
         <SectionHeading style={styles.centerHeading}>
-          {network ? 'Forecast unavailable' : 'Something went sideways'}
+          {network ? 'We flatted' : 'Threw a chain'}
         </SectionHeading>
         <ThemedText style={styles.muted}>
           {network
@@ -150,7 +150,7 @@ export function LoadingState() {
   return (
     <View style={styles.centerState}>
       <ActivityIndicator size="large" color={c.ink} />
-      <ThemedText style={styles.statusMessage}>Loading forecast…</ThemedText>
+      <ThemedText style={styles.statusMessage}>Consulting a guy at the shop…</ThemedText>
     </View>
   );
 }
@@ -174,7 +174,7 @@ export function LocationPromptState({
       ) : (
         <PlatformIcon icon={MapPin} size={42} color={c.ink} filled style={styles.centerIcon} />
       )}
-      <SectionHeading style={styles.centerHeading}>Where are you riding?</SectionHeading>
+      <SectionHeading style={styles.centerHeading}>Where are we rolling?</SectionHeading>
       <ThemedText style={styles.muted}>
         Use your current location or search for a city to see the forecast.
       </ThemedText>

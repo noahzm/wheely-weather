@@ -643,7 +643,7 @@ private struct VerdictText: View {
       HStack(alignment: .center, spacing: 4) {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
           // Without the color, a symbol says which way the playful headline
-          // leans ("Your call" alone doesn't).
+          // leans ("Flip a coin" alone doesn't).
           if !look.fullColor {
             Image(systemName: display.isStale ? "arrow.clockwise" : display.statusSymbol)
               .font(.system(size: compact ? 13 : 14, weight: .bold))
@@ -789,7 +789,7 @@ private struct KitSummaryCard: View {
     let palette = look.palette
     VStack(alignment: .leading, spacing: 6) {
       HStack(alignment: .firstTextBaseline, spacing: 6) {
-        Text(display.isStale ? "Today’s kit" : "Ride kit")
+        Text(display.isStale ? "Today’s fit" : "Ride kit")
           .labelText(10)
           .foregroundStyle(look.fullColor ? palette.ink : .primary)
         Spacer(minLength: 4)
