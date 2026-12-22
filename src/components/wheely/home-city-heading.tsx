@@ -2,6 +2,7 @@ import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-
 
 import { SceneColors, SectionText, Spacing, Type } from '@/constants/theme';
 import { useWheelyColors } from '@/hooks/use-theme';
+import { homeTitle } from '@/utils/locationTitle';
 
 import type { SceneKind } from './home-backdrop';
 import { Navigation } from './icons';
@@ -56,17 +57,21 @@ export function skyInk(scene: SceneKind | null) {
 
 export function HomeCityHeading({
   city,
+  temperature,
   following,
   scene,
   onSkyWidth,
 }: Readonly<{
   city: string;
+  /** The current temperature, shown before the city. */
+  temperature: string | null;
   following: boolean;
   scene: SceneKind | null;
   onSkyWidth: (width: number) => void;
 }>) {
   const c = useWheelyColors();
   if (city.length === 0) return null;
+  const title = homeTitle(city, temperature);
   function measureSky(event: LayoutChangeEvent) {
     onSkyWidth(event.nativeEvent.layout.width);
   }
@@ -77,14 +82,15 @@ export function HomeCityHeading({
     if (Platform.OS !== 'ios' || !slot) return null;
     // UIKit owns the visible title. Reserve its text width in the sky so the
     // clouds move aside before reaching the letters, even for wide glyphs.
+    // UIKit's title ignores the text size setting, so this must too.
     return (
       <View
         style={[headingStyles.titleBand, headingStyles.nativeBand]}
         pointerEvents="none"
         aria-hidden
       >
-        <Text numberOfLines={1} style={headingStyles.titleMeasure}>
-          {city}
+        <Text allowFontScaling={false} numberOfLines={1} style={headingStyles.titleMeasure}>
+          {title}
         </Text>
         {slot}
       </View>
@@ -100,14 +106,14 @@ export function HomeCityHeading({
           <View style={headingStyles.titleBand}>
             <View
               accessibilityRole="header"
-              accessibilityLabel={
-                following
-                  ? `Location: ${city}, following your current location`
-                  : `Location: ${city}`
-              }
+              accessibilityLabel={[
+                `Location: ${city}`,
+                ...(following ? ['following your current location'] : []),
+                ...(temperature ? [`${temperature} now`] : []),
+              ].join(', ')}
               style={headingStyles.cityRow}
             >
-              <WebScreenTitle color={ink}>{city}</WebScreenTitle>
+              <WebScreenTitle color={ink}>{title}</WebScreenTitle>
               {following && <PlatformIcon icon={Navigation} size={20} color={ink} filled />}
             </View>
             {slot}
