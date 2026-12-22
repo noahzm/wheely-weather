@@ -103,7 +103,7 @@ workers/         # Cloudflare Worker (forecast and geocoding API)
 ## Deployment
 
 - **Web**: every push to `main` deploys to Cloudflare.
-- **iOS**: built and submitted with EAS (`npm run eas:build:ios-prod`).
+- **iOS**: test builds and updates go out with `eas workflow:run .eas/workflows/testflight.yml`; App Store builds use the `production` profile (`npm run eas:build:ios-prod`) after the iOS flows pass.
 
 OTA updates use a native fingerprint, including the custom modules and `targets/` widget.
 Changing to this policy requires a new native build: existing App Store binaries keep

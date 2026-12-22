@@ -38,6 +38,39 @@ jobs:
       - name: Format, lint, types, tests and coverage
         run: npm run check:code
 
+      - name: Worker runtime integration
+        run: npm run verify:worker
+
+  web:
+    name: Web export · Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          SENTRYCLI_SKIP_DOWNLOAD: 1
+          NPM_CONFIG_AUDIT: 'false'
+          NPM_CONFIG_FUND: 'false'
+        timeout-minutes: 5
+
+      # Metro checks each entry against the file's contents, so a cache from an
+      # older commit only saves work. Caches from main are shared with every PR.
+      - name: Cache Metro transforms
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/metro-cache
+          key: metro-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: metro-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
       - name: Web export
         run: npm run build:web
 
@@ -45,9 +78,6 @@ jobs:
       # without its JS bundle <script> tags (the SDK 58 regression).
       - name: Verify web export
         run: npm run verify:web
-
-      - name: Worker runtime integration
-        run: npm run verify:worker
 
       - name: Read Playwright version
         id: playwright

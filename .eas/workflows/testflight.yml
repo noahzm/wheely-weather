@@ -1,0 +1,55 @@
+# Gets main to Noah's TestFlight app by the shortest route:
+# - native code unchanged since a `testflight` build: publish an over-the-air update to it
+# - otherwise: build the `testflight` profile and submit it, without the Maestro flows
+#
+# Manual only, never on push: eas workflow:run .eas/workflows/testflight.yml
+# Never release a `testflight` build on the App Store. It listens to the testers'
+# update channel. App Store builds come from e2e-ios.yml (see AGENTS.md).
+name: TestFlight
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  fingerprint:
+    name: Fingerprint the native code
+    type: fingerprint
+    environment: production
+
+  find_build:
+    name: Look for a matching TestFlight build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: ios
+      profile: testflight
+      channel: testflight
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  publish_update:
+    name: Update the installed app
+    needs: [find_build]
+    if: ${{ needs.find_build.outputs.build_id }}
+    type: update
+    environment: production
+    params:
+      platform: ios
+      channel: testflight
+
+  build:
+    name: Build for TestFlight
+    needs: [find_build]
+    if: ${{ !needs.find_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: testflight
+
+  submit:
+    name: Submit to TestFlight
+    needs: [build]
+    type: submit
+    params:
+      build_id: ${{ needs.build.outputs.build_id }}
+      profile: testflight
