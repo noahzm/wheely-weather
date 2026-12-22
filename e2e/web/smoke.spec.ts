@@ -241,6 +241,8 @@ test('the chart names the day once an hour runs past midnight', async ({ page })
   await page.goto('/?mock=ride');
   const chart = page.getByRole('slider', { name: 'Hourly ride-condition chart' });
   await expect(chart).toHaveAttribute('aria-valuetext', /^Now,/);
+  // Keys pressed before the chart centers itself on Now are lost.
+  await expect.poll(() => chart.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   await chart.focus();
   await chart.press('End');
   await expect(chart).toHaveAttribute('aria-valuetext', /^Fri 17 9 AM,/);

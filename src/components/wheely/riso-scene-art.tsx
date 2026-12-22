@@ -186,6 +186,9 @@ const STRIPS = {
 };
 const INK_PASSES = 5;
 const BASELINE = 340;
+// Native smooths the sheets' pixels, so a frame's edge picks up a trace of its
+// neighbor on the sheet. Every window crops this much off to hide it.
+const EDGE_CROP = 1;
 const RISO_VIEW_W = 336;
 const RISO_VIEW_H = 168;
 const SKY_WIDTH = 216;
@@ -219,7 +222,7 @@ function SceneryStrip({
   const count =
     distance == null ? Math.ceil((phase + width) / TILE_WIDTH) : Math.ceil(width / TILE_WIDTH) + 1;
   return (
-    <View style={[styles.strip, { top, height }]}>
+    <View style={[styles.strip, { top: top + EDGE_CROP, height: height - EDGE_CROP }]}>
       {Array.from({ length: count }, (_, i) => (
         <Image
           key={i}
@@ -230,7 +233,10 @@ function SceneryStrip({
             styles.scenery,
             {
               height: height * INK_PASSES,
-              transform: [{ translateX: i * TILE_WIDTH - phase }, { translateY: -pass * height }],
+              transform: [
+                { translateX: i * TILE_WIDTH - phase },
+                { translateY: -pass * height - EDGE_CROP },
+              ],
             },
           ]}
         />
@@ -248,6 +254,9 @@ function countSheets({
   return 2 + Number(upper) + Number(hasClouds) + (ridge ? 2 : 0);
 }
 
+// iOS reports a sheet loaded just before it decodes it, which holds up the main
+// thread. Wait that out, or the fade to this scene is over before it can draw.
+const DECODE_MS = Platform.OS === 'web' ? 0 : 250;
 const SHEET_SLOTS = 5;
 const SHEET_STAGGER_MS = 250;
 
@@ -339,7 +348,7 @@ export function RisoSceneArt({
   const loaded = useRef(new Set<string>());
   function markLoaded(sheet: string) {
     loaded.current.add(sheet);
-    if (loaded.current.size >= sheetCount) onReady();
+    if (loaded.current.size >= sheetCount) setTimeout(onReady, DECODE_MS);
   }
   // The fair-weather frames have more transparent space before the first cloud.
   const leadingSky = kind === 'clear' || kind === 'night-clear' ? 78 : 0;
@@ -357,7 +366,7 @@ export function RisoSceneArt({
             styles.upperWindow,
             {
               right: Math.min(0, skyRight + skyWidth + leadingSky - SKY_WIDTH),
-              bottom: titleBottom + 72 - SKY_HEIGHT,
+              bottom: titleBottom + 72 - SKY_HEIGHT + EDGE_CROP,
             },
           ]}
         >
@@ -375,8 +384,8 @@ export function RisoSceneArt({
                 width: SKY_WIDTH * COLUMNS,
                 height: SKY_HEIGHT * ROWS,
                 transform: [
-                  { translateX: -(frame % COLUMNS) * SKY_WIDTH },
-                  { translateY: -Math.floor(frame / COLUMNS) * SKY_HEIGHT },
+                  { translateX: -(frame % COLUMNS) * SKY_WIDTH - EDGE_CROP },
+                  { translateY: -Math.floor(frame / COLUMNS) * SKY_HEIGHT - EDGE_CROP },
                 ],
               },
             ]}
@@ -443,8 +452,8 @@ export function RisoSceneArt({
             styles.sheet,
             {
               transform: [
-                { translateX: -(frame % COLUMNS) * RISO_VIEW_W },
-                { translateY: -Math.floor(frame / COLUMNS) * RISO_VIEW_H },
+                { translateX: -(frame % COLUMNS) * RISO_VIEW_W - EDGE_CROP },
+                { translateY: -Math.floor(frame / COLUMNS) * RISO_VIEW_H - EDGE_CROP },
               ],
             },
           ]}
@@ -464,14 +473,14 @@ const styles = StyleSheet.create({
   },
   upperWindow: {
     position: 'absolute',
-    width: SKY_WIDTH,
-    height: SKY_HEIGHT,
+    width: SKY_WIDTH - 2 * EDGE_CROP,
+    height: SKY_HEIGHT - 2 * EDGE_CROP,
     overflow: 'hidden',
   },
   window: {
     transformOrigin: 'center bottom',
-    width: RISO_VIEW_W,
-    height: RISO_VIEW_H,
+    width: RISO_VIEW_W - 2 * EDGE_CROP,
+    height: RISO_VIEW_H - EDGE_CROP,
     overflow: 'hidden',
   },
   sheet: {
