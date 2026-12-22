@@ -10,6 +10,7 @@ import {
   type WheelyPalette,
 } from '@/constants/theme';
 import { useWheelyColors } from '@/hooks/use-theme';
+import { chartShortcuts } from '@/utils/hourlyChart';
 import { HapticPressable, PressedOpacity } from './primitives';
 
 function makeStyles(c: WheelyPalette) {
@@ -49,10 +50,8 @@ export function HourlyShortcutButtons({
 }>) {
   const c = useWheelyColors();
   const styles = makeStyles(c);
-  const shortcuts = [
-    { label: 'Now', index: nowIdx },
-    ...(bestRideIdx == null ? [] : [{ label: 'Best ride', index: bestRideIdx }]),
-  ];
+  const shortcuts = chartShortcuts(nowIdx, bestRideIdx, selectedIdx);
+  if (shortcuts.length === 0) return null;
 
   return (
     <View style={styles.row}>

@@ -36,10 +36,12 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 
 import { Spacing, TRANSPARENT } from '@/constants/theme';
+import { CLIMATE_MESSAGES } from '@/domain';
 import { useColorSchemeName, useWheelyColors } from '@/hooks/use-theme';
 
 import {
   homeAccessibilityLabel,
+  houseNoteSection,
   isActive,
   isHome,
   isPinned,
@@ -290,6 +292,7 @@ function OptionsRow({
 
 function LocationSectionView({
   section,
+  houseNote,
   busy,
   message,
   deviceMessage,
@@ -304,6 +307,8 @@ function LocationSectionView({
   onRemoveRecent,
 }: Readonly<{
   section: LocationSection;
+  /** Explain the house button under this section. */
+  houseNote: boolean;
   busy: boolean;
   message: string;
   deviceMessage: string;
@@ -340,11 +345,12 @@ function LocationSectionView({
     );
   }
 
+  // One footer per section: a failed removal outranks the note about the house.
+  let footer: string | null = houseNote ? CLIMATE_MESSAGES.HOUSE_NOTE : null;
+  if (section.id === 'recent' && recentMessage) footer = recentMessage;
+
   return (
-    <Section
-      title={section.title}
-      footer={section.id === 'recent' && recentMessage ? <Text>{recentMessage}</Text> : undefined}
-    >
+    <Section title={section.title} footer={footer ? <Text>{footer}</Text> : undefined}>
       <List.ForEach data={section.data} keyExtractor={placeKey} recycling={false}>
         {({ item }) => (
           <PinnableRow
@@ -399,6 +405,7 @@ export function LocationSearchList({
   onRemoveRecent,
 }: Readonly<LocationSearchListProps>) {
   const c = useWheelyColors();
+  const houseNoteId = houseNoteSection(sections);
   const showProgress = isSearching && isLoading;
   // ContentUnavailableView is for "nothing to show" — no matches, or a failed
   // search. Using it for the in-flight state made a heavy placeholder card
@@ -437,6 +444,7 @@ export function LocationSearchList({
             <LocationSectionView
               key={section.id}
               section={section}
+              houseNote={section.id === houseNoteId}
               busy={busy}
               message={isLoading ? '' : message}
               deviceMessage={deviceMessage}

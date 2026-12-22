@@ -517,3 +517,26 @@ export function buildHourlyChart(
 export function chartWindowLabel(bandWidth: number): string {
   return bandWidth >= 3 * CHART_X_STEP ? 'Ride window' : 'Ride';
 }
+
+export interface ChartShortcut {
+  label: 'Now' | 'Best ride';
+  index: number;
+}
+
+/**
+ * The chart's jump buttons. With a later best ride both show, the selected one
+ * lit. Otherwise there's only Now to go back to, so its button shows only once
+ * another hour is picked: a lit "Now" beside a lit "Best ride" for the same
+ * hour, or a lone lit one, did nothing.
+ */
+export function chartShortcuts(
+  nowIdx: number,
+  bestRideIdx: number | null,
+  selectedIdx: number,
+): ChartShortcut[] {
+  const now: ChartShortcut = { label: 'Now', index: nowIdx };
+  if (bestRideIdx != null && bestRideIdx !== nowIdx) {
+    return [now, { label: 'Best ride', index: bestRideIdx }];
+  }
+  return selectedIdx === nowIdx ? [] : [now];
+}

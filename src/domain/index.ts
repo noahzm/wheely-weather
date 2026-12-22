@@ -7,7 +7,6 @@ export {
   formatIssuesAsSentence,
   formatKitReason,
   formatKitTiming,
-  formatVerdictDetail,
 } from './copy';
 export { isDarkHour } from './ride-window';
 export { getKitPlan, type KitPlan, type KitPlanHour, type KitPlanItem } from './kit-plan';
@@ -29,7 +28,10 @@ export {
   getCustomKitTitle,
   getRideKitTitle,
   getHourScene,
+  getNextGoodRide,
   getRideVerdict,
   getRideVerdictLabel,
+  getVerdictDetail,
   type RideVerdict,
+  type VerdictDetail,
 } from './verdict';

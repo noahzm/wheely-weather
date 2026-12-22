@@ -14,10 +14,9 @@ import {
   type WheelyPalette,
 } from '@/constants/theme';
 import { verdictFeedback } from '@/utils/haptics';
-import { formatHourSpan } from '@/utils/timeFormat';
 import { scoreToStars } from '@/utils/starRating';
-import type { Condition, VerdictMessage } from '@/types/weather';
-import { CONDITION_DISPLAY, formatIssuesAsSentence, formatVerdictDetail } from '@/domain';
+import type { Condition } from '@/types/weather';
+import { CONDITION_DISPLAY, type VerdictDetail } from '@/domain';
 import { withAlpha } from '@/utils/colors';
 import { Clock } from './icons';
 import { BrutalCard, CardBorderWidth, CardInnerRadius, PlatformIcon } from './primitives';
@@ -84,6 +83,13 @@ function makeStyles(c: WheelyPalette) {
       fontFamily: Fonts.body,
       ...Type.body,
     },
+    detailTime: {
+      color: c.ink,
+      fontFamily: Fonts.bold,
+      fontWeight: FontWeightSemibold,
+      ...Type.body,
+      ...TabularNumbers,
+    },
   });
 }
 
@@ -100,27 +106,13 @@ function preventOrphans(text: string): string {
     .replaceAll(' kph', '\u00A0kph')
     .replaceAll(' AM', '\u00A0AM')
     .replaceAll(' PM', '\u00A0PM')
+    // A word joiner keeps "2 PM–5 PM" from breaking after the dash.
+    .replaceAll('–', '–\u2060')
     .replaceAll('dew ', 'dew\u00A0')
     .replaceAll('AQI ', 'AQI\u00A0');
   const lastSpaceIdx = glued.lastIndexOf(' ');
   if (lastSpaceIdx <= 0 || glued.indexOf(' ') === lastSpaceIdx) return glued;
   return `${glued.slice(0, lastSpaceIdx)}\u00A0${glued.slice(lastSpaceIdx + 1)}`;
-}
-
-function formatRecommendedTime(
-  rideWindow: { startHour: number; endHour: number; tomorrow?: boolean } | null | undefined,
-  timing?: string | null,
-  ratedWindow?: { startHour: number; endHour: number; tomorrow?: boolean } | null,
-): string | null {
-  if (rideWindow) {
-    const timeLabel = rideWindow.tomorrow ? 'Tomorrow' : 'Best ride';
-    return `${timeLabel} · ${formatHourSpan(rideWindow.startHour, rideWindow.endHour)}`;
-  }
-  if (!timing && ratedWindow) {
-    const prefix = ratedWindow.tomorrow ? 'Tomorrow' : 'Rated window';
-    return `${prefix} · ${formatHourSpan(ratedWindow.startHour, ratedWindow.endHour)}`;
-  }
-  return timing ?? null;
 }
 
 const BY_STATUS = {
@@ -131,27 +123,27 @@ const BY_STATUS = {
 
 export function RideVerdict({
   status,
-  message,
+  detail,
+  note,
   label,
   score,
   condition,
   waiting = false,
-  rideWindow,
-  ratedWindow,
+  forTomorrow = false,
 }: Readonly<{
-  rideWindow?: { startHour: number; endHour: number; tomorrow?: boolean } | null;
-  /** The hours the verdict was rated over (used to label no-go windows cleanly). */
-  ratedWindow?: { startHour: number; endHour: number; tomorrow?: boolean } | null;
   status: VerdictStatus;
   /** The rating behind `status`; colors the card like the week list. Defaults per status. */
   condition?: Condition;
-  message: VerdictMessage;
-  label?: string;
+  /** The sentence under the headline, led by the hours it describes. */
+  detail: VerdictDetail;
+  /** A last line of its own: on a no-go day, the next good ride. */
+  note?: string | null;
+  label: string;
   score?: number;
   /** Bad now, good later: the accent pink sets it apart from a go-now verdict. */
   waiting?: boolean;
-  /** Kept for caller compatibility; entrance is driven by the parent Stagger wrapper. */
-  entrance?: boolean;
+  /** The verdict rates tomorrow, which the colored strip says first. */
+  forTomorrow?: boolean;
 }>) {
   const { c, styles } = useStyles();
 
@@ -169,20 +161,17 @@ export function RideVerdict({
         ...c.condition[resolvedCondition],
       };
 
-  const forTomorrow = !waiting && (rideWindow ?? ratedWindow)?.tomorrow === true;
-  const headlineText = (label ?? message.lead).replace(/(, but|:)$/i, '').trim();
-  const issuesSentence = formatIssuesAsSentence(message.issues);
-  const detailSentence = label ? formatVerdictDetail(status, message) : issuesSentence;
-  const recommendedTime = formatRecommendedTime(rideWindow, message.timing, ratedWindow);
+  const time = detail.time == null ? '' : `${detail.time}: `;
   const stars = score == null ? 0 : scoreToStars(score);
 
   const spokenMessage = [
     forTomorrow ? 'Tomorrow.' : '',
     meta.defaultLabel,
-    headlineText,
+    label,
     score == null ? '' : `Ride score ${stars} out of 5 stars.`,
-    detailSentence,
-    recommendedTime ?? message.timing,
+    detail.now,
+    `${time}${detail.text}`,
+    note,
   ]
     .filter(Boolean)
     .join(' ');
@@ -212,19 +201,19 @@ export function RideVerdict({
 
           <View style={styles.body}>
             <ThemedText accessibilityHint={meta.defaultLabel} style={styles.leadText}>
-              {preventOrphans(headlineText)}
+              {preventOrphans(label)}
             </ThemedText>
-            {detailSentence.length > 0 && (
-              <ThemedText style={styles.issueSentenceText}>
-                {preventOrphans(detailSentence)}
-              </ThemedText>
-            )}
-            {recommendedTime != null && (
+            <ThemedText style={styles.issueSentenceText}>
+              {detail.now != null && `${preventOrphans(detail.now)} `}
+              {time !== '' && (
+                <ThemedText style={styles.detailTime}>{preventOrphans(time)}</ThemedText>
+              )}
+              {preventOrphans(detail.text)}
+            </ThemedText>
+            {note != null && (
               <View style={styles.windowRow}>
                 <PlatformIcon icon={Clock} sf="clock" size={16} color={c.ink} />
-                <ThemedText style={styles.windowLabel}>
-                  {preventOrphans(recommendedTime)}
-                </ThemedText>
+                <ThemedText style={styles.windowLabel}>{preventOrphans(note)}</ThemedText>
               </View>
             )}
           </View>

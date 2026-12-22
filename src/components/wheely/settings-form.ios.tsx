@@ -42,6 +42,7 @@ import {
   APPEARANCE_VALUES,
   EXPOSURE_LABELS,
   EXPOSURE_VALUES,
+  PRIVACY_POLICY_URL,
   RIDE_DURATION_LABELS,
   RIDE_DURATION_VALUES,
   TEMP_UNIT_LABELS,
@@ -361,6 +362,14 @@ export function SettingsForm({
             onChangeHome={onChangeHome}
             onExposureChange={onExposureChange}
           />
+
+          <Section>
+            <ExternalLinkRow
+              title="Privacy policy"
+              systemImage="hand.raised"
+              url={PRIVACY_POLICY_URL}
+            />
+          </Section>
 
           <Section
             title="Credits"

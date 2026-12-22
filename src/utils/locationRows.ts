@@ -163,3 +163,10 @@ export function buildSections(
   }
   return sections;
 }
+
+/** The section whose footer explains the house button: Home, else the first list with one. */
+export function houseNoteSection(
+  sections: readonly LocationSection[],
+): LocationSection['id'] | null {
+  return sections.find(({ id }) => id === 'home' || id === 'pinned' || id === 'recent')?.id ?? null;
+}

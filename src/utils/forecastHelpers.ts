@@ -716,13 +716,20 @@ export function getDayRowNote(
 }
 
 /**
- * The row note's text: "Breezy · Best 10 AM–1 PM". The week's best day leads
- * with its own "Best bet" label, so its window drops the "Best" ("Breezy ·
- * 10 AM–1 PM"). Null when there's nothing to say.
+ * The row note's text: what holds the day back ("Breezy"). Only the week's best
+ * day adds its window ("Breezy · 10 AM–1 PM", after its own "Best bet" label);
+ * on every other row the strip's outline shows it and the drawer spells it out
+ * (`formatDayWindow`). Null when there's nothing to say.
  */
 export function formatDayRowNote(note: DayRowNote, best: boolean): string | null {
   const range = note.window ? formatHourSpan(note.window.startHour, note.window.endHour) : null;
-  const windowText = range && !best ? STATUS_MESSAGES.BEST_WINDOW(range) : range;
-  const parts = [note.reason, windowText].filter((part): part is string => part != null);
+  const parts = [note.reason, best ? range : null].filter((part): part is string => part != null);
   return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** The day's recommended window for its drawer and for screen readers: "Best 10 AM–1 PM". */
+export function formatDayWindow({ window }: DayRowNote): string | null {
+  return window
+    ? STATUS_MESSAGES.BEST_WINDOW(formatHourSpan(window.startHour, window.endHour))
+    : null;
 }

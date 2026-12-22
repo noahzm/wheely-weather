@@ -8,7 +8,6 @@ import {
   formatIssuesAsSentence,
   formatKitReason,
   formatKitTiming,
-  formatVerdictDetail,
   getVerdictLabel,
   issuePhraseTier,
 } from './copy';
@@ -214,35 +213,6 @@ describe('formatIssuesAsSentence', () => {
     expect(formatIssuesAsSentence(['fog', 'Windy (22 mph)', 'Rain likely (60%)'])).toBe(
       'Fog, windy (22 mph), and rain likely (60%).',
     );
-  });
-});
-
-describe('formatVerdictDetail', () => {
-  it('describes the conditions on a ride day and the issues otherwise', () => {
-    expect(formatVerdictDetail('yes', { lead: '68°F, clear.', issues: [], timing: null })).toBe(
-      '68°F, clear.',
-    );
-    expect(
-      formatVerdictDetail('maybe', { lead: 'Rideable, but:', issues: ['Breezy'], timing: null }),
-    ).toBe('Breezy.');
-  });
-
-  it('leads with what’s wrong right now when waiting', () => {
-    const message = { lead: 'Rideable, but:', issues: ['Breezy'], timing: null, now: 'Rain' };
-    expect(formatVerdictDetail('maybe', message)).toBe('Right now: rain. Then breezy.');
-    expect(
-      formatVerdictDetail('maybe', { ...message, lead: 'On the edge of comfortable.', issues: [] }),
-    ).toBe('Right now: rain. Then on the edge of comfortable.');
-  });
-
-  it('falls back to the lead when there is no single issue to name', () => {
-    expect(
-      formatVerdictDetail('no', {
-        lead: STATUS_MESSAGES.THUNDERSTORM,
-        issues: [],
-        timing: null,
-      }),
-    ).toBe(STATUS_MESSAGES.THUNDERSTORM);
   });
 });
 

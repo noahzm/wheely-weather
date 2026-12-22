@@ -4,10 +4,12 @@ import {
   getCustomKitTitle,
   getDaylightWarning,
   getHourScene,
+  getNextGoodRide,
   getRainTiming,
   getRideKitTitle,
   getRideVerdict,
   getRideVerdictLabel,
+  getVerdictDetail,
   getWeatherAlerts,
   isDarkHour,
   rideHoursFromIndex,
@@ -19,9 +21,8 @@ import type { AcclimatizationContext } from '@/services/forecastSnapshot';
 import { RIDE_DURATION_HOURS, type RideDuration } from '@/types/settings';
 import type { HourlyWeather, Weather } from '@/types/weather';
 import { sceneKind, type HomeScene } from '@/utils/homeScene';
-import { buildHourlyChart } from '@/utils/hourlyChart';
+import { buildHourlyChart, type ChartHour } from '@/utils/hourlyChart';
 import type { TempUnit } from '@/utils/temperature';
-import { fullHourLabel } from '@/utils/timeFormat';
 
 export function deriveHomeState(
   weather: Weather,
@@ -42,7 +43,12 @@ export function deriveHomeState(
     status: verdict.status,
     condition: verdict.condition,
     score: verdict.score,
-    message: verdict.message,
+    detail: getVerdictDetail(verdict),
+    // With no window to rate, when things improve ("Clears by 3 PM").
+    note:
+      getNextGoodRide(weather.daily, verdict) ??
+      (verdict.when === 'current' ? verdict.message.timing : null),
+    forTomorrow: verdict.when === 'tomorrow',
     label: getRideVerdictLabel(verdict, location),
     verdictWeatherCode: verdict.weatherCode,
     waiting: verdict.when === 'wait',
@@ -76,19 +82,10 @@ export interface HomeSectionsData {
   derived: HomeState;
 }
 
-function isHourlyIndexTomorrow(hourly: HourlyWeather[], targetIdx: number): boolean {
-  let prevHour: number | null = null;
-  for (const h of hourly.slice(0, targetIdx + 1)) {
-    if (prevHour !== null && h.hour < prevHour) return true;
-    prevHour = h.hour;
-  }
-  return false;
-}
-
 export function weatherAtHour(
   weather: Weather,
   hour: HourlyWeather | undefined,
-  isTomorrow = false,
+  otherTime = false,
 ): Weather {
   if (!hour) return weather;
   return {
@@ -102,13 +99,22 @@ export function weatherAtHour(
     precipitation: hour.precipitation,
     dewpoint: hour.dewpoint ?? weather.dewpoint,
     heatIndex: undefined,
-    aqi: isTomorrow ? (hour.aqi ?? null) : (hour.aqi ?? weather.aqi),
+    aqi: otherTime ? (hour.aqi ?? null) : (hour.aqi ?? weather.aqi),
     uvIndex: hour.uv ?? null,
     weatherCode: hour.weatherCode,
     hasThunderstorms: isThunderstorm(hour.weatherCode),
     condition:
       hour.weatherCode == null ? weather.condition : getWeatherDescription(hour.weatherCode),
   };
+}
+
+/**
+ * The conditions for one hour of the chart: the live reading for Now, else that
+ * hour's own. Today's air reading is only lent to hours still to come today.
+ */
+export function weatherAtChartHour(weather: Weather, hour: ChartHour, nowIdx: number): Weather {
+  if (hour.idx === nowIdx) return weather;
+  return weatherAtHour(weather, hour, hour.isPast || hour.dayOffset !== 0);
 }
 
 /** The scene for one hour of the chart, counted from the current hour. */
@@ -141,7 +147,7 @@ export function getShortcutScenes(weather: Weather, derived: HomeState): HomeSce
   });
 }
 
-/** Tracks custom hour selection on the hourly chart and updates the kit, daylight warning, and specs. */
+/** Tracks custom hour selection on the hourly chart and updates the kit and daylight warning. */
 export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKey: string) {
   const [settingRideDuration] = useRideDuration();
   const activeRideDuration = derived.kit.rideDuration ?? settingRideDuration;
@@ -162,7 +168,6 @@ export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKe
   ].join('|');
   const [selectedHourlyIdx, setSelectedHourlyIdx] = useState<number | null>(null);
   const [hasPicked, setHasPicked] = useState(false);
-  const [resetCount, setResetCount] = useState(0);
   const [shownSelectionKey, setShownSelectionKey] = useState(selectionKey);
   if (shownSelectionKey !== selectionKey) {
     setShownSelectionKey(selectionKey);
@@ -173,13 +178,6 @@ export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKe
     setSelectedHourlyIdx(hourlyIndex);
     setHasPicked(true);
   };
-  const isCustomSelection = selectedHourlyIdx !== null;
-  const resetSelection = () => {
-    setSelectedHourlyIdx(null);
-    setResetCount((count) => count + 1);
-  };
-  const resetLabel = openingIdx === nowIdx ? 'Back to now' : 'Back to best';
-
   const windowHours = RIDE_DURATION_HOURS[activeRideDuration];
   const customRideHours =
     selectedHourlyIdx === null
@@ -198,15 +196,6 @@ export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKe
     : derived.daylightWarning;
 
   const activeHourlyIdx = selectedHourlyIdx ?? openingIdx - nowIdx;
-  const selectedHour = activeHourlyIdx > 0 ? weather.hourly[activeHourlyIdx] : undefined;
-  const activeSpecs = {
-    title: selectedHour ? `At ${fullHourLabel(selectedHour.hour)}` : 'Right now',
-    weather: weatherAtHour(
-      weather,
-      selectedHour,
-      selectedHour ? isHourlyIndexTomorrow(weather.hourly, activeHourlyIdx) : false,
-    ),
-  };
 
   // Null while the scene is the verdict's own: on the opening hour. A "wait" verdict
   // paints the sky outside now, though, so once the rider has used the chart, coming
@@ -222,12 +211,8 @@ export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKe
     activeScene,
     activeKit,
     activeDaylightWarning,
-    activeSpecs,
     hourlyChart,
-    selectionKey: `${selectionKey}|${resetCount}`,
+    selectionKey,
     selectHour,
-    isCustomSelection,
-    resetSelection,
-    resetLabel,
   };
 }

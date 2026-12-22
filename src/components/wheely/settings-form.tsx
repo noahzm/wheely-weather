@@ -1,11 +1,11 @@
 // Default (Android / web) settings body. iOS is shadowed by settings-form.ios.tsx
 // with a native SwiftUI inset-grouped List; this mirrors its sections with the
 // grouped-list pieces.
-import { Platform, ScrollView, StyleSheet } from 'react-native';
+import { Linking, Platform, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Spacing, TRANSPARENT } from '@/constants/theme';
-import { GroupedRow, GroupedSection } from './grouped-list';
+import { GroupedLinkRow, GroupedRow, GroupedSection } from './grouped-list';
 import { WebContentColumn } from './content-column';
 import { webBottomInset } from './bottom-nav-chrome';
 import { HomeClimateSection } from './settings-home-section';
@@ -16,6 +16,7 @@ import { RNSegmentedPicker } from './rn-segmented-picker';
 import {
   APPEARANCE_LABELS,
   APPEARANCE_VALUES,
+  PRIVACY_POLICY_URL,
   TEMP_UNIT_LABELS,
   TEMP_UNIT_VALUES,
   type SettingsFormProps,
@@ -102,6 +103,18 @@ export function SettingsForm({
       />
 
       {Platform.OS === 'web' && <AppStoreSection />}
+
+      <GroupedSection>
+        <GroupedLinkRow
+          label="Privacy policy"
+          external
+          onPress={() => {
+            Linking.openURL(PRIVACY_POLICY_URL).catch(() => {
+              /* courtesy link; ignore failures */
+            });
+          }}
+        />
+      </GroupedSection>
 
       <CreditsSection />
     </>

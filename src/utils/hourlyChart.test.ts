@@ -27,6 +27,7 @@ import {
   chartNearestSnapOffset,
   chartScrollOffsetForIndex,
   chartScrollOffsetOrInitial,
+  chartShortcuts,
   chartSnapOffsets,
   chartX,
   chartY,
@@ -444,5 +445,24 @@ describe('chartGlideDuration', () => {
     expect(chartGlideDuration(0, CHART_X_STEP)).toBe(370);
     expect(chartGlideDuration(10 * CHART_X_STEP, 0)).toBe(640);
     expect(chartGlideDuration(0, 36 * CHART_X_STEP)).toBe(900);
+  });
+});
+
+describe('chartShortcuts', () => {
+  const labels = (best: number | null, selected: number) =>
+    chartShortcuts(4, best, selected).map(({ label }) => label);
+
+  it('offers both when the best ride is later', () => {
+    expect(chartShortcuts(4, 7, 7)).toEqual([
+      { label: 'Now', index: 4 },
+      { label: 'Best ride', index: 7 },
+    ]);
+  });
+
+  it('offers only a way back when the best ride is now, or there is none', () => {
+    for (const best of [4, null]) {
+      expect(labels(best, 4)).toEqual([]);
+      expect(labels(best, 6)).toEqual(['Now']);
+    }
   });
 });

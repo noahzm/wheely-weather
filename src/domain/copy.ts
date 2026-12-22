@@ -7,7 +7,7 @@ import { formatTemperature, formatWindSpeed, type TempUnit } from '../utils/temp
 import { fullHourLabel } from '../utils/timeFormat';
 import type { KitReason, KitTiming, KitZone } from './kit-plan';
 
-import type { Condition, RideStatus, VerdictMessage } from '@/types/weather';
+import type { Condition, RideStatus } from '@/types/weather';
 
 /** djb2-style hash for deterministic, seed-varied picks. */
 function seededHash(str: string): number {
@@ -254,6 +254,12 @@ const GOOD_WIND_CLAUSE: Record<Condition, string> = {
   bad: 'and windy',
 };
 
+export const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+
+/** A day name inside a sentence: "tomorrow" and "next Tuesday", but still "Saturday". */
+const midSentenceDay = (day: string): string =>
+  /^(Tomorrow|Next)/.test(day) ? lowerFirst(day) : day;
+
 export const STATUS_MESSAGES = {
   // Not "today": the verdict can be rating tomorrow's window after dark.
   THUNDERSTORM: 'Thunderstorms expected. Stay off the road.',
@@ -271,6 +277,11 @@ export const STATUS_MESSAGES = {
   LEAST_BAD_WINDOW: (range: string) => `Least bad ${range}`,
   BETTER_TOMORROW: (range: string) => `Better tomorrow ${range}`,
   UNTIL: (time: string) => `Until ${time}`,
+  NOW_TILL: (time: string) => `Now till ${time}`,
+  // The rating is the hour outside, so a good later window doesn't read as "wait".
+  NOW_BUT_BEST: (rating: string, range: string) => `${rating} now, best ${range}`,
+  NEXT_GOOD_RIDE: (day: string, range: string) =>
+    `Next good ride: ${midSentenceDay(day)}, ${range}`,
   RIGHT_NOW: (issue: string) => `Right now: ${issue}.`,
   KIT_TODAY: 'Today’s kit',
   KIT_TOMORROW: 'Tomorrow’s kit',
@@ -279,6 +290,9 @@ export const STATUS_MESSAGES = {
   KIT_SICKOS: 'For the sickos',
   KIT_FOR_HOUR: (time: string) => `Kit for ${time}`,
   KIT_ANYWAY_AT: (time: string) => `If you go at ${time}`,
+  // Past today the day matters most, and the card under the heading has the hours.
+  KIT_FOR_DAY: (day: string) => `${day}’s kit`,
+  KIT_ANYWAY_ON: (day: string) => `If you go ${midSentenceDay(day)}`,
   TOMORROW_WINDOW: (range: string) => `Tomorrow ${range}`,
 };
 
@@ -538,27 +552,11 @@ export function formatIssuesAsSentence(issues: readonly string[]): string {
   return `${rest}, and ${last}.`;
 }
 
-const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
-
-/**
- * The verdict's detail line, shared by the home card and the widget: the
- * conditions on a ride day, else what's wrong. In the wait state it leads with
- * what's wrong right now, so a good later window doesn't read as "go now".
- */
-export function formatVerdictDetail(status: RideStatus, message: VerdictMessage): string {
-  // With no single issue to name (a thunderstorm, say), the lead is a full
-  // sentence ("Thunderstorms expected. Stay off the road.") and says why.
-  const detail =
-    status === 'yes' ? message.lead : formatIssuesAsSentence(message.issues) || message.lead;
-  if (!message.now) return detail;
-  const now = STATUS_MESSAGES.RIGHT_NOW(lowerFirst(message.now));
-  return detail ? `${now} Then ${lowerFirst(detail)}` : now;
-}
-
-/** Ride window settings copy, shared by the iOS and web forms. */
+/** Ride length settings copy, shared by the iOS and web forms. */
 export const RIDE_LENGTH_MESSAGES = {
-  SECTION: 'Ride window',
-  ROW: 'Riding for',
+  // The section holds night riding too, so only the row is named for the length.
+  SECTION: 'Your ride',
+  ROW: 'Ride length',
   NIGHT_RIDING: 'Night riding',
   FOOTER: (nightRiding = false) =>
     nightRiding
@@ -637,6 +635,8 @@ export const CLIMATE_MESSAGES = {
   // The section is titled "Home climate", so rows don't repeat "home".
   TOGGLE: 'Adapt ratings',
   LOCATION: 'Location',
+  // Under the saved places in Search, where the house button had no explanation.
+  HOUSE_NOTE: 'Tap the house to make a place your home climate. It tunes every rating.',
   QUESTION: 'How often do you ride outside?',
   // Names the place turning it on would use: "current location" read as GPS,
   // but it's whatever place the forecast is showing.

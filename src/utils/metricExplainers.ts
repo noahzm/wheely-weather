@@ -86,7 +86,7 @@ const EXPLAINERS: Record<string, (context: ExplainerContext) => MetricExplainer>
 
 const DEFAULT_CONTEXT: ExplainerContext = { thresholds: THRESHOLDS, unit: 'fahrenheit' };
 
-/** Cycling guidance for a "Right now" metric, matched to its ratings and unit. */
+/** Cycling guidance for an hourly-card metric, matched to its ratings and unit. */
 export function getMetricExplainer(
   label: string,
   context: ExplainerContext = DEFAULT_CONTEXT,

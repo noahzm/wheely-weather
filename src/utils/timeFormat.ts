@@ -32,8 +32,28 @@ export function formatCompactHourSpan(startHour: number, endHour: number): strin
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const FULL_WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY_MS = 86_400_000;
+
+/**
+ * A forecast day in full: "Today", "Tomorrow", "Saturday", and "Next Tuesday"
+ * for the day a week out, which shares today's name.
+ */
+export function fullDayName(date: Date | string, daysFromToday: number): string {
+  if (daysFromToday === 0) return 'Today';
+  if (daysFromToday === 1) return 'Tomorrow';
+  const weekday = FULL_WEEKDAYS[new Date(date).getDay()] ?? '';
+  return daysFromToday >= 7 ? `Next ${weekday}` : weekday;
+}
 
 /** The UTC offset written into an ISO time ("…-05:00"), or null for "Z" or none. */
 function isoOffsetSeconds(iso: string): number | null {
