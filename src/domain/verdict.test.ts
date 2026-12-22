@@ -118,7 +118,7 @@ describe('getRideVerdict', () => {
     const verdict = getRideVerdict(weather, THRESHOLDS);
     expect(verdict.message.now).toBe('Rain expected (95%)');
     expect(formatVerdictDetail(verdict.status, verdict.message)).toBe(
-      'Right now: rain expected (95%). Then 68°F, mostly clear, and the wind can’t be bothered.',
+      'Right now: rain expected (95%). Then 68°F, mostly clear, and the wind is behaving.',
     );
     expect(getRideVerdictLabel(verdict, 'Raleigh')).toMatch(/2 PM$/);
   });

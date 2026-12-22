@@ -237,7 +237,7 @@ export const ISSUE_PHRASES = {
 };
 
 const GOOD_WIND_CLAUSE: Record<Condition, string> = {
-  good: 'and the wind can’t be bothered',
+  good: 'and the wind is behaving',
   fair: 'and breezy',
   marginal: 'and windy',
   poor: 'and windy',
