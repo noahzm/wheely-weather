@@ -18,6 +18,7 @@ import { useRideDuration } from '@/hooks/settings-context';
 import type { AcclimatizationContext } from '@/services/forecastSnapshot';
 import { RIDE_DURATION_HOURS, type RideDuration } from '@/types/settings';
 import type { HourlyWeather, Weather } from '@/types/weather';
+import { sceneKind, type HomeScene } from '@/utils/homeScene';
 import { buildHourlyChart } from '@/utils/hourlyChart';
 import type { TempUnit } from '@/utils/temperature';
 import { fullHourLabel } from '@/utils/timeFormat';
@@ -110,6 +111,36 @@ export function weatherAtHour(
   };
 }
 
+/** The scene for one hour of the chart, counted from the current hour. */
+function sceneAtHour(
+  weather: Weather,
+  hourlyIdx: number,
+  thresholds: AcclimatizationContext['thresholds'],
+) {
+  const hour = weather.hourly[hourlyIdx];
+  if (!hour) return null;
+  // The current hour is painted from the live conditions, not its forecast.
+  const conditions = hourlyIdx > 0 ? weatherAtHour(weather, hour) : weather;
+  return {
+    ...getHourScene(hour.condition, conditions, thresholds),
+    dark: isDarkHour(hour.hour, weather.daylight),
+  };
+}
+
+/** The scenes behind the chart's Now and Best ride buttons, to load before they're tapped. */
+export function getShortcutScenes(weather: Weather, derived: HomeState): HomeScene[] {
+  const { nowIdx, openingIdx } = buildHourlyChart(
+    weather.hourly,
+    weather.pastHourly,
+    derived.rideWindow,
+  );
+  if (openingIdx === nowIdx) return [];
+  return [0, openingIdx - nowIdx].flatMap((idx) => {
+    const scene = sceneAtHour(weather, idx, derived.kit.thresholds);
+    return scene?.sky ? [{ scene: sceneKind(scene.sky, scene.dark), parked: scene.parked }] : [];
+  });
+}
+
 /** Tracks custom hour selection on the hourly chart and updates the kit, daylight warning, and specs. */
 export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKey: string) {
   const [settingRideDuration] = useRideDuration();
@@ -181,13 +212,11 @@ export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKe
   // paints the sky outside now, though, so once the rider has used the chart, coming
   // back to the best ride shows that hour's sky instead.
   const openingSceneIdx = hasPicked && derived.waiting ? activeHourlyIdx : null;
-  const sceneHour = weather.hourly[selectedHourlyIdx ?? openingSceneIdx ?? -1];
-  const activeScene = sceneHour
-    ? {
-        ...getHourScene(sceneHour.condition, activeSpecs.weather, derived.kit.thresholds),
-        dark: isDarkHour(sceneHour.hour, weather.daylight),
-      }
-    : null;
+  const activeScene = sceneAtHour(
+    weather,
+    selectedHourlyIdx ?? openingSceneIdx ?? -1,
+    derived.kit.thresholds,
+  );
 
   return {
     activeScene,

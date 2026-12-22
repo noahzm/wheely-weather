@@ -56,6 +56,7 @@ import { useForecast } from '@/hooks/forecast-context';
 import { useGearMode, useResolvedTempUnit } from '@/hooks/settings-context';
 import {
   deriveHomeState,
+  getShortcutScenes,
   useSelectedHomeKit,
   type HomeSectionsData,
   type HomeState,
@@ -79,12 +80,13 @@ import {
   Type,
   type WheelyPalette,
 } from '@/constants/theme';
-import { isSkyUnderStatusBar, sceneKind, type SceneKind } from '@/utils/homeScene';
+import { isSkyUnderStatusBar, sceneKind, type HomeScene, type SceneKind } from '@/utils/homeScene';
 import { largeTitleStyle } from '@/utils/large-title-stack-options';
 
 const isWeb = Platform.OS === 'web';
 const isIOS = Platform.OS === 'ios';
 const PLACE_FADE_MS = 260;
+const NO_SCENES: HomeScene[] = [];
 
 // Home spacing system: 16 (Spacing.three) from any title to its card's edge —
 // stickers and pills that straddle that edge rise into the gap rather than
@@ -638,6 +640,7 @@ function HomeContent({
           <HomeBackdrop
             kind={scene}
             parked={parked}
+            upcoming={sections ? getShortcutScenes(sections.weather, sections.derived) : NO_SCENES}
             skyWidth={skyWidth}
             offset={sceneLayout.offset}
             groundTop={sceneLayout.groundTop}

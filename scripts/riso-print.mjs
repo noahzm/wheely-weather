@@ -21,9 +21,11 @@ export function printFrame(data, pass, width, height, tiled = false) {
         y +
         amount *
           (0.85 * Math.cos(x * 0.24 - phase + y * 0.11) + 0.48 * Math.cos(y * 0.67 + phase * 2));
-      const sourceX = Math.round(3 * u + 1);
+      // The big cloud bank runs off the right edge: hold its last column there, or
+      // the wobble samples past the drawing and leaves a sliver of sky.
+      const sourceX = Math.min(Math.round(3 * u + 1), width * 3 - 1);
       const sourceY = Math.round(3 * v + 1);
-      if (sourceX < 0 || sourceX >= width * 3 || sourceY < 0 || sourceY >= height * 3) continue;
+      if (sourceX < 0 || sourceY < 0 || sourceY >= height * 3) continue;
       const offset = 4 * (sourceY * width * 3 + sourceX);
       data.copy(pixels, (y * width + x) * 4, offset, offset + 4);
     }
@@ -33,11 +35,15 @@ export function printFrame(data, pass, width, height, tiled = false) {
 
 // Web uses pixelated CSS sampling. Native Image interpolates small textures,
 // so only native needs the nearest-neighbor enlargement baked into the file.
+// Doubling keeps the pixel edges crisp on a 3x screen. Tripling looks the same
+// there, but iOS decodes whole sheets on the main thread, and it's 2.25 times the
+// work and memory.
+const nativeScale = 2;
 export async function writeSheet(name, sheet, width, height, palette) {
   const path = `assets/images/riso/${name}`;
   await sheet.clone().png(palette).toFile(`${path}.web.png`);
   await sheet
-    .resize(width * 3, height * 3, { kernel: 'nearest' })
+    .resize(width * nativeScale, height * nativeScale, { kernel: 'nearest' })
     .png(palette)
     .toFile(`${path}.png`);
 }
