@@ -71,20 +71,24 @@ async function launchBundle(device) {
   const app = await readApp();
   // Expo reads --initialUrl at startup. This avoids the iOS scheme prompt
   // and keeps the development menu out of the forecast during tests.
-  await simctl([
-    'launch',
-    '--terminate-running-process',
-    device.udid,
-    app.ios.bundleIdentifier,
-    '--initialUrl',
-    'http://127.0.0.1:8081',
-    '-EXDevMenuShowsAtLaunch',
-    'NO',
-    '-EXDevMenuIsOnboardingFinished',
-    'YES',
-    '-EXDevMenuShowFloatingActionButton',
-    'NO',
-  ]);
+  // The first launch after a cold boot can take far longer than a warm one.
+  await simctl(
+    [
+      'launch',
+      '--terminate-running-process',
+      device.udid,
+      app.ios.bundleIdentifier,
+      '--initialUrl',
+      'http://127.0.0.1:8081',
+      '-EXDevMenuShowsAtLaunch',
+      'NO',
+      '-EXDevMenuIsOnboardingFinished',
+      'YES',
+      '-EXDevMenuShowFloatingActionButton',
+      'NO',
+    ],
+    60_000,
+  );
 }
 
 async function openDevClient(device) {
