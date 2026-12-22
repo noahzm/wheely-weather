@@ -96,6 +96,18 @@ export function hoursFromDaylight(
   return Math.min(afterDusk + 1, beforeDawn);
 }
 
+/**
+ * Whether the home scene should be a night one at `hour`. False without sun
+ * times, or when both land on the same hour: polar day and night look alike there.
+ */
+export function isDarkHour(
+  hour: number | undefined,
+  daylight: { sunriseHour: number; sunsetHour: number } | null | undefined,
+): boolean {
+  if (hour == null || !daylight || daylight.sunriseHour === daylight.sunsetHour) return false;
+  return hoursFromDaylight(hour, daylight) > 0;
+}
+
 function darknessPenalty(hours: RideWindowHour[]): number {
   return hours.reduce((sum, hour) => sum + (hour.darkness ?? 0), 0) * DARK_HOUR_PENALTY;
 }

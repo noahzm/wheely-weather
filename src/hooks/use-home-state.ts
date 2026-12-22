@@ -9,6 +9,7 @@ import {
   getRideVerdict,
   getRideVerdictLabel,
   getWeatherAlerts,
+  isDarkHour,
   rideHoursFromIndex,
   type RideHours,
 } from '@/domain';
@@ -44,6 +45,13 @@ export function deriveHomeState(
     label: getRideVerdictLabel(verdict, location),
     verdictWeatherCode: verdict.weatherCode,
     waiting: verdict.when === 'wait',
+    // The scene shows the rated window's sky, or the one outside now while waiting.
+    dark: isDarkHour(
+      verdict.when === 'wait' || !verdict.window
+        ? weather.hourly[0]?.hour
+        : verdict.window.startHour,
+      weather.daylight,
+    ),
     rideWindow,
     // Dress for the window the verdict rates, not the current hour.
     kit: {
@@ -173,9 +181,12 @@ export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKe
   // paints the sky outside now, though, so once the rider has used the chart, coming
   // back to the best ride shows that hour's sky instead.
   const openingSceneIdx = hasPicked && derived.waiting ? activeHourlyIdx : null;
-  const selectedCondition = weather.hourly[selectedHourlyIdx ?? openingSceneIdx ?? -1]?.condition;
-  const activeScene = selectedCondition
-    ? getHourScene(selectedCondition, activeSpecs.weather, derived.kit.thresholds)
+  const sceneHour = weather.hourly[selectedHourlyIdx ?? openingSceneIdx ?? -1];
+  const activeScene = sceneHour
+    ? {
+        ...getHourScene(sceneHour.condition, activeSpecs.weather, derived.kit.thresholds),
+        dark: isDarkHour(sceneHour.hour, weather.daylight),
+      }
     : null;
 
   return {

@@ -5,12 +5,10 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import grainTexture from '@/assets/images/scene-grain.png';
 import { SceneColors } from '@/constants/theme';
-import type { Sky } from '@/domain/weather-codes';
 import { useWheelyColors } from '@/hooks/use-theme';
+import type { SceneKind } from '@/utils/homeScene';
 
 import { RisoSceneArt } from './riso-scene-art';
-
-export type SceneKind = Sky;
 
 /**
  * How far the backdrop reaches above the scroll content: behind the iOS large
@@ -40,6 +38,16 @@ const SKY_COLORS: Readonly<Record<SceneKind, string>> = {
   heat: SceneColors.heatSky,
   snow: SceneColors.snowSky,
   sleet: SceneColors.snowSky,
+  'night-clear': SceneColors.nightSky,
+  'night-partly': SceneColors.nightPartlySky,
+  'night-overcast': SceneColors.nightRainSky,
+  'night-fog': SceneColors.nightSnowSky,
+  'night-drizzle': SceneColors.nightRainSky,
+  'night-rain': SceneColors.nightRainSky,
+  'night-storm': SceneColors.nightStormSky,
+  'night-heat': SceneColors.nightHeatSky,
+  'night-snow': SceneColors.nightSnowSky,
+  'night-sleet': SceneColors.nightSnowSky,
 };
 
 // The weather sits underneath both the location heading and the verdict.

@@ -194,6 +194,13 @@ export const SceneColors = {
   snow: '#FFFDF8',
   snowHillsTop: '#F9F5EB',
   snowHillsBottom: '#DDD6C5',
+  /** Night skies: each day ink printed over black, dark enough for `ink` lettering. */
+  nightSky: '#2C3270',
+  nightPartlySky: '#4B3B7C',
+  nightRainSky: '#2F3C62',
+  nightSnowSky: '#34466F',
+  nightStormSky: '#6B2A45',
+  nightHeatSky: '#7A3036',
   /** Text on the saturated Riso print sky: warm uncoated paper cream. */
   ink: '#FFFDF8',
   mutedInk: '#F5EFE0',

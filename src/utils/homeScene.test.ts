@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isSkyUnderStatusBar } from './homeScene';
+import { isSkyUnderStatusBar, sceneKind } from './homeScene';
 
 describe('isSkyUnderStatusBar', () => {
   const topInset = 62;
@@ -13,5 +13,12 @@ describe('isSkyUnderStatusBar', () => {
   it('turns false once content reaches the compact bar', () => {
     expect(isSkyUnderStatusBar(-106, topInset)).toBe(false);
     expect(isSkyUnderStatusBar(400, topInset)).toBe(false);
+  });
+});
+
+describe('sceneKind', () => {
+  it('names the night version of a sky only after dark', () => {
+    expect(sceneKind('rain', false)).toBe('rain');
+    expect(sceneKind('rain', true)).toBe('night-rain');
   });
 });

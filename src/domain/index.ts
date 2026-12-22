@@ -9,6 +9,7 @@ export {
   formatKitTiming,
   formatVerdictDetail,
 } from './copy';
+export { isDarkHour } from './ride-window';
 export { getKitPlan, type KitPlan, type KitPlanHour, type KitPlanItem } from './kit-plan';
 export {
   evaluateCondition,

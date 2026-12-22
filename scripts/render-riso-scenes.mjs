@@ -1,19 +1,14 @@
 // Regenerate the home header with node scripts/render-riso-scenes.mjs.
 // Draw on a 384 × 192 grid and sample at one ink pixel per phone point.
+// Every sheet is drawn twice: by day, and again as night-* with the moon out,
+// the sky's own art in moonlit inks and the bike's lights on.
 import sharp from 'sharp';
+import { lamps, moon, moonlit, rimDefs, rimmed, stars } from './riso-night.mjs';
+import { blue, cream, green, group, ink, pen, pink, yellow } from './riso-pen.mjs';
 import { passes, printFrame, writeSheet } from './riso-print.mjs';
 
 const columns = 4;
 const rows = 5;
-const ink = '#191716';
-const cream = '#ffedc8';
-const pink = '#ff4081';
-const yellow = '#ffc401';
-const green = '#67b346';
-
-const pen = (d, fill = 'none', weight = 2.6, stroke = ink) =>
-  `<path d="${d}" fill="${fill}" stroke-width="${weight}" stroke="${stroke}"/>`;
-const group = (transform, art) => `<g transform="${transform}">${art}</g>`;
 
 // Five passes over the same pose. The ear tips, cheeks, belly and hem
 // keep moving even when the rider holds still between pedal strokes.
@@ -166,6 +161,7 @@ function riding(scene) {
     marks +
     leg(angle + Math.PI, bob) +
     bicycle(tick * 27, tick * 36) +
+    (scene.night ? lamps(tick) : '') +
     tail +
     group(`translate(0 ${bob})`, pen(jerseys[pass], coat) + arms + scarf + head) +
     leg(angle, bob)
@@ -423,7 +419,6 @@ function parked(scene) {
   }
   return parkedBike(scene.cold) + pose;
 }
-const blue = '#76b6ef';
 const cloudShape =
   'M-55 15C-76 13 -68 -9 -52 -8Q-53 -30 -30 -25C-23 -49 14 -46 18 -26C36 -38 54 -22 50 -9C73 -16 77 16 56 16Q38 24 19 17Q8 26 -12 18Q-25 24 -38 16Z';
 function cloud({ kind, tick }) {
@@ -473,6 +468,8 @@ function sun({ kind, tick }) {
     pen('M-10 9Q-3 19 11 8', 'none', 2.6)
   );
 }
+const orb = (scene) => (scene.night ? moon(scene) : sun(scene));
+
 function horizon({ cold, kind, tick }) {
   const ripple = group(
     `translate(${(tick % 5) * 2} 0)`,
@@ -497,7 +494,7 @@ function sky(scene) {
   const drift = Math.round(4 * Math.sin((tick * Math.PI) / 10));
   if (kind === 'heat')
     return (
-      group('translate(84 53) scale(1.1)', sun(scene)) +
+      group('translate(84 53) scale(1.1)', orb(scene)) +
       group(
         `translate(0 ${drift})`,
         pen(
@@ -509,7 +506,7 @@ function sky(scene) {
       )
     );
   if (kind === 'clear' || kind === 'partly') {
-    const disk = group('translate(79 52)', sun(scene));
+    const disk = group('translate(79 52)', orb(scene));
     return disk + group('translate(160 24) scale(.42)', pen(cloudShape, cream, 4));
   }
   const primary = group('translate(70 44) scale(.86)', cloud(scene));
@@ -601,6 +598,19 @@ function upperSky(scene) {
   return bankPrecipitation(scene) + cloudBank;
 }
 
+// Clear and part-cloudy nights leave room for stars around the fair clouds.
+function upperStars({ kind, tick }) {
+  if (kind !== 'clear' && kind !== 'partly') return '';
+  return stars(tick, [
+    [22, 22, 7],
+    [48, 86, 5.5],
+    [92, 12, 5],
+    [188, 9, 6],
+    [205, 80, 6],
+    [150, 88, 4.5],
+  ]);
+}
+
 function bankPrecipitation({ kind, tick, cold }) {
   const mist = kind === 'drizzle';
   const count = { drizzle: 6, storm: 19 }[kind] ?? 12;
@@ -621,12 +631,15 @@ function bankPrecipitation({ kind, tick, cold }) {
 }
 
 function riderScene(scene) {
-  const pose =
-    scene.moving && !scene.sitOut ? group('translate(134 11)', riding(scene)) : parked(scene);
-  return precipitation(scene) + sky(scene) + pose + horizon(scene);
+  const rides = scene.moving && !scene.sitOut;
+  const pose = rides ? group('translate(134 11)', riding(scene)) : parked(scene);
+  if (!scene.night) return precipitation(scene) + sky(scene) + pose + horizon(scene);
+  return (
+    rimDefs + moonlit(precipitation(scene) + sky(scene)) + rimmed(pose) + moonlit(horizon(scene))
+  );
 }
 
-async function render(kind, { upper = false, sitOut = false } = {}) {
+async function render(kind, { upper = false, sitOut = false, night = false } = {}) {
   const width = upper ? 216 : 336;
   const height = 168;
   const box = upper ? '0 0 216 168' : '0 0 384 192';
@@ -640,11 +653,13 @@ async function render(kind, { upper = false, sitOut = false } = {}) {
       kind,
       moving,
       sitOut,
+      night,
       wet: kind === 'rain' || kind === 'drizzle',
       cold: kind === 'snow' || kind === 'sleet',
       startled: kind === 'storm' && tick < 4,
     };
-    const art = upper ? upperSky(scene) : riderScene(scene);
+    let art = upper ? upperSky(scene) : riderScene(scene);
+    if (upper && night) art = upperStars(scene) + moonlit(art);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="${width * 3}" height="${height * 3}" shape-rendering="crispEdges" stroke-linejoin="round" stroke-linecap="round">${art}</svg>`;
     const data = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer();
     frames.push({
@@ -670,12 +685,14 @@ async function render(kind, { upper = false, sitOut = false } = {}) {
   let name = kind;
   if (upper) name = `sky-${kind}`;
   else if (sitOut) name = `parked-${kind}`;
+  if (night) name = `night-${name}`;
   await writeSheet(
     name,
     sharp(sheet, { raw: { width: sheetWidth, height: sheetHeight, channels: 4 } }),
     sheetWidth,
     sheetHeight,
-    { palette: true, colors: 6, dither: 0 },
+    // The moon, the lights and the rim need a few more inks than the day does.
+    { palette: true, colors: night ? 16 : 6, dither: 0 },
   );
 }
 for (const kind of [
@@ -690,8 +707,11 @@ for (const kind of [
   'drizzle',
   'sleet',
 ]) {
-  await render(kind);
-  if (kind !== 'heat') await render(kind, { upper: true });
-  // The dry skies ride; a no-go day under one needs its own parked drawing.
-  if (['clear', 'partly', 'overcast', 'fog'].includes(kind)) await render(kind, { sitOut: true });
+  for (const night of [false, true]) {
+    await render(kind, { night });
+    if (kind !== 'heat') await render(kind, { upper: true, night });
+    // The dry skies ride; a no-go day under one needs its own parked drawing.
+    if (['clear', 'partly', 'overcast', 'fog'].includes(kind))
+      await render(kind, { sitOut: true, night });
+  }
 }

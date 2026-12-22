@@ -40,7 +40,7 @@ import {
   bottomNavBarHeight,
 } from '@/components/wheely';
 import { useSceneLayout } from '@/components/wheely/use-scene-layout';
-import { HomeBackdrop, type SceneKind } from '@/components/wheely/home-backdrop';
+import { HomeBackdrop } from '@/components/wheely/home-backdrop';
 import { Stagger, useHomeEntrance } from '@/components/wheely/home-entrance';
 import {
   WEB_TITLE_CONTENT_SPACING,
@@ -79,7 +79,7 @@ import {
   Type,
   type WheelyPalette,
 } from '@/constants/theme';
-import { isSkyUnderStatusBar } from '@/utils/homeScene';
+import { isSkyUnderStatusBar, sceneKind, type SceneKind } from '@/utils/homeScene';
 import { largeTitleStyle } from '@/utils/large-title-stack-options';
 
 const isWeb = Platform.OS === 'web';
@@ -341,7 +341,7 @@ export default function HomeScreen() {
   const showLaunchSky = isIOS && forecast.loading;
   let scene: SceneKind | null = null;
   if (sections && !forecast.loading && !forecast.needsLocation) {
-    scene =
+    const verdictSky =
       getVerdictSky(
         sections.derived.status,
         sections.derived.waiting,
@@ -358,10 +358,11 @@ export default function HomeScreen() {
             sections.thresholds,
           )
         : null);
+    scene = verdictSky && sceneKind(verdictSky, sections.derived.dark);
   }
   let parked = sections?.derived.status === 'no' || sections?.derived.waiting;
   if (scene && scenePreview?.placeKey === placeKey) {
-    scene = scenePreview.sky;
+    scene = scenePreview.scene;
     parked = scenePreview.parked;
   }
 

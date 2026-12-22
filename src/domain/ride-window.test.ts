@@ -6,6 +6,7 @@ import {
   ALL_DAY_RIDE_HOURS,
   buildRideWindowCandidate,
   hoursFromDaylight,
+  isDarkHour,
   scoreRideWindow,
   selectBestRideWindow,
   selectBestRideWindows,
@@ -123,6 +124,23 @@ describe('selectBestRideWindow', () => {
       startHour: 15,
       endHour: 17,
     });
+  });
+});
+
+describe('isDarkHour', () => {
+  it('is dark from the sunset hour until sunrise', () => {
+    const daylight = { sunriseHour: 6, sunsetHour: 20 };
+    expect(isDarkHour(20, daylight)).toBe(true);
+    expect(isDarkHour(1, daylight)).toBe(true);
+    expect(isDarkHour(5, daylight)).toBe(true);
+    expect(isDarkHour(6, daylight)).toBe(false);
+    expect(isDarkHour(19, daylight)).toBe(false);
+  });
+
+  it('stays light when the sun times are missing or meaningless', () => {
+    expect(isDarkHour(1, null)).toBe(false);
+    expect(isDarkHour(undefined, { sunriseHour: 6, sunsetHour: 20 })).toBe(false);
+    expect(isDarkHour(1, { sunriseHour: 0, sunsetHour: 0 })).toBe(false);
   });
 });
 
