@@ -211,7 +211,7 @@ function buildWidgetKit(
 /** The one line of reasoning a widget has room for. */
 function widgetDetail(verdict: RideVerdict): string {
   const { status, message, rated } = verdict;
-  // Waiting, the headline already says when ("Wait till 2 PM"), so the line
+  // Waiting, the headline already says when ("Coffee till 2 PM"), so the line
   // says why ("Now: rain expected (90%)"). Otherwise: when to go if the best
   // window isn't now ("Best 2 PM–5 PM", "Tomorrow 9 AM–12 PM"), else the sky on
   // a ride day, else what's wrong.

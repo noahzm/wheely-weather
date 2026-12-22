@@ -68,7 +68,7 @@ export default function NotFoundScreen() {
           ) : (
             <PlatformIcon icon={MapPin} size={42} color={c.ink} filled style={styles.icon} />
           )}
-          <SectionHeading style={styles.heading}>Page not found</SectionHeading>
+          <SectionHeading style={styles.heading}>You missed the turn</SectionHeading>
           <ThemedText style={styles.message}>
             That route doesn&apos;t exist in Wheely Weather.
           </ThemedText>

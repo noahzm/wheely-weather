@@ -118,7 +118,7 @@ describe('getRideVerdict', () => {
     const verdict = getRideVerdict(weather, THRESHOLDS);
     expect(verdict.message.now).toBe('Rain expected (95%)');
     expect(formatVerdictDetail(verdict.status, verdict.message)).toBe(
-      'Right now: rain expected (95%). Then 68°F, mostly clear, with light winds.',
+      'Right now: rain expected (95%). Then 68°F, mostly clear, and the wind is behaving.',
     );
     expect(getRideVerdictLabel(verdict, 'Raleigh')).toMatch(/2 PM$/);
   });
@@ -308,10 +308,61 @@ describe('cold rain in the rated window', () => {
 });
 
 describe('getRideKitTitle', () => {
-  it('says whose kit it is, and hedges on a no-go day', () => {
-    expect(getRideKitTitle({ status: 'yes', when: 'wait' })).toBe('Today’s kit');
-    expect(getRideKitTitle({ status: 'maybe', when: 'tomorrow' })).toBe('Tomorrow’s kit');
-    expect(getRideKitTitle({ status: 'no', when: 'now' })).toBe('If you go anyway');
+  const windy: Weather = {
+    temperature: 65,
+    feelsLike: 65,
+    windSpeed: 27,
+    windGust: null,
+    rainChance: 0,
+    dewpoint: 48,
+    weatherCode: 1,
+    condition: 'Mostly clear',
+    hasThunderstorms: false,
+    aqi: null,
+    pastHourly: [],
+    hourly: [],
+    daily: [],
+  };
+
+  it('says whose kit it is', () => {
+    const rated = { ...windy, windSpeed: 5 };
+    expect(getRideKitTitle({ status: 'yes', when: 'wait', condition: 'good', rated })).toBe(
+      'Today’s kit',
+    );
+    expect(getRideKitTitle({ status: 'maybe', when: 'tomorrow', condition: 'fair', rated })).toBe(
+      'Tomorrow’s kit',
+    );
+  });
+
+  it('jokes on an unpleasant no-go day', () => {
+    for (const rated of [windy, { ...windy, windSpeed: 5, rainChance: 70 }]) {
+      expect(getRideKitTitle({ status: 'no', when: 'now', condition: 'poor', rated })).toBe(
+        'For the sickos',
+      );
+    }
+  });
+
+  it.each<[string, Partial<Weather>]>([
+    ['storms', { hasThunderstorms: true, weatherCode: 95 }],
+    ['ice', { weatherCode: 66 }],
+    ['snow', { weatherCode: 73 }],
+    ['cold rain', { temperature: 43, rainChance: 60 }],
+    ['heat', { temperature: 92 }],
+    ['a high heat index', { temperature: 89, dewpoint: 77 }],
+    ['bad air', { aqi: 160 }],
+    ['an active alert', { nwsAlerts: [{ type: 'nws', severity: 'warning' }] }],
+  ])('stays plain for %s', (_, fields) => {
+    const rated = { ...windy, ...fields };
+    expect(getRideKitTitle({ status: 'no', when: 'now', condition: 'poor', rated })).toBe(
+      'If you go anyway',
+    );
+  });
+
+  it('stays plain when anything rates bad', () => {
+    const rated = { ...windy, windSpeed: 32 };
+    expect(getRideKitTitle({ status: 'no', when: 'now', condition: 'bad', rated })).toBe(
+      'If you go anyway',
+    );
   });
 });
 

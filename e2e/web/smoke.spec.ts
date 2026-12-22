@@ -311,7 +311,7 @@ test('unknown routes render the custom not-found screen and recover cleanly with
     }
   });
   await page.goto('/does-not-exist');
-  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'You missed the turn' })).toBeVisible();
   await page.getByRole('button', { name: 'Back to forecast', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   expect(cspViolations).toEqual([]);

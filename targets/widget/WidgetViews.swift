@@ -608,7 +608,10 @@ private struct VerdictText: View {
     let palette = look.palette
     let ink = display.isStale ? palette.mutedInk : palette.ink
     let detailInk = display.isStale ? palette.mutedInk : palette.ink.opacity(0.84)
-    let size: CGFloat = compact ? 19 : headlineSize
+    // Without the color, the small card's symbol narrows the headline: at full
+    // size, iOS broke "Definitely" mid-word on the narrowest iPhones.
+    let compactSize: CGFloat = look.fullColor ? 19 : 15.5
+    let size: CGFloat = compact ? compactSize : headlineSize
     let reasonText: String =
       if display.isStale {
         "Tap to refresh forecast"
@@ -619,10 +622,10 @@ private struct VerdictText: View {
       HStack(alignment: .center, spacing: 4) {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
           // Without the color, a symbol says which way the playful headline
-          // leans ("Your call" alone doesn't).
+          // leans ("Flip a coin" alone doesn't).
           if !look.fullColor {
             Image(systemName: display.isStale ? "arrow.clockwise" : display.statusSymbol)
-              .font(.system(size: compact ? 13 : 14, weight: .bold))
+              .font(.system(size: compact ? 12 : 14, weight: .bold))
               .accessibilityHidden(true)
           }
           Text(display.headline)

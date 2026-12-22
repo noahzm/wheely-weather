@@ -106,10 +106,10 @@ describe('getBestDayInfo', () => {
 
   // Each row isolates one rationale branch for the single (best) day.
   it.each([
-    ['Low wind and dry roads', { rainChance: 5, windSpeed: 6 }],
+    ['Dry roads, zero excuses', { rainChance: 5, windSpeed: 6 }],
     ['Cool and clear', { rainChance: 15, windSpeed: 9, high: 45 }],
-    ['Warm and dry', { rainChance: 15, windSpeed: 9, high: 85 }],
-    ['Calm and steady', { rainChance: 15, windSpeed: 9, high: 70 }],
+    ['Tan line weather', { rainChance: 15, windSpeed: 9, high: 85 }],
+    ['Calm enough to hear your freehub', { rainChance: 15, windSpeed: 9, high: 70 }],
     ['Comfortable and dry', { rainChance: 15, windSpeed: 11, high: 70 }],
     ['Solid riding weather', { rainChance: 25, windSpeed: 12, high: 70 }],
   ])('rationale %s', (rationale, fields) => {
@@ -151,7 +151,7 @@ describe('getDayConditionReason', () => {
     ['Dangerous heat (97°)', { condition: 'bad', high: 97 }],
     ['Oppressive humidity (dew 79°)', { condition: 'bad', dewpoint: 79 }],
     ['Freezing temps', { condition: 'bad', low: 30 }],
-    ['Rough day to ride', { condition: 'bad' }],
+    ['The bike says no', { condition: 'bad' }],
     // poor
     ['Very windy (27 mph)', { condition: 'poor', windSpeed: 27 }],
     ['Rain very likely (70%)', { condition: 'poor', rainChance: 70 }],
@@ -169,8 +169,8 @@ describe('getDayConditionReason', () => {
     // 32–39°F is the table's marginal cold band; 40+ is only fair.
     ['Cool start', { condition: 'marginal', low: 35 }],
     ['Chilly (38°)', { condition: 'marginal', low: 35, high: 38 }],
-    ['Mixed conditions', { condition: 'marginal', low: 40 }],
-    ['Mixed conditions', { condition: 'marginal' }],
+    ['Nice out, kinda', { condition: 'marginal', low: 40 }],
+    ['Nice out, kinda', { condition: 'marginal' }],
     // fair — aligned with THRESHOLDS
     ['Breezy', { condition: 'fair', windSpeed: 12 }],
     ['Gusty', { condition: 'fair', windSpeed: 8, windGust: 24 }],

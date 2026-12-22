@@ -301,7 +301,7 @@ describe('Hourly Message Logic', () => {
     });
 
     const message = getMessage(weather, 'yes');
-    expect(message.lead).toBe('68°F, clear skies, with light winds.');
+    expect(message.lead).toBe('68°F, clear skies, and the wind is behaving.');
     expect(message.issues).toEqual([]);
     expect(message.timing).toBeNull();
 

@@ -46,7 +46,7 @@ export function deriveHomeState(
     rideWindow,
     // Dress for the window the verdict rates, not the current hour.
     kit: {
-      title: getRideKitTitle(verdict),
+      title: getRideKitTitle(verdict, thresholds),
       weather: verdict.rated,
       rideHours: windowWithDay,
       thresholds,

@@ -39,8 +39,8 @@ describe('verdict labels', () => {
       }
     }
     // Every headline in each wait pool is reachable.
-    expect(seen.yes.size).toBe(4);
-    expect(seen.maybe.size).toBe(3);
+    expect(seen.yes.size).toBe(5);
+    expect(seen.maybe.size).toBe(4);
   });
 
   it('ignores the wait time on a no-go day', () => {
@@ -69,10 +69,9 @@ describe('verdict labels', () => {
     expect(getVerdictLabel('no', 'A')).not.toBe('');
   });
 
-  it('addresses you directly in borderline verdicts', () => {
+  it('never calls you "rider" in borderline verdicts', () => {
     vi.setSystemTime(new Date(2026, 6, 2, 9));
     const labels = Array.from({ length: 60 }, (_, i) => getVerdictLabel('maybe', `Place ${i}`));
-    expect(labels).toContain('Your choice');
     expect(labels.join(' ')).not.toMatch(/\brider\b/i);
   });
 
@@ -82,7 +81,7 @@ describe('verdict labels', () => {
     for (let i = 0; i < 60; i++) {
       seen.add(getVerdictLabel('no', `Place ${i}`));
     }
-    expect(seen.size).toBe(7);
+    expect(seen.size).toBe(8);
     expect(seen.has('Sit this one out')).toBe(false);
     expect(seen.has('Probably shouldn’t')).toBe(false);
   });

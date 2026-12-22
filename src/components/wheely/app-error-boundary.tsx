@@ -79,7 +79,7 @@ export function AppErrorBoundary({ error, retry }: Readonly<ErrorBoundaryProps>)
         ) : (
           <PlatformIcon icon={AlertTriangle} size={42} color={c.ink} filled style={styles.icon} />
         )}
-        <SectionHeading style={styles.heading}>Something went sideways</SectionHeading>
+        <SectionHeading style={styles.heading}>Threw a chain</SectionHeading>
         <ThemedText style={styles.message}>
           An unexpected error interrupted the screen. Try reloading it.
         </ThemedText>
