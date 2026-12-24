@@ -64,13 +64,15 @@ export function useChartViewport(count: number) {
  *
  * A glide to a tapped hour passes over every hour between. The chart's own
  * readout follows along, but `onSelectedChange` waits for `endGlide`, so the kit,
- * weather details and scene change once instead of flickering through them all.
+ * weather details change once instead of flickering through them all. The
+ * scene takes a while to change, so `onGlideChange` names the hour up front.
  */
 export function useScrollSelection(
   openingIdx: number,
   maxIndex: number,
   viewportWidth: number,
   onSelectedChange?: (nextIdx: number, prevIdx: number) => void,
+  onGlideChange?: (targetIdx: number | null) => void,
 ) {
   const [selectedIdx, setSelectedIdx] = useState(openingIdx);
   const selectedIdxRef = useRef(openingIdx);
@@ -87,17 +89,22 @@ export function useScrollSelection(
     onSelectedChange?.(idx, prevIdx);
   }, [onSelectedChange]);
 
-  const beginGlide = useCallback((targetIdx: number) => {
-    glidingRef.current = true;
-    setGlideTargetIdx(targetIdx);
-  }, []);
+  const beginGlide = useCallback(
+    (targetIdx: number) => {
+      glidingRef.current = true;
+      setGlideTargetIdx(targetIdx);
+      onGlideChange?.(targetIdx);
+    },
+    [onGlideChange],
+  );
 
   /** Ends a glide, finished or interrupted, and reports the hour it stopped on. */
   const endGlide = useCallback(() => {
+    if (glidingRef.current) onGlideChange?.(null);
     glidingRef.current = false;
     setGlideTargetIdx(null);
     reportSelection();
-  }, [reportSelection]);
+  }, [onGlideChange, reportSelection]);
 
   const applySelection = useCallback(
     (idx: number, haptic: boolean) => {

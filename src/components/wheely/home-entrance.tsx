@@ -1,6 +1,6 @@
 // Home's entrance, played over the scene's own (the hills rolling up, the sun
 // rising, the clouds drifting in): the verdict card slaps on like a sticker,
-// its stars pop on (RideVerdict), then the sections rise up out of the hills
+// then a thump and its stars (RideVerdict), then the sections rise up out of the hills
 // one by one. On iOS it starts from the launch screen's bare sky
 // (scripts/render-launch-sky.mjs), so the app opening reads as the scene
 // coming to life.
@@ -25,6 +25,12 @@ let hasPlayedWebEntrance = false;
 
 const VERDICT_DELAY_MS = 260;
 const VERDICT_DURATION_MS = 560;
+/** How far into its slap the card meets the page: its smallest, before it settles. */
+const VERDICT_IMPACT = 0.6;
+/** When that is on the clock, undoing the slap's ease-out cubic. */
+const VERDICT_LAND_MS = Math.round(
+  VERDICT_DELAY_MS + VERDICT_DURATION_MS * (1 - Math.cbrt(1 - VERDICT_IMPACT)),
+);
 /** When the first section after the verdict (the alerts, else Hour by hour) starts to rise. */
 const SECTIONS_START_MS = 520;
 const STAGGER_STEP_MS = 100;
@@ -42,6 +48,22 @@ export function useHomeEntrance(): boolean {
     hasPlayedWebEntrance = true;
   }, []);
   return !reduceMotion && !skipEntrance;
+}
+
+/** Whether the verdict card has hit the page: from the start when there's no entrance. */
+export function useVerdictLanded(): boolean {
+  const animate = useHomeEntrance();
+  const [landed, setLanded] = useState(!animate);
+  useEffect(() => {
+    if (landed) return;
+    const timer = setTimeout(() => {
+      setLanded(true);
+    }, VERDICT_LAND_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [landed]);
+  return landed;
 }
 
 /** The verdict card's `slap` or a section's `rise`; order 0 (a status line) rises at once. */
@@ -97,8 +119,8 @@ export function Stagger({
       return {
         opacity: interpolate(p, [0, 0.3], [0, 1], Extrapolation.CLAMP),
         transform: [
-          { scale: interpolate(p, [0, 0.6, 1], [1.16, 0.97, 1]) },
-          { rotate: `${interpolate(p, [0, 0.6, 1], [-4, 0.8, 0])}deg` },
+          { scale: interpolate(p, [0, VERDICT_IMPACT, 1], [1.16, 0.97, 1]) },
+          { rotate: `${interpolate(p, [0, VERDICT_IMPACT, 1], [-4, 0.8, 0])}deg` },
         ],
       };
     }

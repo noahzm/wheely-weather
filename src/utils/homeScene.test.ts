@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { isSkyUnderStatusBar, keepScenes, sceneKey, sceneKind } from './homeScene';
+import {
+  PARKED_CYCLE,
+  parkedFrame,
+  isSkyUnderStatusBar,
+  keepScenes,
+  sceneKey,
+  sceneKind,
+  settleScene,
+  showScene,
+  targetScene,
+} from './homeScene';
 
 describe('isSkyUnderStatusBar', () => {
   const topInset = 62;
@@ -39,5 +49,61 @@ describe('keepScenes', () => {
 
   it('drops the oldest past the limit', () => {
     expect(names(keepScenes([day, wet], night, 2))).toEqual(['rain', 'night-clear']);
+  });
+});
+
+describe('scene layers', () => {
+  const rain = { scene: 'rain', parked: true } as const;
+  const clear = { scene: 'clear', parked: false } as const;
+  const night = { scene: 'night-clear', parked: false } as const;
+  const start = [{ scene: rain, leaving: false }];
+  const names = (layers: ReturnType<typeof showScene>) =>
+    layers.map(({ scene, leaving }) => (leaving ? `-${scene.scene}` : scene.scene));
+
+  it('wipes a new scene in on top, then drops the one it covered', () => {
+    const wiping = showScene(start, clear);
+    expect(names(wiping)).toEqual(['rain', 'clear']);
+    expect(targetScene(wiping)).toBe(clear);
+    expect(names(settleScene(wiping, sceneKey(clear)))).toEqual(['clear']);
+  });
+
+  it('runs a wipe backwards when the rider returns mid-wipe', () => {
+    const back = showScene(showScene(start, clear), rain);
+    expect(names(back)).toEqual(['rain', '-clear']);
+    expect(targetScene(back)).toBe(rain);
+    expect(names(settleScene(back, sceneKey(clear)))).toEqual(['rain']);
+    expect(names(showScene(back, clear))).toEqual(['rain', 'clear']);
+  });
+
+  it('stacks a third scene over a wipe in progress', () => {
+    const three = showScene(showScene(start, clear), night);
+    expect(names(settleScene(three, sceneKey(clear)))).toEqual(['clear', 'night-clear']);
+    expect(names(settleScene(three, sceneKey(night)))).toEqual(['night-clear']);
+  });
+
+  it('ignores a wipe that settles after its scene is gone', () => {
+    expect(settleScene(start, sceneKey(clear))).toEqual(start);
+  });
+});
+
+describe('parkedFrame', () => {
+  const played = (restFrom: number) =>
+    Array.from({ length: PARKED_CYCLE + 1 }, (_, tick) => parkedFrame(tick, restFrom));
+
+  it.each([0, 8, 10])('moves one drawing at a time, resting from %i', (restFrom) => {
+    const frames = played(restFrom);
+    for (const [tick, frame] of frames.entries()) {
+      // The line boil runs off the tick, and the drawings carry it too.
+      expect(frame % 10).toBe(tick % 10);
+      const next = frames[tick + 1];
+      const wraps = frame === restFrom + 9 && next === restFrom;
+      if (next !== undefined && !wraps) expect(next).toBe((frame + 1) % 20);
+    }
+  });
+
+  it('leaves uneven gaps between performances', () => {
+    const starts = played(10).flatMap((frame, tick) => (frame === 0 ? [tick] : []));
+    const gaps = new Set(starts.slice(1).map((tick, i) => tick - (starts[i] ?? 0)));
+    expect(gaps.size).toBeGreaterThan(3);
   });
 });

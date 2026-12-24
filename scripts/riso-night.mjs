@@ -39,8 +39,8 @@ export const stars = (tick, spots) =>
   spots.map(([x, y, size], i) => star(x, y, size, (tick + i * 7) % 20 < 4)).join('');
 
 // The sun's night shift: the same spot, size and face, dozing on a crescent.
-export function moon({ kind, tick }) {
-  const nod = 3 * Math.sin((tick * Math.PI) / 10);
+export function moon({ kind, swing }) {
+  const nod = 3 * swing;
   const crescent = pen(
     'M12 -37C-18 -44 -40 -22 -38 4C-36 31 -8 46 20 34C2 27 -8 14 -8 -2C-8 -17 0 -30 12 -37Z',
     moonInk,

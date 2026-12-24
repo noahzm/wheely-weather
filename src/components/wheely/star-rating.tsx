@@ -8,6 +8,9 @@ import { Spacing } from '@/constants/theme';
 import { withAlpha } from '@/utils/colors';
 import { starFillAt, STAR_COUNT, type StarFill } from '@/utils/starRating';
 
+/** A beat before the first star pops on. */
+const STAR_POP_MS = 60;
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
@@ -86,22 +89,43 @@ export function StarRating({
   size = 24,
   color,
   emptyColor,
-}: Readonly<{ rating: number; size?: number; color?: string; emptyColor?: string }>) {
+  shown = true,
+}: Readonly<{
+  rating: number;
+  size?: number;
+  color?: string;
+  emptyColor?: string;
+  /** False holds the stars back, keeping their room; they pop on once it turns true. */
+  shown?: boolean;
+}>) {
   const c = useWheelyColors();
   const starColor = color ?? c.ink;
   const starEmptyColor = emptyColor ?? withAlpha(starColor, 0.32);
   const stars = Array.from({ length: STAR_COUNT }, (_, i) => starFillAt(i, rating));
   return (
-    <View style={styles.row} accessible={true} accessibilityLabel={`${rating} out of 5 stars`}>
+    <View
+      style={[styles.row, { minHeight: size }]}
+      accessible={true}
+      accessibilityLabel={`${rating} out of 5 stars`}
+    >
       {stars.map((fill, i) => (
-        <Animated.View
-          key={`${i}-${fill}`}
-          entering={ZoomIn.delay(200 + i * 50)
-            .springify()
-            .damping(14)}
-        >
-          <RatingStar fill={fill} size={size} filledColor={starColor} emptyColor={starEmptyColor} />
-        </Animated.View>
+        <View key={i} style={{ width: size, height: size }}>
+          {shown && (
+            <Animated.View
+              key={fill}
+              entering={ZoomIn.delay(STAR_POP_MS + i * 50)
+                .springify()
+                .damping(14)}
+            >
+              <RatingStar
+                fill={fill}
+                size={size}
+                filledColor={starColor}
+                emptyColor={starEmptyColor}
+              />
+            </Animated.View>
+          )}
+        </View>
       ))}
     </View>
   );

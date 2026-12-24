@@ -175,10 +175,18 @@ function HomeSections({
   const sectionsOpacity = useSharedValue(1);
   const prevPlaceRef = useRef(placeKey);
 
-  const { activeScene, activeKit, activeDaylightWarning, hourlyChart, selectionKey, selectHour } =
-    useSelectedHomeKit(weather, derived, placeKey);
+  const {
+    activeScene,
+    activeKit,
+    activeDaylightWarning,
+    hourlyChart,
+    selectionKey,
+    selectHour,
+    gliding,
+    glideToHour,
+  } = useSelectedHomeKit(weather, derived, placeKey);
 
-  useScenePreviewReport(activeScene, placeKey, onScenePreview);
+  useScenePreviewReport(activeScene, placeKey, gliding, onScenePreview);
 
   // Coordinate place-switch fade-in and refresh dimming in one effect so
   // switching to an uncached place (where `placeKey` and `refreshing` settle
@@ -252,6 +260,7 @@ function HomeSections({
             thresholds={thresholds}
             selectionKey={selectionKey}
             onSelectHour={selectHour}
+            onGlideToHour={glideToHour}
           />
         </View>
       </Stagger>

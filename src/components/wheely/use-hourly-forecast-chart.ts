@@ -30,11 +30,13 @@ export function useHourlyForecastChart(
     /** The hour centered and selected on mount: Now, or the ride window's start. */
     openingIdx: number;
     onSelectHour?: (hourlyIndex: number | null) => void;
+    /** The hour a tap set the chart gliding to, then null once it stops. */
+    onGlideToHour?: (hourlyIndex: number | null) => void;
   }>,
   thresholds: Thresholds,
   daily: readonly DailyWeather[],
 ) {
-  const { nowIdx, openingIdx, onSelectHour } = hours;
+  const { nowIdx, openingIdx, onSelectHour, onGlideToHour } = hours;
   const {
     scrollRef,
     scrollX,
@@ -60,6 +62,11 @@ export function useHourlyForecastChart(
       ? (nextIdx) => {
           const clamped = Math.max(nowIdx, nextIdx);
           onSelectHour(clamped === openingIdx ? null : clamped - nowIdx);
+        }
+      : undefined,
+    onGlideToHour
+      ? (targetIdx) => {
+          onGlideToHour(targetIdx == null ? null : Math.max(nowIdx, targetIdx) - nowIdx);
         }
       : undefined,
   );

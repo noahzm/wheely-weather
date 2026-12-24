@@ -168,11 +168,13 @@ export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKe
   ].join('|');
   const [selectedHourlyIdx, setSelectedHourlyIdx] = useState<number | null>(null);
   const [hasPicked, setHasPicked] = useState(false);
+  const [glideHourlyIdx, setGlideHourlyIdx] = useState<number | null>(null);
   const [shownSelectionKey, setShownSelectionKey] = useState(selectionKey);
   if (shownSelectionKey !== selectionKey) {
     setShownSelectionKey(selectionKey);
     setSelectedHourlyIdx(null);
     setHasPicked(false);
+    setGlideHourlyIdx(null);
   }
   const selectHour = (hourlyIndex: number | null) => {
     setSelectedHourlyIdx(hourlyIndex);
@@ -195,17 +197,17 @@ export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKe
     ? getDaylightWarning(weather.hourly, weather.daylight, customRideHours)
     : derived.daylightWarning;
 
-  const activeHourlyIdx = selectedHourlyIdx ?? openingIdx - nowIdx;
+  // The scene heads for a tapped hour while the chart is still gliding to it.
+  const openingHourlyIdx = openingIdx - nowIdx;
+  const gliding = glideHourlyIdx !== null;
+  const sceneHourlyIdx = glideHourlyIdx ?? selectedHourlyIdx ?? openingHourlyIdx;
 
   // Null while the scene is the verdict's own: on the opening hour. A "wait" verdict
   // paints the sky outside now, though, so once the rider has used the chart, coming
   // back to the best ride shows that hour's sky instead.
-  const openingSceneIdx = hasPicked && derived.waiting ? activeHourlyIdx : null;
-  const activeScene = sceneAtHour(
-    weather,
-    selectedHourlyIdx ?? openingSceneIdx ?? -1,
-    derived.kit.thresholds,
-  );
+  const ownScene =
+    sceneHourlyIdx === openingHourlyIdx && !((hasPicked || gliding) && derived.waiting);
+  const activeScene = sceneAtHour(weather, ownScene ? -1 : sceneHourlyIdx, derived.kit.thresholds);
 
   return {
     activeScene,
@@ -214,5 +216,7 @@ export function useSelectedHomeKit(weather: Weather, derived: HomeState, placeKe
     hourlyChart,
     selectionKey,
     selectHour,
+    gliding,
+    glideToHour: setGlideHourlyIdx,
   };
 }

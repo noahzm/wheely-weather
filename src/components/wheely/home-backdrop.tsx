@@ -1,12 +1,36 @@
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Image, Platform, StyleSheet } from 'react-native';
-import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  AccessibilityInfo,
+  Image,
+  Platform,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import Animated, {
+  Easing,
+  FadeIn,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import grainTexture from '@/assets/images/scene-grain.png';
 import { SceneColors } from '@/constants/theme';
 import { useWheelyColors } from '@/hooks/use-theme';
-import { keepScenes, sceneKey, type HomeScene, type SceneKind } from '@/utils/homeScene';
+import {
+  keepScenes,
+  sceneKey,
+  settleScene,
+  showScene,
+  targetScene,
+  type HomeScene,
+  type SceneKind,
+  type SceneLayer,
+} from '@/utils/homeScene';
 
 import { RisoSceneArt } from './riso-scene-art';
 
@@ -21,6 +45,9 @@ const CARD_OVERLAP = 28;
 const DEFAULT_GROUND_TOP = 196;
 
 const SCENE_FADE_MS = 320;
+const WIPE_MS = 560;
+/** The ink line down the edge of a scene wiping in, like the side of a comic panel. */
+const WIPE_EDGE = 3;
 /** Lets the page finish arriving before the next scenes load behind it. */
 const UPCOMING_DELAY_MS = 1500;
 const SCENE_GRAIN_OPACITY = 0.24;
@@ -59,7 +86,7 @@ const SKY_COLORS: Readonly<Record<SceneKind, string>> = {
  * ahead, hidden, and scenes already seen stay mounted. A new scene only takes
  * over once its art has loaded, so its sky never shows behind the old one's hills.
  */
-function useSceneStack(current: HomeScene, upcoming: readonly HomeScene[]) {
+function useSceneStack(current: HomeScene, upcoming: readonly HomeScene[], reduceMotion: boolean) {
   const currentKey = sceneKey(current);
   const [kept, setKept] = useState<HomeScene[]>([current]);
   const latest = kept.at(-1);
@@ -78,27 +105,107 @@ function useSceneStack(current: HomeScene, upcoming: readonly HomeScene[]) {
   }, []);
 
   const [ready, setReady] = useState<readonly string[]>([]);
-  const [shownKey, setShownKey] = useState(currentKey);
-  if (shownKey !== currentKey && ready.includes(currentKey)) setShownKey(currentKey);
+  const [layers, setLayers] = useState<readonly SceneLayer[]>([{ scene: current, leaving: false }]);
+  const target = targetScene(layers) ?? current;
+  if (sceneKey(target) !== currentKey && ready.includes(currentKey)) {
+    setLayers(reduceMotion ? [{ scene: current, leaving: false }] : showScene(layers, current));
+  }
 
   const mounted = [...kept];
-  if (settled) {
-    for (const scene of upcoming) {
-      if (!mounted.some((other) => sceneKey(other) === sceneKey(scene))) mounted.push(scene);
-    }
+  // A scene can be dropped from `kept` while it still shows under a wipe.
+  for (const scene of [...layers.map((layer) => layer.scene), ...(settled ? upcoming : [])]) {
+    if (!mounted.some((other) => sceneKey(other) === sceneKey(scene))) mounted.push(scene);
   }
   const mountedKeys = new Set(mounted.map((scene) => sceneKey(scene)));
   return {
     mounted,
     keptKeys: new Set(kept.map((scene) => sceneKey(scene))),
-    // The scene on its way out can be dropped before the next one is ready.
-    shownKey: mountedKeys.has(shownKey) ? shownKey : currentKey,
+    layers,
+    targetKey: sceneKey(target),
+    settle: (key: string) => {
+      setLayers((shown) => settleScene(shown, key));
+    },
     markReady: (key: string) => {
       setReady((keys) =>
         keys.includes(key) ? keys : [...keys.filter((k) => mountedKeys.has(k)), key],
       );
     },
   };
+}
+
+/**
+ * One mounted scene over its own sky, wiped in from the right edge as if the
+ * cat rode into it: the window slides over while its picture stays put.
+ */
+function SceneWipe({
+  depth,
+  leaving,
+  skyColor,
+  onSettled,
+  children,
+}: Readonly<{
+  /** Its place in the layers on screen, or -1 while it waits, mounted but unseen. */
+  depth: number;
+  leaving: boolean;
+  skyColor: string;
+  onSettled: () => void;
+  children: ReactNode;
+}>) {
+  const { width } = useWindowDimensions();
+  const visible = depth >= 0;
+  // The first scene is simply there; the ones on top of it wipe in.
+  const progress = useSharedValue(depth === 0 ? 1 : 0);
+  // Set together with `progress`, so a scene never flashes up whole before its wipe starts.
+  const shown = useSharedValue(visible);
+  const settleRef = useRef(onSettled);
+  useEffect(() => {
+    settleRef.current = onSettled;
+  }, [onSettled]);
+  const settle = useCallback(() => {
+    settleRef.current();
+  }, []);
+
+  const covers = depth > 0;
+  useEffect(() => {
+    shown.set(visible);
+    if (!visible) {
+      progress.set(0);
+      return;
+    }
+    // Nothing under it to wipe over. A scene that finished its wipe is already at 1.
+    if (!covers) {
+      progress.set(1);
+      return;
+    }
+    progress.set(
+      withTiming(
+        leaving ? 0 : 1,
+        { duration: WIPE_MS, easing: Easing.inOut(Easing.cubic) },
+        (finished) => {
+          if (finished) scheduleOnRN(settle);
+        },
+      ),
+    );
+  }, [visible, covers, leaving, progress, shown, settle]);
+
+  const windowStyle = useAnimatedStyle(() => ({
+    // Waiting scenes stay in place at zero opacity: that's where iOS decodes them early.
+    opacity: shown.get() ? 1 : 0,
+    transform: [{ translateX: shown.get() ? width * (1 - progress.get()) : 0 }],
+  }));
+  const pictureStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: shown.get() ? -width * (1 - progress.get()) : 0 }],
+  }));
+  const edgeStyle = useAnimatedStyle(() => ({ opacity: progress.get() < 1 ? 1 : 0 }));
+
+  return (
+    <Animated.View style={[styles.layer, { zIndex: depth }, windowStyle]}>
+      <Animated.View style={[styles.picture, { backgroundColor: skyColor }, pictureStyle]}>
+        <View style={styles.panorama}>{children}</View>
+      </Animated.View>
+      <Animated.View style={[styles.wipeEdge, edgeStyle]} />
+    </Animated.View>
+  );
 }
 
 // The weather sits underneath both the location heading and the verdict.
@@ -146,12 +253,13 @@ export function HomeBackdrop({
       preference.remove();
     };
   }, []);
-  const { mounted, keptKeys, shownKey, markReady } = useSceneStack(
+  const { mounted, keptKeys, layers, targetKey, settle, markReady } = useSceneStack(
     { scene: kind, parked },
     upcoming,
+    reduceMotion,
   );
-  const shown = mounted.find((scene) => sceneKey(scene) === shownKey);
-  const skyColor = SKY_COLORS[shown?.scene ?? kind];
+  // Behind the bottom layer; each scene paints its own sky.
+  const skyColor = SKY_COLORS[layers[0]?.scene.scene ?? kind];
 
   const resolvedGround = groundTop ?? DEFAULT_GROUND_TOP;
   const activeOffset = Math.max(0, offset);
@@ -160,15 +268,13 @@ export function HomeBackdrop({
   const showScene = !bare && groundTop != null;
 
   return (
-    <Animated.View
+    <View
       testID={`verdict-scene-${kind}`}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[
         styles.backdrop,
         { top: activeOffset - ABOVE, height: plateBottom, backgroundColor: skyColor },
-        // Picking an hour on the chart can change the sky while it's in view.
-        !reduceMotion && styles.skyChange,
       ]}
     >
       {showScene && (
@@ -178,20 +284,21 @@ export function HomeBackdrop({
         >
           {mounted.map((scene) => {
             const key = sceneKey(scene);
-            const visible = key === shownKey;
+            const depth = layers.findIndex((layer) => sceneKey(layer.scene) === key);
             return (
-              <Animated.View
+              <SceneWipe
                 key={key}
-                style={[
-                  styles.panorama,
-                  { opacity: visible ? 1 : 0 },
-                  !reduceMotion && styles.sceneChange,
-                ]}
+                depth={depth}
+                leaving={layers[depth]?.leaving ?? false}
+                skyColor={SKY_COLORS[scene.scene]}
+                onSettled={() => {
+                  settle(key);
+                }}
               >
                 <RisoSceneArt
                   kind={scene.scene}
                   parked={scene.parked}
-                  paused={!visible || offscreen || reduceMotion}
+                  paused={key !== targetKey || offscreen || reduceMotion}
                   staged={!keptKeys.has(key)}
                   skyWidth={skyWidth}
                   titleBottom={resolvedGround - activeOffset - GROUND_GAP}
@@ -199,7 +306,7 @@ export function HomeBackdrop({
                     markReady(key);
                   }}
                 />
-              </Animated.View>
+              </SceneWipe>
             );
           })}
         </Animated.View>
@@ -214,7 +321,7 @@ export function HomeBackdrop({
         </Defs>
         <Rect width="100%" height="100%" fill="url(#groundFade)" />
       </Svg>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -226,16 +333,24 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     pointerEvents: 'none',
   },
-  skyChange: { transitionProperty: 'backgroundColor', transitionDuration: SCENE_FADE_MS },
-  scenes: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  sceneChange: { transitionProperty: 'opacity', transitionDuration: SCENE_FADE_MS },
+  // Its own stacking context, so a wiping layer stays under the fade and grain.
+  scenes: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 },
+  layer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
+  picture: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  wipeEdge: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: WIPE_EDGE,
+    backgroundColor: SceneColors.outline,
+  },
   panorama: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: FADE_HEIGHT,
   },
-  // Over the outgoing scene too, which web moves to the front while it fades out.
   fade: { position: 'absolute', bottom: 0, left: 0, zIndex: 1 },
   sceneGrain: {
     zIndex: 1,

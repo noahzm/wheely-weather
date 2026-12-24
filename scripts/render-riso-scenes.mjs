@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { lamps, moon, moonlit, rimDefs, rimmed, stars } from './riso-night.mjs';
 import { blue, cream, green, group, ink, pen, pink, yellow } from './riso-pen.mjs';
 import { passes, printFrame, writeSheet } from './riso-print.mjs';
+import { fallStep, raindrop, snowflake } from './riso-weather.mjs';
 
 const columns = 4;
 const rows = 5;
@@ -27,19 +28,17 @@ const jerseys = [
   'M54 87C55 65 85 47 109 50L151 78L117 111Q97 105 90 114C70 118 47 109 54 87Z',
 ];
 
-function face({ pass, tick, kind, startled, sitOut }) {
-  const glance = tick >= 11 && tick < 14 ? -4 : 0;
+function face({ pass, tick, kind, startled, sitOut, blinks = [14], glances = [11, 12, 13] }) {
+  const glance = glances.includes(tick) ? -4 : 0;
   const lift = startled ? -8 : 0;
   const pupil = startled ? 7 : 5.6;
-  let eyes =
-    tick === 14
-      ? pen('M170 42L184 42M189 41L201 39', 'none', 2.5, cream)
-      : pen(
-          'M167 43C162 21 179 12 185 42C190 65 170 62 167 43M186 38C182 15 198 20 201 41Q202 58 195 56Q188 55 186 38',
-          cream,
-          0,
-        ) +
-        group(`translate(${glance} ${lift})`, pen('M181 43L181 45M197 41L197 43', 'none', pupil));
+  let eyes = blinks.includes(tick)
+    ? pen('M170 42L184 42M189 41L201 39', 'none', 2.5, cream)
+    : pen(
+        'M167 43C162 21 179 12 185 42C190 65 170 62 167 43M186 38C182 15 198 20 201 41Q202 58 195 56Q188 55 186 38',
+        cream,
+        0,
+      ) + group(`translate(${glance} ${lift})`, pen('M181 43L181 45M197 41L197 43', 'none', pupil));
   if (kind === 'heat') {
     eyes =
       tick >= 12 && tick < 16
@@ -168,7 +167,10 @@ function riding(scene) {
   );
 }
 
-// All the parked poses share a ground line at y=190. Anchor the head at
+// The parked poses act once through their 20 drawings, but the app rests on ten of
+// them for a while in between (`restFrom` in riso-scene-art.tsx), so those have to
+// loop on their own: hold the pose, no blink, and weather that repeats every ten.
+// They also share a ground line at y=190. Anchor the head at
 // the base of the ears so a tilt does not pull the face off the collar.
 function head(scene, x, y, tilt, scale = 1) {
   return group(
@@ -185,29 +187,55 @@ function shoe(x, y, tilt = 0) {
     pen('M-8 -14Q-14 -12 -11 0Q-4 2 17 0C24 -1 20 -15 6 -14Z', cream),
   );
 }
-function parkedBike(cold) {
+// When each parked cat blinks or looks away, clear of the drawings it rests on.
+// The heat has its own drowsy lids, and the storm keeps it glancing about.
+const eyes = {
+  sitOut: { blinks: [9], glances: [] },
+  rain: { blinks: [3, 4, 5], glances: [] },
+  drizzle: { blinks: [9], glances: [] },
+  storm: { blinks: [7] },
+  snow: { blinks: [0], glances: [] },
+};
+function parkedBike(cold, jolt = 0) {
   const cap = cold ? pen('M62 99Q77 90 95 99M165 98Q176 88 190 93', 'none', 7, cream) : '';
   return group(
-    'translate(187 47) scale(.8)',
+    `rotate(${jolt} 303 189) translate(187 47) scale(.8)`,
     bicycle(0, 45) + pen('M64 103H92M78 104V115M112 151L124 163H130', 'none', 5) + cap,
   );
 }
 
+// How far the umbrella tips, drawing by drawing, as a gust hits.
+const gusts = [0, 5, 12, 16, 15, 12, 6, 1];
+
 function raincoat(scene) {
   const { tick, kind } = scene;
-  const gust = [0, 1, 4, 9, 14, 16, 16, 14, 11, 8, 6, 4, 2, 1, 0, 0, 0, 0, 0, 0][tick];
+  // The umbrella catches the gust, drags the cat after it, and the tail and
+  // scarf whip round last.
+  const blow = (beat) => (kind === 'rain' ? (gusts[beat] ?? 0) : 0);
+  const pull = blow(tick);
+  const gust = blow(tick - 1);
+  const whip = blow(tick - 2);
+  const canopy =
+    kind === 'rain' && tick >= 3 && tick < 6
+      ? // Blown inside out: the ribs point up and the rim turns to the sky.
+        pen(
+          'M140 26Q152 31 163 23Q175 32 187 25Q198 34 209 28Q220 34 231 25Q243 32 255 23Q266 31 278 26C266 48 240 57 209 58C178 57 152 48 140 26Z',
+          pink,
+        ) +
+        pen('M187 25Q198 34 209 28Q220 34 231 25Q226 44 209 58Q192 44 187 25Z', cream) +
+        pen('M140 26L134 20M163 23L160 16M255 23L258 16M278 26L284 20', 'none', 3)
+      : pen(
+          'M128 55C132 0 270 -10 289 54Q265 44 249 54Q229 43 208 54Q185 42 167 55Q151 44 128 55Z',
+          pink,
+        ) +
+        pen('M167 55Q170 21 209 14Q194 31 208 54Q185 42 167 55Z', cream) +
+        pen('M249 54Q245 24 209 14Q262 22 289 54Q265 44 249 54Z', cream);
   const umbrella = group(
-    `rotate(${-10 - gust} 209 126)`,
-    pen('M209 11V137Q209 151 223 140', 'none', 4) +
-      pen(
-        'M128 55C132 0 270 -10 289 54Q265 44 249 54Q229 43 208 54Q185 42 167 55Q151 44 128 55Z',
-        pink,
-      ) +
-      pen('M167 55Q170 21 209 14Q194 31 208 54Q185 42 167 55Z', cream) +
-      pen('M249 54Q245 24 209 14Q262 22 289 54Q265 44 249 54Z', cream),
+    `rotate(${-10 - pull} 209 126)`,
+    pen('M209 11V137Q209 151 223 140', 'none', 4) + canopy,
   );
   const tail = pen(
-    `M154 148C115 ${174 - gust} 90 ${135 - gust * 2} 115 ${129 - gust * 2}`,
+    `M154 148C115 ${174 - whip} 90 ${135 - whip * 2} 115 ${129 - whip * 2}`,
     'none',
     10,
   );
@@ -221,17 +249,17 @@ function raincoat(scene) {
     paw(209, 135) +
     paw(202, 120);
   const scarf = pen(
-    `M181 109Q160 131 139 112Q113 ${104 - gust} 90 ${115 - gust}L99 ${105 - gust}L96 ${97 - gust}Q130 92 181 109Z`,
+    `M181 109Q160 131 139 112Q113 ${104 - whip} 90 ${115 - whip}L99 ${105 - whip}L96 ${97 - whip}Q130 92 181 109Z`,
     pink,
   );
   const cat = head(scene, 154 - gust * 0.42, 90 + gust * 0.56, 5 - gust, 0.84);
   if (kind === 'rain') return tail + boots + cape + scarf + cat + umbrella + sleeves;
   // Testing the drizzle with one paw, then shaking off the drop.
-  const shake = tick > 11 && tick < 17 ? (-1) ** tick * 7 : 0;
-  const drop =
-    tick < 12
-      ? group(`translate(239 ${46 + tick * 5})`, pen('M0 -9Q10 6 0 6Q-10 6 0 -9Z', blue, 1.7))
-      : pen('M243 99Q246 92 251 92M249 105L257 104', 'none', 2, cream);
+  const shake = tick > 4 && tick < 9 ? (-1) ** tick * 7 : 0;
+  let drop = '';
+  if (tick < 5)
+    drop = group(`translate(239 ${46 + tick * 12})`, pen('M0 -9Q10 6 0 6Q-10 6 0 -9Z', blue, 1.7));
+  else if (tick < 10) drop = pen('M243 99Q246 92 251 92M249 105L257 104', 'none', 2, cream);
   return (
     pen('M154 149Q116 166 115 140Q117 126 124 133', 'none', 10) +
     pen('M155 145L154 182M179 145L185 184', 'none', 13) +
@@ -248,25 +276,38 @@ function raincoat(scene) {
 }
 
 // Dry but not worth riding (bitter wind, deep cold, foul air): paws on hips
-// beside the parked bike, looking it over and shaking its head.
+// beside the parked bike, scarf out in the wind. It winds up, kicks the tire,
+// and shakes its head at the lot.
+const kicks = [0, -14, -20, 13, 13, 6, 0];
+const jolts = [0, 0, 0, 5, 2, 3, 1];
 function sittingOut(scene) {
   const { tick, kind } = scene;
-  const shake = tick >= 4 && tick < 12 ? [-5, 0, 5, 0][tick % 4] : 0;
-  const tap = tick >= 14 && tick % 2 === 0 ? -9 : 0;
-  const curl = [0, 1, 3, 5, 6, 5, 3, 1, 0, -1][tick % 10];
+  const kick = kicks[tick] ?? 0;
+  const lean = kick < 0 ? 5 : -kick * 0.4;
+  const shake = [0, 0, 0, 0, 0, 0, -6, 6, -5][tick] ?? 0;
+  const lift = kick === 0 ? 0 : 10;
+  const curl = [0, 2, 6, 9, 10, 8, 4, 0, -3, -2][tick % 10];
+  const wave = [-5, 1, 7, 8, 3, -3, -7, -6, -1, -4][tick % 10];
   const coat = kind === 'partly' ? pink : yellow;
   const scarf = kind === 'partly' ? yellow : pink;
   return (
     pen(`M154 149Q116 ${166 + curl} 115 140Q117 ${126 - curl} ${124 + curl} 133`, 'none', 10) +
-    pen('M157 145L155 182M179 145L185 184', 'none', 13) +
+    pen(`M157 145L155 182M179 145L${185 + kick} ${184 - lift}`, 'none', 13) +
     shoe(155, 189) +
-    shoe(185, 189, tap) +
-    pen('M140 158Q142 87 184 106L196 158Z', coat) +
-    pen('M141 105Q176 134 192 112L182 101Z', scarf) +
-    pen('M153 116Q121 128 146 145M186 118Q216 130 192 146', 'none', 10) +
-    paw(149, 146) +
-    paw(189, 147) +
-    head(scene, 172 + shake * 0.6, 80, 4 + shake, 0.94)
+    shoe(185 + kick, 189 - lift, -kick * 1.2) +
+    group(
+      `rotate(${lean} 160 158)`,
+      pen('M140 158Q142 87 184 106L196 158Z', coat) +
+        pen(
+          `M178 101C202 ${92 + wave} 218 ${118 - wave} 250 ${98 + wave}L243 ${106 + wave}L254 ${113 + wave}C222 ${131 - wave} 206 ${112 + wave} 180 118Z`,
+          scarf,
+        ) +
+        pen('M141 105Q176 134 192 112L182 101Z', scarf) +
+        pen('M153 116Q121 128 146 145M186 118Q216 130 192 146', 'none', 10) +
+        paw(149, 146) +
+        paw(189, 147) +
+        head(scene, 172 + shake * 0.6, 80, 4 + shake, 0.94),
+    )
   );
 }
 
@@ -365,7 +406,7 @@ function winter(scene) {
     );
   }
   // Turn left to set the last snowball on the little cat.
-  const reach = [0, 0, 0, 4, 9, 15, 19, 21, 21, 18, 13, 6, 0, 0, 0, 0, 0, 0, 0, 0][tick];
+  const reach = [0, 4, 9, 15, 19, 21, 21, 18, 13, 6][tick] ?? 0;
   const snowcat =
     pen('M42 189C24 169 51 135 75 143Q122 148 108 189Z', cream) +
     pen('M43 137L49 113L61 123L83 122L95 110L103 139Q96 158 74 155Q49 156 43 137Z', cream) +
@@ -417,7 +458,8 @@ function parked(scene) {
       pose = sittingOut(scene);
     }
   }
-  return parkedBike(scene.cold) + pose;
+  const kicked = scene.sitOut ? jolts[scene.tick] : 0;
+  return parkedBike(scene.cold, kicked) + pose;
 }
 const cloudShape =
   'M-55 15C-76 13 -68 -9 -52 -8Q-53 -30 -30 -25C-23 -49 14 -46 18 -26C36 -38 54 -22 50 -9C73 -16 77 16 56 16Q38 24 19 17Q8 26 -12 18Q-25 24 -38 16Z';
@@ -490,8 +532,8 @@ function horizon({ cold, kind, tick }) {
   return '';
 }
 function sky(scene) {
-  const { kind, tick, moving } = scene;
-  const drift = Math.round(4 * Math.sin((tick * Math.PI) / 10));
+  const { kind, moving, swing } = scene;
+  const drift = Math.round(4 * swing);
   if (kind === 'heat')
     return (
       group('translate(84 53) scale(1.1)', orb(scene)) +
@@ -527,37 +569,16 @@ function precipitation({ kind, tick, cold, wet }) {
   if (!wet && !cold && kind !== 'storm') return '';
   const mist = kind === 'drizzle';
   const count = mist ? 11 : 32;
+  const slant = kind === 'rain' ? 2.5 + (gusts[tick] ?? 0) / 12 : undefined;
   let art = '';
-  for (let i = 0; i < count; i++) {
-    const step = (tick * (cold ? 1 : 2) + i * 7) % 20;
+  for (let n = 0; n < count; n++) {
+    const { i, step } = fallStep(n, tick, cold);
     const x = 15 + ((i * 73) % 353);
     const y = 9 + step * 9;
     const flake = cold && (kind === 'snow' || i % 2 === 0);
-    art += flake ? snowflake(x, y, i, step) : raindrop({ x, y, i, step, mist });
+    art += flake ? snowflake(x, y, i, step) : raindrop({ x, y, i, step, mist, slant });
   }
   return art;
-}
-function snowflake(x, y, i, step) {
-  if (i % 3 !== 0) return pen(`M${x + step * 0.5} ${y}v1`, 'none', i % 2 === 0 ? 4 : 3, cream);
-  return group(
-    `translate(${x + 6 * Math.sin(step * 0.4 + i)} ${y}) rotate(${step * 6})`,
-    pen('M-5 0H5M-2 -4L2 4M2 -4L-2 4', 'none', 2, cream),
-  );
-}
-function raindrop({ x, y, i, step, mist }) {
-  if (step >= 18)
-    return group(
-      `translate(${x} 182) scale(${step === 18 ? 0.75 : 1})`,
-      pen('M-6 0l-6 -4M1 -3l3 -6M7 0l6 -2', 'none', 2, cream),
-    );
-  const px = x + (18 - step) * (mist ? 1 : 2.5);
-  const weight = i % 2 === 0 ? 2 : 3;
-  return group(
-    `translate(${px} ${y}) scale(${mist ? 0.58 : 1})`,
-    i % 3 === 0
-      ? pen('M2 -7Q2 8 -3 7Q-10 6 2 -7Z', blue, 1.6)
-      : pen('M3 -5L-3 6', 'none', weight, cream),
-  );
 }
 // The cloud bank continues beyond the right edge. Its near edge recedes
 // behind the rider and the rain runs all the way down to the hills.
@@ -615,8 +636,8 @@ function bankPrecipitation({ kind, tick, cold }) {
   const mist = kind === 'drizzle';
   const count = { drizzle: 6, storm: 19 }[kind] ?? 12;
   let art = '';
-  for (let i = 0; i < count; i++) {
-    const step = (tick * (cold ? 1 : 2) + i * 7) % 20;
+  for (let n = 0; n < count; n++) {
+    const { i, step } = fallStep(n, tick, cold);
     const x = 4 + ((i * 109) % 199);
     const y = 68 + step * 5;
     if (cold && (kind === 'snow' || i % 2 === 0)) {
@@ -647,6 +668,7 @@ async function render(kind, { upper = false, sitOut = false, night = false } = {
   const moving = ['clear', 'partly', 'overcast', 'fog'].includes(kind);
   for (let tick = 0; tick < rows * columns; tick++) {
     const pass = passes[tick % passes.length];
+    const rides = moving && !sitOut;
     const scene = {
       tick,
       pass,
@@ -657,6 +679,8 @@ async function render(kind, { upper = false, sitOut = false, night = false } = {
       wet: kind === 'rain' || kind === 'drizzle',
       cold: kind === 'snow' || kind === 'sleet',
       startled: kind === 'storm' && tick < 4,
+      swing: Math.sin((tick * Math.PI) / (rides || upper ? 10 : 5)),
+      ...(!rides && eyes[sitOut ? 'sitOut' : kind]),
     };
     let art = upper ? upperSky(scene) : riderScene(scene);
     if (upper && night) art = upperStars(scene) + moonlit(art);
