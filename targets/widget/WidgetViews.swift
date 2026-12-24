@@ -101,10 +101,10 @@ struct SmallVerdictView: View {
         Group {
           if look.onSky(display) {
             VStack(alignment: .leading, spacing: 0) {
-              // Stops short of the cat's ears.
+              // Stops short of the cat's ears and umbrella.
               PlaceLineView(display: display, size: 10.5)
                 .minimumScaleFactor(0.65)
-                .frame(maxWidth: 96, alignment: .leading)
+                .frame(maxWidth: 86, alignment: .leading)
               Text(display.temperature)
                 .font(WidgetType.posterLight(26))
                 .padding(.vertical, -4)
@@ -116,7 +116,8 @@ struct SmallVerdictView: View {
           }
         }
         .padding(.horizontal, cardInset + 2)
-        .padding(.top, 9)
+        // Higher on the scene, so the location arrow clears the snow cat's beanie.
+        .padding(.top, look.onSky(display) ? 7 : 9)
         .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 4)
       }
@@ -172,7 +173,7 @@ private struct SceneMediumView: View {
         .foregroundStyle(look.skyInk(display))
         .lineLimit(1)
         // Stops short of the sun, moon or cloud.
-        .frame(maxWidth: 156, alignment: .leading)
+        .frame(maxWidth: headerWidth, alignment: .leading)
         .padding(.leading, 4)
         .padding(.top, 7)
         .fixedSize(horizontal: false, vertical: true)
@@ -204,12 +205,21 @@ private struct SceneMediumView: View {
     }
   }
 
-  /// Brings a parked cat, or the snow cat, out from behind the card.
+  /// The gray cloud starts further left than the sun, moon and snow cloud.
+  private var headerWidth: CGFloat {
+    switch display.sky {
+    case .overcast, .fog, .drizzle, .rain, .storm, .sleet: return 146
+    case .heat, .snow: return 164
+    default: return 157
+    }
+  }
+
+  /// Brings the cat, the sun and the snow cat out from behind the card.
   private func nudge(for sky: SceneSky) -> CGFloat {
     switch sky {
-    case .snow: return 46
-    case .drizzle, .rain, .storm, .sleet: return 10
-    default: return 0
+    case .snow: return 54
+    case .heat: return 30
+    default: return 10
     }
   }
 }
@@ -409,7 +419,7 @@ private struct StackedSkyHeader: View {
           .lineLimit(1)
           .minimumScaleFactor(0.65)
       }
-      .padding(.trailing, onSky && large ? 180 : 0)
+      .padding(.trailing, onSky && large ? 196 : 0)
       if !onSky {
         Spacer(minLength: 4)
         VStack(alignment: .trailing, spacing: 2) {
@@ -696,12 +706,14 @@ private struct VerdictText: View {
       if display.isStale {
         "Tap to refresh forecast"
       } else {
-        compact || narrow ? display.shortDetail : display.detail
+        // Only the first sentence of "Thunderstorms expected. Stay off the road." fits.
+        compact || narrow
+          ? display.shortDetail.components(separatedBy: ". ")[0] : display.detail
       }
     let reasonText = Text(reason)
       .font(WidgetType.body(compact ? 12 : 12.5))
       .lineLimit(oneLine || compact || narrow ? 1 : 2)
-      .minimumScaleFactor(0.85)
+      .minimumScaleFactor(narrow ? 0.75 : 0.85)
       .foregroundStyle(look.fullColor ? detailInk : .secondary)
     if compact || narrow {
       // The headline as large as it goes on one line, over the reason. One too long
