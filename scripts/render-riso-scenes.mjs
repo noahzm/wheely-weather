@@ -204,6 +204,20 @@ function parkedBike(cold, jolt = 0) {
   );
 }
 
+// Four panels, pink and cream by turns, with every seam meeting at the crown.
+const openCanopy =
+  pen('M209 9C164 9 130 24 128 55Q151 44 167 55Q171 24 209 9Z', pink) +
+  pen('M209 9Q171 24 167 55Q185 42 208 54Q205 30 209 9Z', cream) +
+  pen('M209 9Q205 30 208 54Q229 43 249 54Q246 24 209 9Z', pink) +
+  pen('M209 9Q246 24 249 54Q265 44 289 54C287 24 254 9 209 9Z', cream) +
+  pen('M209 9V3', 'none', 4);
+// Blown inside out, the same panels hang from the crown and the ribs poke past the rim.
+const insideOut =
+  pen('M209 60C172 59 146 46 140 25Q158 34 174 24Q182 46 209 60Z', pink) +
+  pen('M209 60Q182 46 174 24Q192 34 209 25Q206 42 209 60Z', cream) +
+  pen('M209 60Q206 42 209 25Q226 34 244 24Q236 46 209 60Z', pink) +
+  pen('M209 60Q236 46 244 24Q260 34 278 25C272 46 246 59 209 60Z', cream) +
+  pen('M140 25L135 18M174 24L172 16M209 25V17M244 24L246 16M278 25L283 18', 'none', 3);
 // How far the umbrella tips, drawing by drawing, as a gust hits.
 const gusts = [0, 5, 12, 16, 15, 12, 6, 1];
 
@@ -215,21 +229,7 @@ function raincoat(scene) {
   const pull = blow(tick);
   const gust = blow(tick - 1);
   const whip = blow(tick - 2);
-  const canopy =
-    kind === 'rain' && tick >= 3 && tick < 6
-      ? // Blown inside out: the ribs point up and the rim turns to the sky.
-        pen(
-          'M140 26Q152 31 163 23Q175 32 187 25Q198 34 209 28Q220 34 231 25Q243 32 255 23Q266 31 278 26C266 48 240 57 209 58C178 57 152 48 140 26Z',
-          pink,
-        ) +
-        pen('M187 25Q198 34 209 28Q220 34 231 25Q226 44 209 58Q192 44 187 25Z', cream) +
-        pen('M140 26L134 20M163 23L160 16M255 23L258 16M278 26L284 20', 'none', 3)
-      : pen(
-          'M128 55C132 0 270 -10 289 54Q265 44 249 54Q229 43 208 54Q185 42 167 55Q151 44 128 55Z',
-          pink,
-        ) +
-        pen('M167 55Q170 21 209 14Q194 31 208 54Q185 42 167 55Z', cream) +
-        pen('M249 54Q245 24 209 14Q262 22 289 54Q265 44 249 54Z', cream);
+  const canopy = kind === 'rain' && tick >= 3 && tick < 6 ? insideOut : openCanopy;
   const umbrella = group(
     `rotate(${-10 - pull} 209 126)`,
     pen('M209 11V137Q209 151 223 140', 'none', 4) + canopy,
