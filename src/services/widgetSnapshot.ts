@@ -12,7 +12,8 @@ import {
 import { resolveKitIcon } from '@/components/wheely/kit-icon-keys';
 import { applyAirQualityToToday } from '@/domain/air-quality';
 import type { Thresholds } from '@/domain/constants';
-import { getVerdictSky, type Sky } from '@/domain/weather-codes';
+import { getVerdictSky } from '@/domain/verdict-sky';
+import type { Sky } from '@/domain/weather-codes';
 import type { ForecastSnapshot } from '@/services/forecastSnapshot';
 import { buildWeatherFromData, forecastFromHour } from '@/services/weatherParsing';
 import {

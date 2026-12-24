@@ -20,12 +20,12 @@ import {
 } from './scoring';
 import {
   getWeatherCodeCondition,
-  getVerdictSky,
   getWeatherDescription,
   isSnowy,
   isThunderstorm,
   type Sky,
 } from './weather-codes';
+import { getVerdictSky, type SkyWeather } from './verdict-sky';
 
 import { formatHourSpan, fullDayName, fullHourLabel } from '../utils/timeFormat';
 import type { TempUnit } from '../utils/temperature';
@@ -156,7 +156,7 @@ function getBetterTomorrowWindow(
 /** The home scene for one hour of the chart: its sky, and whether the cat sits it out. */
 export function getHourScene(
   condition: Condition,
-  weather: Pick<Weather, 'weatherCode' | 'temperature' | 'dewpoint' | 'heatIndex'>,
+  weather: SkyWeather & Pick<Weather, 'weatherCode'>,
   thresholds: Thresholds = THRESHOLDS,
 ): { sky: Sky | null; parked: boolean } {
   const status = conditionToStatus(condition);

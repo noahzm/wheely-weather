@@ -508,4 +508,9 @@ describe('getHourScene', () => {
       parked: true,
     });
   });
+
+  it("matches the hour's rain rating, not just a live code that still says cloudy", () => {
+    const now = { temperature: 66, dewpoint: 59, rainChance: 63, precipitation: 0.5 };
+    expect(getHourScene('marginal', { ...now, weatherCode: 3 }).sky).toBe('drizzle');
+  });
 });

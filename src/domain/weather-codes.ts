@@ -1,8 +1,7 @@
-import { HEAT_INDEX_HAZARD, SNOW_BELOW_TEMP, THRESHOLDS, type Thresholds } from './constants';
-import { heatIndex } from './heat-index';
+import { SNOW_BELOW_TEMP } from './constants';
 import { WEATHER_DESCRIPTIONS } from './copy';
 
-import type { Condition, RideStatus, Weather } from '@/types/weather';
+import type { Condition, RideStatus } from '@/types/weather';
 
 /** Returns the human-readable description for a WMO weather interpretation code. */
 export const getWeatherDescription = (code: number | null | undefined): string =>
@@ -147,34 +146,3 @@ const SKY_BY_CODE: Readonly<Record<number, Sky>> = {
 /** The home scene's sky for a WMO code; null when unknown, so the caller can fall back. */
 export const getSky = (code: number | null | undefined): Sky | null =>
   code == null ? null : (SKY_BY_CODE[code] ?? null);
-
-/** A verdict's sky when its weather code names none. */
-const SKY_BY_STATUS: Readonly<Record<RideStatus, Sky>> = {
-  yes: 'clear',
-  maybe: 'partly',
-  no: 'rain',
-};
-
-/**
- * The sky painted behind a verdict, on the home screen and the widget: the
- * weather it rates (the code its subtitle describes), falling back to the
- * verdict itself without one. Waiting ("Ride later") keeps the plain page.
- */
-export function getVerdictSky(
-  status: RideStatus,
-  waiting: boolean,
-  weatherCode: number | null | undefined,
-  weather?: Pick<Weather, 'temperature' | 'dewpoint' | 'heatIndex'>,
-  thresholds: Thresholds = THRESHOLDS,
-): Sky | null {
-  if (waiting) return null;
-  const sky = getSky(weatherCode);
-  // Heat changes the dry sky's atmosphere; it must never erase rain, fog or storms.
-  const hot =
-    weather != null &&
-    (weather.temperature >= thresholds.TEMPERATURE.MARGINAL_MAX ||
-      (weather.heatIndex ?? heatIndex(weather.temperature, weather.dewpoint) ?? 0) >=
-        HEAT_INDEX_HAZARD.WARNING);
-  if (hot && (sky == null || sky === 'clear' || sky === 'partly')) return 'heat';
-  return sky ?? SKY_BY_STATUS[status];
-}

@@ -48,7 +48,7 @@ import {
 } from '@/components/wheely/web-screen-header';
 import { SectionTitle } from '@/components/wheely/primitives';
 import { ThemedText } from '@/components/themed-text';
-import { getVerdictSky } from '@/domain/weather-codes';
+import { getVerdictSky } from '@/domain/verdict-sky';
 import type { AcclimatizationContext } from '@/services/forecastSnapshot';
 import { useForecast } from '@/hooks/forecast-context';
 import { useGearMode, useResolvedTempUnit } from '@/hooks/settings-context';
