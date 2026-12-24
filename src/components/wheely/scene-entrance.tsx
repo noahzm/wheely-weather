@@ -13,9 +13,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { useStartEntrance } from './home-entrance';
+
 const ENTRANCE_MS = 1150;
 /** Past this, the scenery comes in with whatever art has loaded. */
-const LONGEST_WAIT_MS = 1500;
+const LONGEST_WAIT_MS = 800;
 const EASE = Easing.out(Easing.cubic);
 
 /** Where each part starts from, and when it moves, as a share of the entrance. */
@@ -45,6 +47,11 @@ export function useSceneEntrance(entering: boolean) {
   const begin = useCallback(() => {
     setBegun(true);
   }, []);
+  // The verdict card and the sections follow the scene's lead.
+  const startEntrance = useStartEntrance();
+  useEffect(() => {
+    if (begun || !entering) startEntrance?.();
+  }, [begun, entering, startEntrance]);
   useEffect(() => {
     if (!arriving) return;
     if (!begun) {

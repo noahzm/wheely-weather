@@ -40,7 +40,7 @@ import {
 } from '@/components/wheely';
 import { useSceneLayout } from '@/components/wheely/use-scene-layout';
 import { HomeBackdrop } from '@/components/wheely/home-backdrop';
-import { Stagger } from '@/components/wheely/home-entrance';
+import { HomeEntrance, Stagger } from '@/components/wheely/home-entrance';
 import {
   WEB_TITLE_CONTENT_SPACING,
   WebCompactTitleBar,
@@ -600,77 +600,81 @@ function HomeContent({
 
   return (
     <View style={styles.screen} collapsable={false}>
-      <ScrollView
-        ref={scrollRef}
-        style={[styles.scroll, scrollHostStyle]}
-        contentInsetAdjustmentBehavior="automatic"
-        {...scrollProps}
-        refreshControl={homeRefreshControl({
-          refreshing: showRefreshing,
-          onRefresh: forecast.refresh,
-          title: refreshTitle,
-          sceneInk,
-          c,
-        })}
-        contentContainerStyle={[
-          styles.scrollContent,
-          bottomNavInset != null && { paddingBottom: bottomNavInset },
-        ]}
-      >
-        {scene && (
-          <HomeBackdrop
-            kind={scene}
-            parked={parked}
-            upcoming={sections ? getShortcutScenes(sections.weather, sections.derived) : NO_SCENES}
-            skyWidth={skyWidth}
-            offset={sceneLayout.offset}
-            groundTop={sceneLayout.groundTop}
-            offscreen={sceneLayout.offscreen}
+      <HomeEntrance waits={scene != null}>
+        <ScrollView
+          ref={scrollRef}
+          style={[styles.scroll, scrollHostStyle]}
+          contentInsetAdjustmentBehavior="automatic"
+          {...scrollProps}
+          refreshControl={homeRefreshControl({
+            refreshing: showRefreshing,
+            onRefresh: forecast.refresh,
+            title: refreshTitle,
+            sceneInk,
+            c,
+          })}
+          contentContainerStyle={[
+            styles.scrollContent,
+            bottomNavInset != null && { paddingBottom: bottomNavInset },
+          ]}
+        >
+          {scene && (
+            <HomeBackdrop
+              kind={scene}
+              parked={parked}
+              upcoming={
+                sections ? getShortcutScenes(sections.weather, sections.derived) : NO_SCENES
+              }
+              skyWidth={skyWidth}
+              offset={sceneLayout.offset}
+              groundTop={sceneLayout.groundTop}
+              offscreen={sceneLayout.offscreen}
+            />
+          )}
+          <Image
+            source={grainTexture}
+            resizeMode="repeat"
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            style={styles.pageGrain}
           />
-        )}
-        <Image
-          source={grainTexture}
-          resizeMode="repeat"
-          pointerEvents="none"
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-          style={styles.pageGrain}
-        />
-        <View style={styles.safeArea}>
-          <HomeCityHeading
-            city={city}
-            temperature={temperature}
-            following={followingDevice}
-            scene={scene}
-            onSkyWidth={setSkyWidth}
-          />
-          <View style={styles.content} onLayout={sceneLayout.onContentLayout}>
-            <HomePlaceRow forecast={forecast} followingDevice={followingDevice} scene={scene} />
-            {forecast.errorKind && sections && (
-              <StaleDataNotice kind={forecast.errorKind} onRetry={forecast.refresh} />
-            )}
-            {headerContent !== null && <Stagger order={0}>{headerContent}</Stagger>}
-            {sections && (
-              <View onLayout={sceneLayout.onSectionsLayout} style={scene && styles.sceneRoom}>
-                <HomeSections
-                  weather={sections.weather}
-                  derived={sections.derived}
-                  thresholds={sections.thresholds}
-                  refreshing={forecast.refreshing}
-                  placeKey={placeKey}
-                  onScenePreview={onScenePreview}
-                  utcOffsetSeconds={forecast.snapshot?.utcOffsetSeconds}
-                />
-              </View>
-            )}
-            {webUpdatedText !== null && (
-              <Stagger order={6}>
-                <ThemedText style={styles.statusMessage}>{webUpdatedText}</ThemedText>
-              </Stagger>
-            )}
+          <View style={styles.safeArea}>
+            <HomeCityHeading
+              city={city}
+              temperature={temperature}
+              following={followingDevice}
+              scene={scene}
+              onSkyWidth={setSkyWidth}
+            />
+            <View style={styles.content} onLayout={sceneLayout.onContentLayout}>
+              <HomePlaceRow forecast={forecast} followingDevice={followingDevice} scene={scene} />
+              {forecast.errorKind && sections && (
+                <StaleDataNotice kind={forecast.errorKind} onRetry={forecast.refresh} />
+              )}
+              {headerContent !== null && <Stagger order={0}>{headerContent}</Stagger>}
+              {sections && (
+                <View onLayout={sceneLayout.onSectionsLayout} style={scene && styles.sceneRoom}>
+                  <HomeSections
+                    weather={sections.weather}
+                    derived={sections.derived}
+                    thresholds={sections.thresholds}
+                    refreshing={forecast.refreshing}
+                    placeKey={placeKey}
+                    onScenePreview={onScenePreview}
+                    utcOffsetSeconds={forecast.snapshot?.utcOffsetSeconds}
+                  />
+                </View>
+              )}
+              {webUpdatedText !== null && (
+                <Stagger order={6}>
+                  <ThemedText style={styles.statusMessage}>{webUpdatedText}</ThemedText>
+                </Stagger>
+              )}
+            </View>
           </View>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </HomeEntrance>
       {isWeb && city.length > 0 && (
         <WebCompactTitleBar title={homeTitle(city, temperature)} visible={titleCollapsed} />
       )}

@@ -4,7 +4,15 @@
 // one by one. On iOS it starts from the launch screen's bare sky
 // (scripts/render-launch-sky.mjs), so the app opening reads as the scene
 // coming to life.
-import { createContext, use, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Platform } from 'react-native';
 import Animated, {
   Easing,
@@ -25,6 +33,8 @@ const isWeb = Platform.OS === 'web';
 // mount per session there; native tabs keep the screen mounted.
 let hasPlayedWebEntrance = false;
 
+/** The longest the content waits for the scene, which itself starts by then if it can. */
+const LONGEST_HOLD_MS = 1200;
 const VERDICT_DELAY_MS = 260;
 const VERDICT_DURATION_MS = 560;
 /** How far into its slap the card meets the page: its smallest, before it settles. */
@@ -46,6 +56,41 @@ export function useHomeEntrance(): boolean {
     hasPlayedWebEntrance = true;
   }, []);
   return !reduceMotion && !skipEntrance;
+}
+
+interface EntranceStart {
+  started: boolean;
+  /** Missing outside Home, where nothing waits. */
+  start?: () => void;
+}
+const StartContext = createContext<EntranceStart>({ started: true });
+
+/** Tells the rest of Home that the scene is on its way in. */
+export const useStartEntrance = () => use(StartContext).start;
+
+/**
+ * Holds the verdict card and the sections until the scene starts to arrive, so a
+ * launch that's slow to load the art never slaps the card onto an empty sky.
+ */
+export function HomeEntrance({
+  waits,
+  children,
+}: Readonly<{ /** There is a scene to wait for. */ waits: boolean; children: ReactNode }>) {
+  const [begun, setBegun] = useState(false);
+  const start = useCallback(() => {
+    setBegun(true);
+  }, []);
+  // The content can't depend on the scene turning up.
+  useEffect(() => {
+    if (begun || !waits) return;
+    const timer = setTimeout(start, LONGEST_HOLD_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [begun, waits, start]);
+  const started = begun || !waits;
+  const value = useMemo(() => ({ started, start }), [started, start]);
+  return <StartContext value={value}>{children}</StartContext>;
 }
 
 const LandedContext = createContext(true);
@@ -78,12 +123,15 @@ export function Stagger({
   const animate = useHomeEntrance();
   const progress = useSharedValue(animate ? 0 : 1);
   const slap = variant === 'slap';
+  const { started } = use(StartContext);
+  const go = started || order === 0;
 
   useEffect(() => {
     if (!animate) {
       progress.value = 1;
       return;
     }
+    if (!go) return;
     progress.value = withDelay(
       staggerDelay(order, slap ? 'slap' : 'rise'),
       withTiming(1, {
@@ -91,7 +139,7 @@ export function Stagger({
         easing: Easing.out(Easing.cubic),
       }),
     );
-  }, [animate, order, progress, slap]);
+  }, [animate, go, order, progress, slap]);
 
   // Read off the slap itself: a timer runs ahead of it when a busy launch holds it up.
   const [landed, setLanded] = useState(!animate);
