@@ -9,5 +9,9 @@ name: Ride day
     visible: '(4|4\.5|5) out of 5 stars'
     timeout: 10000
 - assertVisible: 'Hourly ride-condition chart'
-- assertVisible: 'Casual'
+# The kit section starts below the fold on most phones.
+- scrollUntilVisible:
+    element: 'Casual'
+    direction: DOWN
+    timeout: 20000
 - assertVisible: 'Roadie'
