@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { lamps, moon, moonlit, rimDefs, rimmed, stars } from './riso-night.mjs';
 import { blue, cream, green, group, ink, pen, pink, yellow } from './riso-pen.mjs';
 import { passes, printFrame, writeSheet } from './riso-print.mjs';
+import { insideOut, openCanopy } from './riso-umbrella.mjs';
 import { fallStep, raindrop, snowflake } from './riso-weather.mjs';
 
 const columns = 4;
@@ -213,20 +214,6 @@ function parkedBike(cold) {
   );
 }
 
-// Four panels, pink and cream by turns, with every seam meeting at the crown.
-const openCanopy =
-  pen('M209 9C164 9 130 24 128 55Q151 44 167 55Q171 24 209 9Z', pink) +
-  pen('M209 9Q171 24 167 55Q185 42 208 54Q205 30 209 9Z', cream) +
-  pen('M209 9Q205 30 208 54Q229 43 249 54Q246 24 209 9Z', pink) +
-  pen('M209 9Q246 24 249 54Q265 44 289 54C287 24 254 9 209 9Z', cream) +
-  pen('M209 9V3', 'none', 4);
-// Blown inside out, the same panels hang from the crown and the ribs poke past the rim.
-const insideOut =
-  pen('M209 60C172 59 146 46 140 25Q158 34 174 24Q182 46 209 60Z', pink) +
-  pen('M209 60Q182 46 174 24Q192 34 209 25Q206 42 209 60Z', cream) +
-  pen('M209 60Q206 42 209 25Q226 34 244 24Q236 46 209 60Z', pink) +
-  pen('M209 60Q236 46 244 24Q260 34 278 25C272 46 246 59 209 60Z', cream) +
-  pen('M140 25L135 18M174 24L172 16M209 25V17M244 24L246 16M278 25L283 18', 'none', 3);
 // How far the umbrella tips, drawing by drawing, as a gust hits.
 const gusts = [0, 5, 12, 16, 15, 12, 6, 1];
 
@@ -249,9 +236,15 @@ function raincoat(scene) {
     10,
   );
   const boots =
-    pen(`M157 149L134 182M184 147L203 ${182 - gust}`, 'none', 12) +
+    // Heels dug in: the hips sit back into the gust and the feet stay put.
+    pen(
+      `M${157 - gust * 0.5} ${149 + gust * 0.3}Q${142 - gust * 0.7} 166 134 182M${184 - gust * 0.5} ${147 + gust * 0.3}Q${193 + gust * 0.3} ${165 - gust * 0.4} 203 182`,
+      'none',
+      12,
+    ) +
     shoe(133, 189) +
-    shoe(204, 189 - gust, -gust * 2);
+    shoe(204, 189) +
+    (gust > 10 ? pen('M223 186l7 -4M224 190h8M113 186l-7 -4', 'none', 2, cream) : '');
   const cape = pen(`M163 109Q142 106 116 ${153 - gust}Q150 168 191 155L190 114Z`, yellow);
   const sleeves =
     pen('M175 123L201 144L212 132M155 123Q165 152 201 122', 'none', 13) +
