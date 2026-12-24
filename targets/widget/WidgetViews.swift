@@ -54,6 +54,8 @@ struct VerdictDisplay {
   let parked: Bool
   /// Human-readable ride window ("2 PM–5 PM") for the large widget's kit header.
   let windowSpan: String?
+  /// The place's own time zone, which the hour strip's times are in.
+  let timeZone: TimeZone
   /// The next hours, for the medium and large widgets.
   let hours: [Hour]
   /// Compact kit list for the large widget.
@@ -102,8 +104,7 @@ struct SmallVerdictView: View {
           if look.onSky(display) {
             VStack(alignment: .leading, spacing: 0) {
               // Stops short of the cat's ears and umbrella.
-              PlaceLineView(display: display, size: 10.5)
-                .minimumScaleFactor(0.65)
+              ScenePlaceView(display: display, size: 10.5)
                 .frame(maxWidth: 86, alignment: .leading)
               Text(display.temperature)
                 .font(WidgetType.posterLight(26))
@@ -167,8 +168,7 @@ private struct SceneMediumView: View {
           Text(display.temperature)
             .font(WidgetType.posterLight(28))
             .padding(.vertical, -5)
-          PlaceLineView(display: display, size: 11)
-            .minimumScaleFactor(0.65)
+          ScenePlaceView(display: display, size: 11)
         }
         .foregroundStyle(look.skyInk(display))
         .lineLimit(1)
@@ -195,7 +195,7 @@ private struct SceneMediumView: View {
         }
       }
       if !display.hours.isEmpty {
-        HourStrip(hours: display.hours, look: look)
+        HourStrip(hours: display.hours, timeZone: display.timeZone, look: look)
           .padding(.horizontal, 10)
           .padding(.top, 5)
           .padding(.bottom, 8)
@@ -405,13 +405,19 @@ private struct StackedSkyHeader: View {
     let secondary = onSky ? primary : look.palette.mutedInk
     HStack(alignment: .top, spacing: 4) {
       VStack(alignment: .leading, spacing: 0) {
-        PlaceLineView(
-          display: display, size: large ? 12 : 10.5,
-          showTimestampInline: large || !display.isStale
-        )
-          .foregroundStyle(secondary)
-          .lineLimit(1)
-          .minimumScaleFactor(0.72)
+        Group {
+          if onSky {
+            ScenePlaceView(display: display, size: large ? 12 : 10.5)
+          } else {
+            PlaceLineView(
+              display: display, size: large ? 12 : 10.5,
+              showTimestampInline: large || !display.isStale
+            )
+            .minimumScaleFactor(0.72)
+          }
+        }
+        .foregroundStyle(secondary)
+        .lineLimit(1)
         Text(display.temperature)
           .font(WidgetType.posterLight(large ? 40 : 34))
           .foregroundStyle(primary.opacity(display.isStale ? 0.45 : 1))
@@ -495,6 +501,82 @@ private struct TimestampBadge: View {
     }
     .foregroundStyle(look.fullColor ? look.palette.mutedInk : .secondary)
     .lineLimit(1)
+  }
+}
+
+/// The place name beside the cat, where there's little width. Drops the state, then
+/// a little size, then goes onto two lines before it would be cut off.
+private struct ScenePlaceView: View {
+  let display: VerdictDisplay
+  let size: CGFloat
+
+  private var city: String {
+    display.placeName.split(separator: ",").first.map(String.init) ?? display.placeName
+  }
+
+  var body: some View {
+    Group {
+      if display.isOldForecast {
+        VStack(alignment: .leading, spacing: 0) {
+          ViewThatFits(in: .horizontal) {
+            line(display.placeName, size)
+            line(city, size)
+          }
+          Text("As of \(display.updatedAt, style: .time)").labelText(size - 1.5)
+        }
+      } else {
+        ViewThatFits(in: .horizontal) {
+          line(display.placeName, size)
+          line(city, size)
+          line(city, size - 1.5)
+          if let (first, second) = twoLines {
+            VStack(alignment: .leading, spacing: 0) {
+              Text(first).labelText(size - 1)
+              line(second, size - 1)
+            }
+          } else {
+            line(city, size - 1.5)
+          }
+        }
+      }
+    }
+    .lineLimit(1)
+    .minimumScaleFactor(0.65)
+    // Beside the temperature, a second line goes above its baseline, not below.
+    .alignmentGuide(.firstTextBaseline) { $0[.lastTextBaseline] }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(spokenLabel)
+  }
+
+  private func line(_ name: String, _ size: CGFloat) -> some View {
+    HStack(spacing: 3) {
+      Text(name).labelText(size)
+      if display.isCurrentLocation {
+        Image(systemName: "location.fill").font(.system(size: 9, weight: .bold))
+      }
+    }
+  }
+
+  /// The city split at the space or hyphen that leaves the shortest lines, so a
+  /// word never breaks in the middle.
+  private var twoLines: (String, String)? {
+    let breaks = city.indices.filter { city[$0] == " " || city[$0] == "-" }
+    let splits = breaks.map { index in
+      (
+        String(city[...index]).trimmingCharacters(in: .whitespaces),
+        String(city[city.index(after: index)...])
+      )
+    }
+    return splits.min { max($0.0.count, $0.1.count) < max($1.0.count, $1.1.count) }
+  }
+
+  private var spokenLabel: String {
+    var parts = [display.placeName]
+    if display.isCurrentLocation { parts.append("current location") }
+    if display.isOldForecast {
+      parts.append("as of " + display.updatedAt.formatted(date: .omitted, time: .shortened))
+    }
+    return parts.joined(separator: ", ")
   }
 }
 
@@ -663,7 +745,7 @@ private struct TicketCard: View {
             : .white.opacity(0.28)
         )
         .frame(height: 0.75)
-      HourStrip(hours: display.hours, look: look)
+      HourStrip(hours: display.hours, timeZone: display.timeZone, look: look)
         .padding(.horizontal, 11)
         .padding(.top, roomy ? 7 : 5)
         .padding(.bottom, roomy ? 10 : 7)
@@ -779,7 +861,14 @@ private struct VerdictText: View {
 /// outlining the recommended ride window like the week list's daylight strip.
 private struct HourStrip: View {
   let hours: [VerdictDisplay.Hour]
+  let timeZone: TimeZone
   let look: WidgetLook
+
+  private var hourFormat: Date.FormatStyle {
+    var format = Date.FormatStyle.dateTime.hour()
+    format.timeZone = timeZone
+    return format
+  }
 
   var body: some View {
     let palette = look.palette
@@ -787,7 +876,7 @@ private struct HourStrip: View {
     VStack(spacing: 3) {
       HStack(spacing: 2) {
         ForEach(Array(hours.enumerated()), id: \.offset) { _, hour in
-          Text(hour.at, format: .dateTime.hour())
+          Text(hour.at, format: hourFormat)
             .labelText(10)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -864,7 +953,7 @@ private struct HourStrip: View {
   private var spokenHours: String {
     let each = hours.map { hour in
       [
-        hour.at.formatted(.dateTime.hour()),
+        hour.at.formatted(hourFormat),
         RideRating.word(hour.condition)?.lowercased(),
         hour.inWindow ? "recommended" : nil,
       ]

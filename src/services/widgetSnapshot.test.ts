@@ -325,6 +325,13 @@ describe('upcoming verdicts', () => {
     expect(upcoming[0]?.at.toISOString()).toBe('2026-09-23T18:30:00.000Z');
   });
 
+  it("hands over the place's UTC offset, for the hour strip's times", () => {
+    const tokyo = { ...makeForecastData(), utc_offset_seconds: 32_400 };
+    const widget = buildWidgetSnapshot(snapshotFromForecast(tokyo), 'fahrenheit');
+    expect(widget?.utcOffsetSeconds).toBe(32_400);
+    expect(buildWidgetSnapshot(buildSnapshot('ride'), 'fahrenheit')?.utcOffsetSeconds).toBeNull();
+  });
+
   it('stops where the hourly data ends', () => {
     const upcoming = upcomingForecasts(snapshotFromForecast(makeForecastData(5)));
     expect(upcoming).toHaveLength(4);

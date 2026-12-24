@@ -105,6 +105,8 @@ export interface WidgetSnapshot extends WidgetVerdict {
   isCurrentLocation: boolean;
   /** When the forecast was fetched (ISO 8601), so the widget can flag stale data. */
   updatedAt: string;
+  /** The place's offset from UTC, so the hour strip reads in its time, not the phone's. */
+  utcOffsetSeconds: number | null;
   /**
    * The verdict for each of the next hours, rated from this same forecast as
    * the app would rate it then. The widget only updates when the app runs, so
@@ -399,6 +401,7 @@ export function buildWidgetSnapshot(
     location: formatWidgetLocation(location),
     isCurrentLocation: snapshot.isDeviceLocation,
     updatedAt: snapshot.lastUpdated.toISOString(),
+    utcOffsetSeconds: options.utcOffsetSeconds ?? null,
     upcoming: upcomingForecasts(snapshot).map(({ at, weather: later }) => ({
       at: at.toISOString(),
       ...buildVerdict(later, options),

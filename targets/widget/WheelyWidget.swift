@@ -67,12 +67,14 @@ struct WidgetSnapshot: Decodable {
   // Optional so a payload written by an older app build still decodes.
   let isCurrentLocation: Bool?
   let updatedAt: Date
+  // The place's offset from UTC, for the hour strip's times. Optional like above.
+  let utcOffsetSeconds: Int?
   // The next hours' verdicts, rated from the same forecast, since the widget
   // only updates when the app runs. Optional like above.
   let upcoming: [UpcomingVerdict]?
 
   private enum CodingKeys: String, CodingKey {
-    case location, isCurrentLocation, updatedAt, upcoming
+    case location, isCurrentLocation, updatedAt, utcOffsetSeconds, upcoming
   }
 
   init(from decoder: Decoder) throws {
@@ -81,6 +83,7 @@ struct WidgetSnapshot: Decodable {
     location = try container.decode(String.self, forKey: .location)
     isCurrentLocation = try container.decodeIfPresent(Bool.self, forKey: .isCurrentLocation)
     updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+    utcOffsetSeconds = try container.decodeIfPresent(Int.self, forKey: .utcOffsetSeconds)
     upcoming = try container.decodeIfPresent([UpcomingVerdict].self, forKey: .upcoming)
   }
 
@@ -379,6 +382,7 @@ struct WheelyWidgetView: View {
       night: verdict.night == true,
       parked: verdict.status == "no" || waiting,
       windowSpan: verdict.windowSpan.map(keepTogether),
+      timeZone: snapshot.utcOffsetSeconds.flatMap(TimeZone.init(secondsFromGMT:)) ?? .current,
       hours: snapshot.upcoming(after: entry.date, limit: 6).map { item in
         let inWindow: Bool =
           if let start = verdict.windowStart, let end = verdict.windowEnd {
