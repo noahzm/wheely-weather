@@ -123,11 +123,11 @@ struct SmallVerdictView: View {
         Spacer(minLength: 4)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background {
+      .backgroundPreferenceValue(TwoLinePlaceKey.self) { twoLines in
         if look.onSky(display), let sky = display.sky {
           SceneBackdrop(
             sky: sky, parked: display.parked, night: display.night, scheme: look.scheme,
-            fraction: 1.04, close: true
+            fraction: 1.04, close: true, shrink: twoLines ? 0.82 : 1
           )
           .padding(.bottom, -closeOverlap)
         }
@@ -263,11 +263,11 @@ struct LargeVerdictView: View {
         Spacer(minLength: 8)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background {
+      .backgroundPreferenceValue(TwoLinePlaceKey.self) { twoLines in
         if look.onSky(display), let sky = display.sky {
           SceneBackdrop(
             sky: sky, parked: display.parked, night: display.night, scheme: look.scheme,
-            fraction: 0.64
+            fraction: 0.64, shrink: twoLines ? 0.92 : 1
           )
           .padding(.bottom, -sceneOverlap)
         }
@@ -504,6 +504,12 @@ private struct TimestampBadge: View {
   }
 }
 
+/// Whether the place takes two lines, so the scene can make room below them.
+private struct TwoLinePlaceKey: PreferenceKey {
+  static let defaultValue = false
+  static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 /// The place name beside the cat, where there's little width. Drops the state, then
 /// a little size, then goes onto two lines before it would be cut off.
 private struct ScenePlaceView: View {
@@ -521,9 +527,12 @@ private struct ScenePlaceView: View {
           ViewThatFits(in: .horizontal) {
             line(display.placeName, size)
             line(city, size)
+            // The name matters more than the arrow, which VoiceOver still reads.
+            Text(city).labelText(size)
           }
           Text("As of \(display.updatedAt, style: .time)").labelText(size - 1.5)
         }
+        .preference(key: TwoLinePlaceKey.self, value: true)
       } else {
         ViewThatFits(in: .horizontal) {
           line(display.placeName, size)
@@ -534,6 +543,7 @@ private struct ScenePlaceView: View {
               Text(first).labelText(size - 1)
               line(second, size - 1)
             }
+            .preference(key: TwoLinePlaceKey.self, value: true)
           } else {
             line(city, size - 1.5)
           }
@@ -876,7 +886,8 @@ private struct HourStrip: View {
     VStack(spacing: 3) {
       HStack(spacing: 2) {
         ForEach(Array(hours.enumerated()), id: \.offset) { _, hour in
-          Text(hour.at, format: hourFormat)
+          // A string, since `Text(_:format:)` swaps in the phone's time zone.
+          Text(hour.at.formatted(hourFormat))
             .labelText(10)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -888,21 +899,26 @@ private struct HourStrip: View {
             .frame(maxWidth: .infinity)
         }
       }
-      HStack(spacing: 2) {
-        ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
-          HStack(spacing: 2) {
-            ForEach(Array(run.hours.enumerated()), id: \.offset) { _, hour in
-              barCell(for: hour, palette: palette)
+      GeometryReader { proxy in
+        // Each run is as wide as its hours, so the blocks stay under their times.
+        let block = (proxy.size.width + 2) / CGFloat(max(hours.count, 1))
+        HStack(spacing: 2) {
+          ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
+            HStack(spacing: 2) {
+              ForEach(Array(run.hours.enumerated()), id: \.offset) { _, hour in
+                barCell(for: hour, palette: palette)
+              }
             }
-          }
-          .overlay {
-            if run.inWindow {
-              RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .strokeBorder(
-                  look.fullColor ? palette.ink.opacity(0.75) : .white.opacity(0.85),
-                  lineWidth: 1.5
-                )
-                .padding(-2)
+            .frame(width: block * CGFloat(run.hours.count) - 2)
+            .overlay {
+              if run.inWindow {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                  .strokeBorder(
+                    look.fullColor ? palette.ink.opacity(0.75) : .white.opacity(0.85),
+                    lineWidth: 1.5
+                  )
+                  .padding(-2)
+              }
             }
           }
         }
