@@ -60,7 +60,7 @@ import {
   type HomeState,
 } from '@/hooks/use-home-state';
 import { useLargeTitleScrollToTop } from '@/hooks/use-large-title-scroll-to-top';
-import { useMinimumRefreshing } from '@/hooks/use-minimum-refreshing';
+import { usePullSpinner } from '@/hooks/use-pull-spinner';
 import { useScenePreviewReport, type ScenePreview } from '@/hooks/use-scene-preview';
 import { useWheelyColors } from '@/hooks/use-theme';
 import { GearStylePicker } from '@/components/wheely/gear-style-picker';
@@ -555,12 +555,12 @@ function HomeContent({
   bottomNavInset?: number;
 }>) {
   const c = useWheelyColors();
-  const showRefreshing = useMinimumRefreshing(forecast.refreshing);
+  const { spinning, onPull } = usePullSpinner(forecast.refreshing, forecast.refresh);
   const scrollRef = useRef<ScrollViewInstance>(null);
   // A repeat Weather tab tap scrolls past the collapsed title's edge to reopen it.
   const sceneLayout = useSceneLayout(onScroll);
   const [skyWidth, setSkyWidth] = useState(0);
-  const scrollProps = useLargeTitleScrollToTop(scrollRef, showRefreshing, sceneLayout.onScroll);
+  const scrollProps = useLargeTitleScrollToTop(scrollRef, spinning, sceneLayout.onScroll);
   const titleCollapsed = useWebTitleCollapse(scene ? WEB_SKY_ROOM : 0);
   if (forecast.loading) {
     return <HomeLoadingScreen styles={styles} />;
@@ -607,8 +607,8 @@ function HomeContent({
           contentInsetAdjustmentBehavior="automatic"
           {...scrollProps}
           refreshControl={homeRefreshControl({
-            refreshing: showRefreshing,
-            onRefresh: forecast.refresh,
+            refreshing: spinning,
+            onRefresh: onPull,
             title: refreshTitle,
             sceneInk,
             c,

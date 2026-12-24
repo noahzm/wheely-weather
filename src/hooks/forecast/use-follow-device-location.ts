@@ -54,7 +54,7 @@ export function useFollowDeviceLocation(
       relocatingRef.current = true;
       try {
         const adopted = await adoptDeviceFix(next);
-        // Silent by design: no status message, just the refresh spinner and a
+        // Silent by design: no status message, just the dimmed sections and a
         // header city that changes once the new forecast lands.
         await loadForecast(adopted, true);
       } catch {
