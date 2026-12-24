@@ -32,6 +32,7 @@ import {
   type SceneLayer,
 } from '@/utils/homeScene';
 
+import { useHomeEntrance } from './home-entrance';
 import { RisoSceneArt } from './riso-scene-art';
 
 /**
@@ -231,6 +232,7 @@ export function HomeBackdrop({
   bare?: boolean;
 }>) {
   const c = useWheelyColors();
+  const entrance = useHomeEntrance();
   const initialMotion = useReducedMotion();
   const [reduceMotion, setReduceMotion] = useState(initialMotion);
   useEffect(() => {
@@ -279,7 +281,7 @@ export function HomeBackdrop({
     >
       {showScene && (
         <Animated.View
-          entering={reduceMotion ? undefined : FadeIn.duration(SCENE_FADE_MS)}
+          entering={reduceMotion || entrance ? undefined : FadeIn.duration(SCENE_FADE_MS)}
           style={styles.scenes}
         >
           {mounted.map((scene) => {
@@ -300,6 +302,7 @@ export function HomeBackdrop({
                   parked={scene.parked}
                   paused={key !== targetKey || offscreen || reduceMotion}
                   staged={!keptKeys.has(key)}
+                  entering={entrance && !reduceMotion && depth === 0}
                   skyWidth={skyWidth}
                   titleBottom={resolvedGround - activeOffset - GROUND_GAP}
                   onReady={() => {

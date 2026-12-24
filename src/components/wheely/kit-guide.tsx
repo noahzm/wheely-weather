@@ -4,7 +4,7 @@
 // getKitPlan; this file only lays it out.
 import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { Easing, FadeInUp } from 'react-native-reanimated';
 import Svg, { Line } from 'react-native-svg';
 import { RideLengthControl } from './ride-length-picker';
 import type { SFSymbol } from 'expo-symbols';
@@ -54,6 +54,11 @@ const TIMELINE_LINE_TOP = Type.micro.lineHeight + Spacing.one + 2 + DOT_BOX / 2 
 // the outer dots, left the line short of the last one.
 const TIMELINE_LINE_LENGTH = 2000;
 const ICON_SIZE = 36;
+/** Clothes that join the list drop in from above, one after another, with a small bounce. */
+const dropIn = (order: number) =>
+  FadeInUp.delay(order * 30)
+    .duration(320)
+    .easing(Easing.out(Easing.back(1.8)));
 // Wide enough for "Before you go" to wrap as two words.
 const ZONE_LABEL_WIDTH = 62;
 
@@ -366,15 +371,14 @@ function KitHeader({
 function KitItemRow({
   item,
   unit,
-  delay,
-  animate,
+  order,
   c,
   styles,
 }: Readonly<{
   item: KitPlanItem;
   unit: TempUnit;
-  delay: number;
-  animate: boolean;
+  /** Its turn among the clothes just added to the list, or -1 if it was there already. */
+  order: number;
   c: WheelyPalette;
   styles: Styles;
 }>) {
@@ -384,7 +388,7 @@ function KitItemRow({
   const description = [item.label, reason, timing].filter(Boolean).join('. ');
   return (
     <Animated.View
-      entering={animate ? FadeInDown.delay(delay).duration(200) : undefined}
+      entering={order >= 0 ? dropIn(order) : undefined}
       style={styles.itemRow}
       accessible
       accessibilityLabel={description}
@@ -415,11 +419,11 @@ function KitItemRow({
 interface ZoneRowData {
   key: string;
   label: string;
-  items: { item: KitPlanItem; delay: number }[];
+  items: KitPlanItem[];
   shelf: boolean;
 }
 
-/** The card's rows: body zones, then the shelves, each item with its entry delay. */
+/** The card's rows: body zones, then the shelves. */
 function buildRows(plan: ReturnType<typeof getKitPlan>): ZoneRowData[] {
   const groups = [
     ...plan.zones.map((zone) => ({
@@ -431,17 +435,7 @@ function buildRows(plan: ReturnType<typeof getKitPlan>): ZoneRowData[] {
     { key: 'pack', label: KIT_ZONE_LABELS.pack, items: plan.pack, shelf: true },
     { key: 'prep', label: KIT_ZONE_LABELS.prep, items: plan.prep, shelf: true },
   ].filter((group) => group.items.length > 0);
-  let delay = 0;
-  const rows: ZoneRowData[] = [];
-  for (const group of groups) {
-    const items = [];
-    for (const item of group.items) {
-      delay += 30;
-      items.push({ item, delay });
-    }
-    rows.push({ ...group, items });
-  }
-  return rows;
+  return groups;
 }
 
 export function KitGuide({
@@ -464,13 +458,9 @@ export function KitGuide({
   const unit = useResolvedTempUnit();
   const [settingRideDuration] = useRideDuration();
   const activeRideDuration = rideDuration ?? settingRideDuration;
-  // Stagger brings the whole section in on launch; item rows only fade in when
-  // the rider flips Casual/Roadie after mount.
-  const [initialMode] = useState(mode);
-  const [animateModeSwitch, setAnimateModeSwitch] = useState(false);
-  if (!animateModeSwitch && mode !== initialMode) {
-    setAnimateModeSwitch(true);
-  }
+  // Stagger brings the whole section in on launch. After that only new rows move:
+  // the whole kit when the rider flips Casual/Roadie, and otherwise just what a new
+  // hour or ride length adds, while the clothes that carry over stay put.
   const plan = getKitPlan(
     weather,
     mode,
@@ -479,6 +469,13 @@ export function KitGuide({
     RIDE_DURATION_HOURS[activeRideDuration],
   );
   const rows = buildRows(plan);
+  const itemKey = (item: KitPlanItem) => `${mode}-${item.icon}-${item.label}`;
+  const keys = rows.flatMap((row) => row.items.map((item) => itemKey(item)));
+  const [listed, setListed] = useState<{ keys: string[]; added: string[] }>({ keys, added: [] });
+  if (listed.keys.join('\n') !== keys.join('\n')) {
+    setListed({ keys, added: keys.filter((key) => !listed.keys.includes(key)) });
+  }
+  const { added } = listed;
   const stacked = useWindowDimensions().fontScale > LARGE_TEXT_SCALE;
 
   return (
@@ -512,14 +509,13 @@ export function KitGuide({
                 {row.label}
               </ThemedText>
               <View style={[styles.zoneItems, stacked && styles.zoneItemsStacked]}>
-                {row.items.map(({ item, delay }) => (
+                {row.items.map((item) => (
                   <KitItemRow
                     // Remount on a rider-style switch so the new kit animates in.
-                    key={`${mode}-${item.icon}-${item.label}`}
+                    key={itemKey(item)}
                     item={item}
                     unit={unit}
-                    delay={delay}
-                    animate={animateModeSwitch}
+                    order={added.indexOf(itemKey(item))}
                     c={c}
                     styles={styles}
                   />

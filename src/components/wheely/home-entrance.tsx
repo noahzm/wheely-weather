@@ -4,18 +4,20 @@
 // one by one. On iOS it starts from the launch screen's bare sky
 // (scripts/render-launch-sky.mjs), so the app opening reads as the scene
 // coming to life.
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
   interpolate,
+  useAnimatedReaction,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 const isWeb = Platform.OS === 'web';
 
@@ -27,10 +29,6 @@ const VERDICT_DELAY_MS = 260;
 const VERDICT_DURATION_MS = 560;
 /** How far into its slap the card meets the page: its smallest, before it settles. */
 const VERDICT_IMPACT = 0.6;
-/** When that is on the clock, undoing the slap's ease-out cubic. */
-const VERDICT_LAND_MS = Math.round(
-  VERDICT_DELAY_MS + VERDICT_DURATION_MS * (1 - Math.cbrt(1 - VERDICT_IMPACT)),
-);
 /** When the first section after the verdict (the alerts, else Hour by hour) starts to rise. */
 const SECTIONS_START_MS = 520;
 const STAGGER_STEP_MS = 100;
@@ -50,21 +48,10 @@ export function useHomeEntrance(): boolean {
   return !reduceMotion && !skipEntrance;
 }
 
+const LandedContext = createContext(true);
+
 /** Whether the verdict card has hit the page: from the start when there's no entrance. */
-export function useVerdictLanded(): boolean {
-  const animate = useHomeEntrance();
-  const [landed, setLanded] = useState(!animate);
-  useEffect(() => {
-    if (landed) return;
-    const timer = setTimeout(() => {
-      setLanded(true);
-    }, VERDICT_LAND_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [landed]);
-  return landed;
-}
+export const useVerdictLanded = (): boolean => use(LandedContext);
 
 /** The verdict card's `slap` or a section's `rise`; order 0 (a status line) rises at once. */
 function staggerDelay(order: number, variant: 'slap' | 'rise'): number {
@@ -106,6 +93,15 @@ export function Stagger({
     );
   }, [animate, order, progress, slap]);
 
+  // Read off the slap itself: a timer runs ahead of it when a busy launch holds it up.
+  const [landed, setLanded] = useState(!animate);
+  useAnimatedReaction(
+    () => slap && progress.value >= VERDICT_IMPACT,
+    (hit, wasHit) => {
+      if (hit && !wasHit) scheduleOnRN(setLanded, true);
+    },
+  );
+
   const style = useAnimatedStyle(() => {
     const p = progress.value;
     // Clear the identity transform once settled: an active CSS `transform`
@@ -131,5 +127,6 @@ export function Stagger({
     return <>{children}</>;
   }
 
-  return <Animated.View style={style}>{children}</Animated.View>;
+  const content = <Animated.View style={style}>{children}</Animated.View>;
+  return slap ? <LandedContext value={landed}>{content}</LandedContext> : content;
 }

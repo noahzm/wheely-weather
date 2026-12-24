@@ -3,8 +3,10 @@
 // Every sheet is drawn twice: by day, and again as night-* with the moon out,
 // the sky's own art in moonlit inks and the bike's lights on.
 import sharp from 'sharp';
+import { bicycle, parkedBike } from './riso-bike.mjs';
+import { breath, drip, shiver } from './riso-chill.mjs';
 import { lamps, moon, moonlit, rimDefs, rimmed, stars } from './riso-night.mjs';
-import { blue, cream, green, group, ink, pen, pink, yellow } from './riso-pen.mjs';
+import { blue, cream, group, ink, pen, pink, yellow } from './riso-pen.mjs';
 import { passes, printFrame, writeSheet } from './riso-print.mjs';
 import { gust, umbrella } from './riso-umbrella.mjs';
 import { cloud, cloudShape, fallStep, raindrop, snowflake, sun } from './riso-weather.mjs';
@@ -38,9 +40,10 @@ function face({
   blinks = [14],
   glances = [11, 12, 13],
   skyward = [],
+  look = [glances.includes(tick) ? -4 : 0, startled || skyward.includes(tick) ? -8 : 0],
+  squeezed,
+  fedUp,
 }) {
-  const glance = glances.includes(tick) ? -4 : 0;
-  const lift = startled || skyward.includes(tick) ? -8 : 0;
   const pupil = startled ? 7 : 5.6;
   let eyes = blinks.includes(tick)
     ? pen('M170 42L184 42M189 41L201 39', 'none', 2.5, cream)
@@ -48,7 +51,16 @@ function face({
         'M167 43C162 21 179 12 185 42C190 65 170 62 167 43M186 38C182 15 198 20 201 41Q202 58 195 56Q188 55 186 38',
         cream,
         0,
-      ) + group(`translate(${glance} ${lift})`, pen('M181 43L181 45M197 41L197 43', 'none', pupil));
+      ) + group(`translate(${look.join(' ')})`, pen('M181 43L181 45M197 41L197 43', 'none', pupil));
+  // Lids at half mast.
+  if (fedUp && !blinks.includes(tick))
+    eyes =
+      pen(
+        'M166 42L186 44Q187 59 177 57Q167 56 166 42M188 43L203 42Q205 56 197 56Q190 56 188 43',
+        cream,
+        0,
+      ) + group(`translate(${look.join(' ')})`, pen('M179 49v2M196 48v2', 'none', 5));
+  if (squeezed) eyes = pen('M170 35L184 42L170 49M201 34L189 41L201 48', 'none', 3, cream);
   if (kind === 'heat') {
     eyes =
       tick >= 12 && tick < 16
@@ -69,51 +81,6 @@ function face({
     pen('M171 67C169 56 197 52 201 62C203 76 172 74 171 67', cream, 0) +
     pen('M185 58C184 53 196 52 196 58Q195 65 185 58Z', pink, 2) +
     mouth
-  );
-}
-
-// Both poses share the rear axle (50,148) and crank (112,151).
-// Keep daylight between the chain and the narrower green chainstay.
-function drivetrain(crankAngle) {
-  const stay = 'M50 148L112 151';
-  const chain = 'M50 143L111 139A12 12 0 1 1 110 163L49 153A5 5 0 0 1 50 143Z';
-  const ring = group(
-    `translate(112 151) rotate(${crankAngle})`,
-    pen('M-11 0C-11 -15 11 -15 11 0C11 15 -11 15 -11 0Z', cream, 2.8) +
-      pen('M-10 0H10M0 -10V10', 'none', 2.5) +
-      pen('M0 0h.1', 'none', 6),
-  );
-  return (
-    pen(stay, 'none', 6) +
-    pen(stay, 'none', 2.6, green) +
-    pen(chain, 'none', 2.3) +
-    pen('M50 148h.1', 'none', 8) +
-    pen('M50 148h.1', 'none', 2.8, cream) +
-    ring
-  );
-}
-
-function bicycle(angle, crankAngle) {
-  const wheel = (x) =>
-    group(
-      `translate(${x} 148)`,
-      group(`rotate(${angle})`, pen('M-28 0L28 0M0 -28L0 28', 'none', 2.4)) +
-        pen('M0 -29C39 -29 38 29 0 29C-39 29 -39 -29 0 -29Z', 'none', 4.5),
-    );
-  const tube = 'M50 148L78 114L112 151L174 116L78 114M164 103L189 98M174 101L195 148';
-  // These short ink shadows stay tangent to the tires as the hills roll past.
-  const contact = pen(
-    'M26 178Q50 174 72 178Q51 181 26 178ZM174 178Q196 174 220 178Q197 181 174 178Z',
-    ink,
-    1,
-  );
-  return (
-    contact +
-    wheel(50) +
-    wheel(195) +
-    pen(tube, 'none', 8) +
-    pen(tube, 'none', 4, green) +
-    drivetrain(crankAngle)
   );
 }
 
@@ -202,18 +169,11 @@ function shoe(x, y, tilt = 0) {
 const eyes = {
   sitOut: { blinks: [5, 6], glances: [], skyward: [1, 2, 3, 4] },
   rain: { blinks: [3, 4, 5, 6, 7, 9], glances: [], skyward: [0] },
-  drizzle: { blinks: [9], glances: [] },
+  drizzle: { blinks: [16] },
+  sleet: { blinks: [18] },
   storm: { blinks: [7] },
   snow: { blinks: [0], glances: [] },
 };
-function parkedBike(cold, jolt = 0) {
-  const cap = cold ? pen('M62 99Q77 90 95 99M165 98Q176 88 190 93', 'none', 7, cream) : '';
-  return group(
-    `rotate(${jolt} 303 189) translate(187 47) scale(.8)`,
-    bicycle(0, 45) + pen('M64 103H92M78 104V115M112 151L124 163H130', 'none', 5) + cap,
-  );
-}
-
 // Wrestling an umbrella in the wind. Each part follows the one before it (see
 // `gust` in riso-umbrella.mjs), and the feet stay planted throughout.
 function windblown(scene) {
@@ -260,26 +220,39 @@ function windblown(scene) {
   );
 }
 
+// Testing the drizzle with one paw, eyes on the drop until it lands (see `drip`
+// in riso-chill.mjs). The feet stay put while the rest of the cat jumps.
 function drizzled(scene) {
-  const { tick } = scene;
-  // Testing the drizzle with one paw, then shaking off the drop.
-  const shake = tick > 4 && tick < 9 ? (-1) ** tick * 7 : 0;
-  let drop = '';
-  if (tick < 5)
-    drop = group(`translate(239 ${46 + tick * 12})`, pen('M0 -9Q10 6 0 6Q-10 6 0 -9Z', blue, 1.7));
-  else if (tick < 10) drop = pen('M243 99Q246 92 251 92M249 105L257 104', 'none', 2, cream);
+  const { drop, splash, look, nod, paw: jerk, hop, tail, startled, squeezed } = drip(scene.tick);
+  let water = '';
+  let splat = '';
+  if (drop != null)
+    water = group(`translate(241 ${drop})`, pen('M0 -9Q10 6 0 6Q-10 6 0 -9Z', blue, 1.7));
+  else if (splash >= 0 && splash < 3)
+    splat = group(
+      `translate(241 107) scale(${1 + splash * 0.35})`,
+      pen('M-8 -6L-13 -12M0 -9V-17M8 -6L14 -12', 'none', 2.6, cream),
+    );
   return (
-    pen('M154 149Q116 166 115 140Q117 126 124 133', 'none', 10) +
+    splat +
+    pen(
+      `M154 149Q116 ${166 - tail * 0.5} 115 ${140 - tail}Q117 ${126 - tail} ${124 - tail * 0.4} ${133 - tail * 1.4}`,
+      'none',
+      10,
+    ) +
     pen('M155 145L154 182M179 145L185 184', 'none', 13) +
     shoe(154, 189) +
     shoe(185, 189) +
-    pen('M140 158Q142 87 184 106L196 158Z', yellow) +
-    pen('M141 105Q176 134 192 112L182 101Z', pink) +
-    pen('M155 115Q129 140 146 152', 'none', 10) +
+    pen(`M140 158Q142 ${87 + hop} 184 ${106 + hop}L196 158Z`, yellow) +
+    pen(`M155 ${115 + hop}Q129 140 146 152`, 'none', 10) +
     paw(146, 151) +
-    group(`rotate(${shake} 184 126)`, pen('M182 125Q210 145 237 115', 'none', 10) + paw(239, 115)) +
-    head(scene, 176, 80, 13 + shake, 0.94) +
-    drop
+    group(
+      `translate(0 ${hop}) rotate(${jerk} 184 126)`,
+      pen('M182 125Q210 145 237 115', 'none', 10) + paw(239, 115),
+    ) +
+    group(`translate(0 ${hop})`, pen('M141 105Q176 134 192 112L182 101Z', pink)) +
+    head({ ...scene, look, startled, squeezed }, 176 + nod * 0.4, 80 + hop, 13 + nod, 0.94) +
+    water
   );
 }
 
@@ -405,26 +378,53 @@ function exhausted(scene) {
   );
 }
 
+// Arms folded against the sleet, with snow settling on its head (see `shiver` in
+// riso-chill.mjs).
+function fedUp(scene) {
+  const { x, tilt, sag, rub, tail, look = [0, 0], breath: puff, shut } = shiver(scene.tick);
+  const lids = shut ? [scene.tick] : scene.blinks;
+  const haze = (puff == null ? [] : breath(puff))
+    .map(({ x: cx, y: cy, r }) => pen(`M${cx} ${cy}h.1`, 'none', r * 2, cream))
+    .join('');
+  return (
+    haze +
+    pen(`M154 150Q118 176 112 ${152 - tail}Q110 ${138 - tail} 121 ${140 - tail}`, 'none', 10) +
+    pen(`M${156 + x * 0.4} 145L157 182M${178 + x * 0.4} 145L183 184`, 'none', 13) +
+    shoe(156, 189) +
+    shoe(183, 189) +
+    group(
+      `translate(${x} 0)`,
+      pen(`M139 160Q139 ${90 + sag} 182 ${106 + sag}L197 160Z`, yellow) +
+        group(
+          `translate(0 ${sag})`,
+          pen(`M150 116Q124 136 148 143L${183 + rub * 0.5} ${134 + rub}`, 'none', 10) +
+            pen(`M187 116Q214 134 190 146L${157 - rub * 0.5} 141`, 'none', 10) +
+            paw(186 + rub * 0.5, 132 + rub) +
+            paw(153 - rub * 0.5, 141 - rub * 0.4) +
+            head(
+              { ...scene, look, fedUp: true, blinks: lids },
+              172 + tilt * 0.3,
+              88,
+              9 + tilt,
+              0.94,
+            ) +
+            group(
+              `translate(${172 + tilt * 0.3} 88) rotate(${9 + tilt}) scale(.94) translate(-166 -39)`,
+              pen('M155 23Q157 11 166 13Q173 6 180 14Q187 15 185 25Q170 20 155 23Z', cream),
+            ) +
+            pen('M138 101Q172 122 211 107L207 124Q176 142 139 121Z', pink) +
+            pen(
+              `M143 116L${116 - x} ${121 + x}L${121 - x} 128L${115 - x} ${135 + x}L146 127`,
+              pink,
+            ),
+        ),
+    ) +
+    (scene.tick < 5 ? pen('M121 96q-5 4 0 8t0 8M224 110q5 4 0 8t0 8', 'none', 2.4, cream) : '')
+  );
+}
+
 function winter(scene) {
-  const { tick, kind } = scene;
-  const shiver = [-2, 1, -1, 2, 0][tick % 5];
-  if (kind === 'sleet') {
-    return (
-      pen('M134 171Q88 188 93 162Q98 150 106 163', 'none', 9) +
-      pen('M129 175Q117 126 165 116Q213 103 211 178Z', yellow) +
-      shoe(161, 189) +
-      shoe(192, 189) +
-      group(
-        `translate(${shiver} 0)`,
-        head(scene, 172, 122, 9, 0.92) +
-          pen('M132 133Q149 165 211 147Q211 175 144 163Z', pink) +
-          pen('M138 139Q106 102 152 89M210 144Q240 114 210 91', 'none', 11) +
-          paw(153, 88) +
-          paw(210, 92) +
-          pen('M117 91L106 82M119 82L116 73M219 76L223 62M229 83L241 74', 'none', 3, cream),
-      )
-    );
-  }
+  const { tick } = scene;
   // Turn left to set the last snowball on the little cat.
   const reach = [0, 4, 9, 15, 19, 21, 21, 18, 13, 6][tick] ?? 0;
   const snowcat =
@@ -464,8 +464,11 @@ function parked(scene) {
       pose = exhausted(scene);
       break;
     }
-    case 'snow':
     case 'sleet': {
+      pose = fedUp(scene);
+      break;
+    }
+    case 'snow': {
       pose = winter(scene);
       break;
     }
@@ -545,7 +548,7 @@ function precipitation({ kind, tick, cold, wet }) {
   const slant = kind === 'rain' ? 2.5 + Math.max(0, gust(tick).tip) / 10 : undefined;
   let art = '';
   for (let n = 0; n < count; n++) {
-    const { i, step } = fallStep(n, tick, cold || kind === 'rain', cold ? 1 : 2);
+    const { i, step } = fallStep(n, tick, cold || kind === 'rain', kind === 'snow' ? 1 : 2);
     const x = 15 + ((i * 73) % 353);
     const y = 9 + step * 9;
     const flake = cold && (kind === 'snow' || i % 2 === 0);
@@ -610,7 +613,7 @@ function bankPrecipitation({ kind, tick, cold }) {
   const count = { drizzle: 6, storm: 19 }[kind] ?? 12;
   let art = '';
   for (let n = 0; n < count; n++) {
-    const { i, step } = fallStep(n, tick, cold, cold ? 1 : 2);
+    const { i, step } = fallStep(n, tick, cold, kind === 'snow' ? 1 : 2);
     const x = 4 + ((i * 109) % 199);
     const y = 68 + step * 5;
     if (cold && (kind === 'snow' || i % 2 === 0)) {

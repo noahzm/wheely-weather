@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DRIZZLE_CYCLE,
+  drizzleFrame,
   PARKED_CYCLE,
   PAWS_CYCLE,
   pawsOnHipsFrame,
+  SLEET_CYCLE,
+  sleetFrame,
   umbrellaFrame,
   UMBRELLA_CYCLE,
   parkedFrame,
@@ -150,5 +154,38 @@ describe('umbrellaFrame', () => {
       .split(',8,9')
       .map((gust) => gust.split('3,4,5,6,7').length - 1);
     expect(new Set(rounds)).toEqual(new Set([0, 1, 2, 3]));
+  });
+});
+
+describe('sleetFrame', () => {
+  const frames = Array.from({ length: SLEET_CYCLE }, (_, tick) => sleetFrame(tick));
+
+  it('keeps the line boil and the sleet in step', () => {
+    for (const [tick, frame] of frames.entries()) expect(frame % 5).toBe(tick % 5);
+  });
+
+  it('lets every breath drift away before anything else', () => {
+    for (const [tick, frame] of frames.entries()) {
+      if (frame === 9) expect(frames[tick + 1]).toBe(15);
+      if (frame === 15) expect(frames[tick - 1]).toBe(9);
+    }
+  });
+
+  it('shivers for a varying while', () => {
+    const bursts = frames.join(',').match(/(?:\b0,1,2,3,4,?)+/g) ?? [];
+    expect(new Set(bursts.map((burst) => burst.split('0,1,2,3,4').length - 1)).size).toBe(4);
+  });
+});
+
+describe('drizzleFrame', () => {
+  const frames = Array.from({ length: DRIZZLE_CYCLE }, (_, tick) => drizzleFrame(tick));
+
+  it('keeps the drizzle in step, which repeats every ten drawings', () => {
+    for (const [tick, frame] of frames.entries()) expect(frame % 10).toBe(tick % 10);
+  });
+
+  it('starts and ends waiting for a drop', () => {
+    expect(frames[0]).toBe(10);
+    expect(frames.at(-1)).toBe(19);
   });
 });

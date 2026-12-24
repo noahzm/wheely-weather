@@ -71,7 +71,7 @@ const drawings = (from: number, to: number): Drawings =>
 const repeat = (part: Drawings, times: number): Drawings =>
   Array.from({ length: times }, () => part).flat();
 
-// These two poses string acts and pauses together from pieces of their sheet. Every
+// These poses string acts and pauses together from pieces of their sheet. Every
 // piece is a multiple of five drawings, to keep the line boil and the rain in step.
 
 // Paws on hips sighs or kicks the tire, then rests for a while.
@@ -118,14 +118,59 @@ const UMBRELLA: Drawings = [
   ...repeat(SWAY, 3),
 ];
 
+// In the sleet the cat stands with its arms folded. A shiver takes it, for a moment
+// or a good while, and now and then it rolls its eyes at the cloud and sighs.
+const STAND = repeat(drawings(10, 14), 2);
+const SHIVER = drawings(0, 4);
+const FED_UP: Drawings = [...drawings(5, 9), ...drawings(15, 19)];
+const SLEET: Drawings = [
+  ...STAND,
+  ...repeat(SHIVER, 3),
+  ...STAND,
+  ...FED_UP,
+  ...repeat(STAND, 2),
+  ...repeat(SHIVER, 2),
+  ...STAND,
+  ...repeat(SHIVER, 4),
+  ...FED_UP,
+  ...repeat(STAND, 3),
+  ...SHIVER,
+  ...STAND,
+  ...FED_UP,
+  ...repeat(STAND, 2),
+];
+
+// In the drizzle it holds out a paw, and a drop lands now and then. The drizzle
+// itself repeats every ten drawings, so these pieces are all ten long.
+const WAIT = drawings(10, 19);
+const DROP = drawings(0, 9);
+const DRIZZLE: Drawings = [
+  ...WAIT,
+  ...DROP,
+  ...repeat(WAIT, 3),
+  ...DROP,
+  ...WAIT,
+  ...DROP,
+  ...DROP,
+  ...repeat(WAIT, 4),
+  ...DROP,
+  ...repeat(WAIT, 2),
+];
+
 const drawingAt = (sequence: Drawings, tick: number) => sequence[tick % sequence.length] ?? 0;
 /** Ticks until each of them repeats. */
 export const PAWS_CYCLE = PAWS_ON_HIPS.length;
 export const UMBRELLA_CYCLE = UMBRELLA.length;
+export const SLEET_CYCLE = SLEET.length;
+export const DRIZZLE_CYCLE = DRIZZLE.length;
 /** The drawing paws on hips is on. */
 export const pawsOnHipsFrame = (tick: number): number => drawingAt(PAWS_ON_HIPS, tick);
 /** The drawing the cat under the umbrella is on. */
 export const umbrellaFrame = (tick: number): number => drawingAt(UMBRELLA, tick);
+/** The drawing the cat in the sleet is on. */
+export const sleetFrame = (tick: number): number => drawingAt(SLEET, tick);
+/** The drawing the cat in the drizzle is on. */
+export const drizzleFrame = (tick: number): number => drawingAt(DRIZZLE, tick);
 
 /** A scene on screen: the last is on top, and wipes in over the ones under it. */
 export interface SceneLayer {
