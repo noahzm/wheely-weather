@@ -1,7 +1,7 @@
 // The home scene's half of the entrance in home-entrance.tsx. The sky starts bare,
 // as on the iOS launch screen; then the hills roll up, the sun rises or the clouds
 // drift in, and the cat rides in, or comes up with the ground when it's parked.
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
@@ -44,9 +44,9 @@ export function useSceneEntrance(entering: boolean) {
   const [arriving, setArriving] = useState(entering);
   const progress = useSharedValue(entering ? 0 : 1);
   const [begun, setBegun] = useState(false);
-  const begin = useCallback(() => {
+  const begin = () => {
     setBegun(true);
-  }, []);
+  };
   // The verdict card and the sections follow the scene's lead.
   const startEntrance = useStartEntrance();
   useEffect(() => {
@@ -55,7 +55,9 @@ export function useSceneEntrance(entering: boolean) {
   useEffect(() => {
     if (!arriving) return;
     if (!begun) {
-      const timer = setTimeout(begin, LONGEST_WAIT_MS);
+      const timer = setTimeout(() => {
+        setBegun(true);
+      }, LONGEST_WAIT_MS);
       return () => {
         clearTimeout(timer);
       };
@@ -65,7 +67,7 @@ export function useSceneEntrance(entering: boolean) {
         scheduleOnRN(setArriving, false);
       }),
     );
-  }, [arriving, begun, begin, progress]);
+  }, [arriving, begun, progress]);
   return { arriving, begin, progress };
 }
 

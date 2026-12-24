@@ -8,6 +8,8 @@ import {
   pawsOnHipsFrame,
   SLEET_CYCLE,
   sleetFrame,
+  SNOW_CYCLE,
+  snowFrame,
   umbrellaFrame,
   UMBRELLA_CYCLE,
   parkedFrame,
@@ -174,6 +176,23 @@ describe('sleetFrame', () => {
   it('shivers for a varying while', () => {
     const bursts = frames.join(',').match(/(?:\b0,1,2,3,4,?)+/g) ?? [];
     expect(new Set(bursts.map((burst) => burst.split('0,1,2,3,4').length - 1)).size).toBe(4);
+  });
+});
+
+describe('snowFrame', () => {
+  const frames = Array.from({ length: SNOW_CYCLE }, (_, tick) => snowFrame(tick));
+
+  it('keeps the line boil and the snow in step', () => {
+    for (const [tick, frame] of frames.entries()) expect(frame % 5).toBe(tick % 5);
+  });
+
+  it('presses each snowball on before patting it, and pats a varying number of times', () => {
+    const pats = frames
+      .join(',')
+      .split('5,6,7,8,9,')
+      .slice(1)
+      .map((act) => act.split('10,11,12,13,14').length - 1);
+    expect(pats).toEqual([2, 1, 3, 0]);
   });
 });
 

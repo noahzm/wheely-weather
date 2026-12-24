@@ -4,15 +4,7 @@
 // one by one. On iOS it starts from the launch screen's bare sky
 // (scripts/render-launch-sky.mjs), so the app opening reads as the scene
 // coming to life.
-import {
-  createContext,
-  use,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import Animated, {
   Easing,
@@ -77,20 +69,21 @@ export function HomeEntrance({
   children,
 }: Readonly<{ /** There is a scene to wait for. */ waits: boolean; children: ReactNode }>) {
   const [begun, setBegun] = useState(false);
-  const start = useCallback(() => {
+  const start = () => {
     setBegun(true);
-  }, []);
+  };
   // The content can't depend on the scene turning up.
   useEffect(() => {
     if (begun || !waits) return;
-    const timer = setTimeout(start, LONGEST_HOLD_MS);
+    const timer = setTimeout(() => {
+      setBegun(true);
+    }, LONGEST_HOLD_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [begun, waits, start]);
+  }, [begun, waits]);
   const started = begun || !waits;
-  const value = useMemo(() => ({ started, start }), [started, start]);
-  return <StartContext value={value}>{children}</StartContext>;
+  return <StartContext value={{ started, start }}>{children}</StartContext>;
 }
 
 const LandedContext = createContext(true);

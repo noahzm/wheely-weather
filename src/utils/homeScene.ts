@@ -157,18 +157,40 @@ const DRIZZLE: Drawings = [
   ...repeat(WAIT, 2),
 ];
 
+// In the snow it packs a snowball for a while, presses it on the snow cat, pats it
+// down as often as it takes, then stands back and scoops up more.
+const PACK = drawings(0, 4);
+const PRESS = drawings(5, 9);
+const PAT = drawings(10, 14);
+const ADMIRE = drawings(15, 19);
+const snowballOn = (pats: number): Drawings => [...PRESS, ...repeat(PAT, pats), ...ADMIRE];
+const SNOW: Drawings = [
+  ...repeat(PACK, 3),
+  ...snowballOn(2),
+  ...repeat(PACK, 5),
+  ...snowballOn(1),
+  ...repeat(PACK, 2),
+  ...snowballOn(3),
+  ...repeat(PACK, 4),
+  ...snowballOn(0),
+  ...repeat(PACK, 2),
+];
+
 const drawingAt = (sequence: Drawings, tick: number) => sequence[tick % sequence.length] ?? 0;
 /** Ticks until each of them repeats. */
 export const PAWS_CYCLE = PAWS_ON_HIPS.length;
 export const UMBRELLA_CYCLE = UMBRELLA.length;
 export const SLEET_CYCLE = SLEET.length;
 export const DRIZZLE_CYCLE = DRIZZLE.length;
+export const SNOW_CYCLE = SNOW.length;
 /** The drawing paws on hips is on. */
 export const pawsOnHipsFrame = (tick: number): number => drawingAt(PAWS_ON_HIPS, tick);
 /** The drawing the cat under the umbrella is on. */
 export const umbrellaFrame = (tick: number): number => drawingAt(UMBRELLA, tick);
 /** The drawing the cat in the sleet is on. */
 export const sleetFrame = (tick: number): number => drawingAt(SLEET, tick);
+/** The drawing the cat building the snow cat is on. */
+export const snowFrame = (tick: number): number => drawingAt(SNOW, tick);
 /** The drawing the cat in the drizzle is on. */
 export const drizzleFrame = (tick: number): number => drawingAt(DRIZZLE, tick);
 

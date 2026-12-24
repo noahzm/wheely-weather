@@ -9,6 +9,11 @@ export function fallStep(n, tick, paired, speed) {
   const i = Math.floor(n / 2);
   return { i, step: (tick * speed + i * 7 + (n % 2) * 10) % 20 };
 }
+// Snow falls a step a drawing, so it takes four flakes to a path to loop in five.
+export function driftStep(n, tick) {
+  const i = Math.floor(n / 4);
+  return { i, step: (tick + i * 7 + (n % 4) * 5) % 20 };
+}
 export function snowflake(x, y, i, step) {
   if (i % 3 !== 0) return pen(`M${x + step * 0.5} ${y}v1`, 'none', i % 2 === 0 ? 4 : 3, cream);
   return group(

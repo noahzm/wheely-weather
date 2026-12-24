@@ -3,14 +3,22 @@
 // Every sheet is drawn twice: by day, and again as night-* with the moon out,
 // the sky's own art in moonlit inks and the bike's lights on.
 import sharp from 'sharp';
-import { beanie } from './riso-beanie.mjs';
 import { bicycle, parkedBike } from './riso-bike.mjs';
 import { breath, drip, shiver } from './riso-chill.mjs';
 import { lamps, moon, moonlit, rimDefs, rimmed, stars } from './riso-night.mjs';
 import { blue, cream, group, ink, pen, pink, yellow } from './riso-pen.mjs';
 import { passes, printFrame, writeSheet } from './riso-print.mjs';
+import { beanie, build, snowball, snowcat } from './riso-snowcat.mjs';
 import { gust, umbrella } from './riso-umbrella.mjs';
-import { cloud, cloudShape, fallStep, raindrop, snowflake, sun } from './riso-weather.mjs';
+import {
+  cloud,
+  cloudShape,
+  driftStep,
+  fallStep,
+  raindrop,
+  snowflake,
+  sun,
+} from './riso-weather.mjs';
 
 const columns = 4;
 const rows = 5;
@@ -44,6 +52,7 @@ function face({
   look = [glances.includes(tick) ? -4 : 0, startled || skyward.includes(tick) ? -8 : 0],
   squeezed,
   fedUp,
+  happy,
 }) {
   const pupil = startled ? 7 : 5.6;
   let eyes = blinks.includes(tick)
@@ -61,6 +70,7 @@ function face({
         cream,
         0,
       ) + group(`translate(${look.join(' ')})`, pen('M179 49v2M196 48v2', 'none', 5));
+  if (happy) eyes = pen('M168 46Q176 32 184 45M189 44Q195 32 201 43', 'none', 3, cream);
   if (squeezed) eyes = pen('M170 35L184 42L170 49M201 34L189 41L201 48', 'none', 3, cream);
   if (kind === 'heat') {
     eyes =
@@ -173,7 +183,7 @@ const eyes = {
   drizzle: { blinks: [16] },
   sleet: { blinks: [18] },
   storm: { blinks: [7] },
-  snow: { blinks: [0], glances: [] },
+  snow: { blinks: [18] },
 };
 // Wrestling an umbrella in the wind. Each part follows the one before it (see
 // `gust` in riso-umbrella.mjs), and the feet stay planted throughout.
@@ -424,37 +434,48 @@ function fedUp(scene) {
   );
 }
 
-function winter(scene) {
+// Turned left to build the snow cat (see `build` in riso-snowcat.mjs). The feet stay
+// put; the arms hang from the shoulders, so they stretch as the cat leans.
+function sculpting(scene) {
   const { tick } = scene;
-  // Turn left to set the last snowball on the little cat.
-  const reach = [0, 4, 9, 15, 19, 21, 21, 18, 13, 6][tick] ?? 0;
-  const snowcat =
-    pen('M42 189C24 169 51 135 75 143Q122 148 108 189Z', cream) +
-    pen('M43 137L49 113L61 123L83 122L95 110L103 139Q96 158 74 155Q49 156 43 137Z', cream) +
-    pen('M57 136v2M76 135v2', 'none', 4) +
-    pen('M66 142L55 146L67 147Z', pink, 1.5) +
-    pen('M77 167v1M78 178v1', 'none', 4);
+  const { lean, hand, other, ball, squash, tail, look, happy } = build(tick);
+  const angle = (lean * Math.PI) / 180;
+  // Where a point on the upright body ends up once it leans.
+  const leant = (x, y) => [
+    181 + (x - 181) * Math.cos(angle) + (y - 151) * Math.sin(angle),
+    151 - (x - 181) * Math.sin(angle) + (y - 151) * Math.cos(angle),
+  ];
+  const arm = (shoulder, [x, y]) => {
+    const [sx, sy] = leant(...shoulder);
+    // A bent elbow that straightens as the paw reaches away.
+    const drop = Math.max(2, 26 - Math.hypot(sx - x, sy - y) * 0.35);
+    return pen(`M${sx} ${sy}Q${(sx + x) / 2 + 4} ${(sy + y) / 2 + drop} ${x} ${y}`, 'none', 11);
+  };
+  const hat = beanie(-lean * 0.12 + tail * 0.25);
   return (
-    snowcat +
-    pen(`M195 154Q233 161 224 ${127 - reach}Q221 ${114 - reach} 211 ${123 - reach}`, 'none', 10) +
+    snowcat(tick, squash) +
+    pen(
+      `M195 154Q${233 + tail * 0.5} 161 ${224 + tail} ${127 - lean * 0.6}Q${221 + tail * 1.4} ${114 - lean * 0.6} ${211 + tail * 1.6} ${123 - lean * 0.6}`,
+      'none',
+      10,
+    ) +
     pen('M175 148L139 174M185 146L194 181', 'none', 14) +
     shoe(137, 189) +
     shoe(192, 189) +
+    arm([158, 124], other) +
+    paw(...other) +
+    (ball ? snowball(ball) : '') +
+    group(`rotate(${-lean} 181 151)`, pen('M146 158Q123 98 173 105Q199 111 207 154Z', yellow)) +
+    arm([166, 126], hand) +
     group(
-      `rotate(${-reach} 181 151)`,
-      pen('M146 158Q123 98 173 105Q199 111 207 154Z', yellow) +
-        pen('M143 106Q186 127 217 103L208 119L216 124Q158 132 143 119Z', pink) +
+      `rotate(${-lean} 181 151)`,
+      pen('M143 106Q186 127 217 103L208 119L216 124Q158 132 143 119Z', pink) +
         group(
           'translate(330 0) scale(-1 1)',
-          head({ ...scene, hat: beanie(tick) }, 169, 79, 8, 0.9),
+          head({ ...scene, look, happy, hat }, 169, 79, 8 + tail * 0.4, 0.9),
         ),
     ) +
-    pen(`M163 132Q152 151 ${125 - reach} 130L${117 - reach} ${115 - reach * 0.5}`, 'none', 11) +
-    paw(117 - reach, 115 - reach * 0.5) +
-    group(
-      `translate(${109 - reach} ${115 - reach * 0.5})`,
-      pen('M-10 0C-10 -14 11 -14 11 0C11 13 -10 13 -10 0', cream),
-    )
+    paw(...hand)
   );
 }
 function parked(scene) {
@@ -473,7 +494,7 @@ function parked(scene) {
       break;
     }
     case 'snow': {
-      pose = winter(scene);
+      pose = sculpting(scene);
       break;
     }
     case 'rain': {
@@ -548,12 +569,15 @@ function sky(scene) {
 function precipitation({ kind, tick, cold, wet }) {
   if (!wet && !cold && kind !== 'storm') return '';
   const mist = kind === 'drizzle';
-  const count = mist ? 11 : 32;
+  const count = { drizzle: 11, snow: 40 }[kind] ?? 32;
   const slant = kind === 'rain' ? 2.5 + Math.max(0, gust(tick).tip) / 10 : undefined;
   let art = '';
   for (let n = 0; n < count; n++) {
-    const { i, step } = fallStep(n, tick, cold || kind === 'rain', kind === 'snow' ? 1 : 2);
-    const x = 15 + ((i * 73) % 353);
+    const { i, step } =
+      kind === 'snow' ? driftStep(n, tick) : fallStep(n, tick, cold || kind === 'rain', 2);
+    // Flakes that share a path wander on the way down, so they don't line up.
+    const wander = kind === 'snow' ? 13 * Math.sin(step * 0.55 + i * 2) : 0;
+    const x = 15 + ((i * 73) % 353) + wander;
     const y = 9 + step * 9;
     const flake = cold && (kind === 'snow' || i % 2 === 0);
     art += flake ? snowflake(x, y, i, step) : raindrop({ x, y, i, step, mist, slant });
