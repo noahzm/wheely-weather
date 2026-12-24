@@ -65,6 +65,32 @@ export function parkedFrame(tick: number, restFrom: number): number {
   return 0;
 }
 
+// Paws on hips has two acts on its sheet, then a five-drawing rest.
+const SIGH = { start: 0, length: 10 };
+const KICK = { start: 10, length: 5 };
+const PAUSE = { start: 15, length: 5 };
+/** What it does, and how many pauses follow: neither comes round on the beat. */
+const PAWS_ON_HIPS = [
+  { act: SIGH, pauses: 3 },
+  { act: KICK, pauses: 5 },
+  { act: SIGH, pauses: 7 },
+  { act: SIGH, pauses: 4 },
+  { act: KICK, pauses: 2 },
+  { act: KICK, pauses: 6 },
+];
+const PAWS_FRAMES = PAWS_ON_HIPS.flatMap(({ act, pauses }) =>
+  [act, ...Array.from({ length: pauses }, () => PAUSE)].flatMap(({ start, length }) =>
+    Array.from({ length }, (_, i) => start + i),
+  ),
+);
+/** Ticks until paws on hips repeats. */
+export const PAWS_CYCLE = PAWS_FRAMES.length;
+
+/** The drawing paws on hips is on: sighs and tire kicks, mixed up between the pauses. */
+export function pawsOnHipsFrame(tick: number): number {
+  return PAWS_FRAMES[tick % PAWS_CYCLE] ?? 0;
+}
+
 /** A scene on screen: the last is on top, and wipes in over the ones under it. */
 export interface SceneLayer {
   scene: HomeScene;

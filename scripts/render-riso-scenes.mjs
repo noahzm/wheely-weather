@@ -7,7 +7,7 @@ import { lamps, moon, moonlit, rimDefs, rimmed, stars } from './riso-night.mjs';
 import { blue, cream, green, group, ink, pen, pink, yellow } from './riso-pen.mjs';
 import { passes, printFrame, writeSheet } from './riso-print.mjs';
 import { insideOut, openCanopy } from './riso-umbrella.mjs';
-import { fallStep, raindrop, snowflake } from './riso-weather.mjs';
+import { cloud, cloudShape, fallStep, raindrop, snowflake, sun } from './riso-weather.mjs';
 
 const columns = 4;
 const rows = 5;
@@ -179,7 +179,7 @@ function riding(scene) {
 
 // The parked poses act once through their 20 drawings, but the app rests on ten of
 // them for a while in between (`restFrom` in riso-scene-art.tsx), so those have to
-// loop on their own: hold the pose, no blink, and weather that repeats every ten.
+// loop on their own (five, for paws on hips): hold the pose, no blink, and weather that repeats every ten.
 // They also share a ground line at y=190. Anchor the head at
 // the base of the ears so a tilt does not pull the face off the collar.
 function head(scene, x, y, tilt, scale = 1) {
@@ -206,10 +206,10 @@ const eyes = {
   storm: { blinks: [7] },
   snow: { blinks: [0], glances: [] },
 };
-function parkedBike(cold) {
+function parkedBike(cold, jolt = 0) {
   const cap = cold ? pen('M62 99Q77 90 95 99M165 98Q176 88 190 93', 'none', 7, cream) : '';
   return group(
-    'translate(187 47) scale(.8)',
+    `rotate(${jolt} 303 189) translate(187 47) scale(.8)`,
     bicycle(0, 45) + pen('M64 103H92M78 104V115M112 151L124 163H130', 'none', 5) + cap,
   );
 }
@@ -278,8 +278,11 @@ function raincoat(scene) {
 }
 
 // Dry but not worth riding (bitter wind, deep cold, foul air): paws on hips
-// beside the parked bike, scarf out in the wind and feet planted. It looks up at
-// the sky, sags with a sigh, and shakes its head.
+// beside the parked bike, scarf out in the wind. Ten drawings look up at the sky,
+// sag with a sigh and shake its head; five wind up and kick the tire; and the last
+// five are the rest, so everything that moves in them loops in five.
+const kicks = [-14, -20, 13, 13, 6];
+const jolts = [0, 0, 5, 2, 3];
 const tilts = [0, 6, 12, 13, 12, 3, 0];
 const sighs = [0, -2, -3, -3, -3, 3, 5, 5, 4, 2];
 function sittingOut(scene) {
@@ -287,32 +290,38 @@ function sittingOut(scene) {
   const up = tilts[tick] ?? 0;
   const sag = sighs[tick] ?? 0;
   const shake = [0, 0, 0, 0, 0, 0, -5, 0, 5, 0][tick] ?? 0;
-  const curl = [0, 2, 6, 9, 10, 8, 4, 0, -3, -2][tick % 10];
-  const wave = [-5, 1, 7, 8, 3, -3, -7, -6, -1, -4][tick % 10];
+  const kick = kicks[tick - 10] ?? 0;
+  const lean = kick < 0 ? 5 : -kick * 0.4;
+  const lift = kick === 0 ? 0 : 10;
+  const curl = [0, 7, 10, 5, -2][tick % 5];
+  const wave = [-5, 5, 8, 0, -7][tick % 5];
   const coat = kind === 'partly' ? pink : yellow;
   const scarf = kind === 'partly' ? yellow : pink;
   return (
     pen(`M154 149Q116 ${166 + curl} 115 140Q117 ${126 - curl} ${124 + curl} 133`, 'none', 10) +
-    pen('M157 145L155 182M179 145L185 184', 'none', 13) +
+    pen(`M157 145L155 182M179 145L${185 + kick} ${184 - lift}`, 'none', 13) +
     shoe(155, 189) +
-    shoe(185, 189) +
-    // The shoulders rise and sink; the hem stays put.
-    pen(`M140 158Q142 ${87 + sag} 184 ${106 + sag}L196 158Z`, coat) +
+    shoe(185 + kick, 189 - lift, -kick * 1.2) +
     group(
-      `translate(0 ${sag})`,
-      pen(
-        `M178 101C202 ${92 + wave} 218 ${118 - wave} 250 ${98 + wave}L243 ${106 + wave}L254 ${113 + wave}C222 ${131 - wave} 206 ${112 + wave} 180 118Z`,
-        scarf,
-      ) + pen('M141 105Q176 134 192 112L182 101Z', scarf),
-    ) +
-    pen(
-      `M153 ${116 + sag}Q${121 - sag} ${128 + sag} 146 145M186 ${118 + sag}Q${216 + sag} ${130 + sag} 192 146`,
-      'none',
-      10,
-    ) +
-    paw(149, 146) +
-    paw(189, 147) +
-    head(scene, 172 + shake * 0.8 - up * 0.3, 80 + sag, 4 + shake - up, 0.94)
+      `rotate(${lean} 160 158)`,
+      // The shoulders rise and sink; the hem stays put.
+      pen(`M140 158Q142 ${87 + sag} 184 ${106 + sag}L196 158Z`, coat) +
+        group(
+          `translate(0 ${sag})`,
+          pen(
+            `M178 101C202 ${92 + wave} 218 ${118 - wave} 250 ${98 + wave}L243 ${106 + wave}L254 ${113 + wave}C222 ${131 - wave} 206 ${112 + wave} 180 118Z`,
+            scarf,
+          ) + pen('M141 105Q176 134 192 112L182 101Z', scarf),
+        ) +
+        pen(
+          `M153 ${116 + sag}Q${121 - sag} ${128 + sag} 146 145M186 ${118 + sag}Q${216 + sag} ${130 + sag} 192 146`,
+          'none',
+          10,
+        ) +
+        paw(149, 146) +
+        paw(189, 147) +
+        head(scene, 172 + shake * 0.8 - up * 0.3, 80 + sag, 4 + shake - up, 0.94),
+    )
   );
 }
 
@@ -463,56 +472,7 @@ function parked(scene) {
       pose = sittingOut(scene);
     }
   }
-  return parkedBike(scene.cold) + pose;
-}
-const cloudShape =
-  'M-55 15C-76 13 -68 -9 -52 -8Q-53 -30 -30 -25C-23 -49 14 -46 18 -26C36 -38 54 -22 50 -9C73 -16 77 16 56 16Q38 24 19 17Q8 26 -12 18Q-25 24 -38 16Z';
-function cloud({ kind, tick }) {
-  const angry = kind === 'storm';
-  const eyes = angry
-    ? 'M-18 -17L-5 -10M14 -18L4 -10M-9 3Q-1 -4 8 3'
-    : 'M-14 -13q4 6 9 0M4 -13q4 6 9 0M-7 1Q-2 -5 6 1';
-  const shadow = pen(
-    'M-65 4Q-54 11 -43 2Q-33 16 -15 9Q2 17 17 7Q29 15 41 7Q60 12 67 0Q69 16 55 16Q38 24 19 17Q8 26 -12 18Q-25 24 -38 16Q-61 21 -65 4Z',
-    blue,
-    0,
-  );
-  const creases = pen(
-    'M-46 -11Q-46 -19 -35 -20M24 -21Q38 -26 43 -14M-34 10l5 -6M-28 11l4 -5M33 10l4 -5',
-    'none',
-    1.7,
-  );
-  const bolt = pen(
-    tick < 4
-      ? 'M-8 16L17 16L-4 48L14 43L-27 100L-12 59L-29 63Z'
-      : 'M-10 16L10 16L-3 31L7 29L-18 51L-9 36L-20 38Z',
-    yellow,
-  );
-  return (
-    pen(cloudShape, cream) +
-    shadow +
-    pen(cloudShape, 'none', 2.5) +
-    creases +
-    pen(eyes, 'none', 3) +
-    (angry ? bolt : '')
-  );
-}
-function sun({ kind, tick }) {
-  const rays = group(
-    `rotate(${tick * 3})`,
-    pen(
-      'M0 -43L8 -28L21 -37L21 -21L37 -21L28 -8L43 0L28 8L37 21L21 21L21 37L8 28L0 43L-8 28L-21 37L-21 21L-37 21L-28 8L-43 0L-28 -8L-37 -21L-21 -21L-21 -37L-8 -28Z',
-      yellow,
-    ),
-  );
-  const glasses =
-    pen('M-25 -8Q-15 -12 -2 -8H2Q15 -12 25 -8L22 3Q11 12 3 3L0 -4L-4 4Q-20 12 -23 0Z', ink) +
-    pen('M-17 -5l-3 5M11 -5L7 1M16 -5L13 -1', 'none', 2, cream);
-  return (
-    rays +
-    (kind === 'heat' ? glasses : pen('M-10 -7v5M9 -7v5', 'none', 4)) +
-    pen('M-10 9Q-3 19 11 8', 'none', 2.6)
-  );
+  return parkedBike(scene.cold, scene.sitOut ? jolts[scene.tick - 10] : 0) + pose;
 }
 const orb = (scene) => (scene.night ? moon(scene) : sun(scene));
 
@@ -664,6 +624,27 @@ function riderScene(scene) {
   );
 }
 
+// Everything a drawing needs to know about one tick of a scene.
+function sceneAt(tick, { kind, moving, sitOut, night, upper }) {
+  const rides = moving && !sitOut;
+  const still = sitOut ? 5 : 10;
+  const period = rides || upper ? 20 : still;
+  return {
+    tick,
+    pass: passes[tick % passes.length],
+    kind,
+    moving,
+    sitOut,
+    night,
+    wet: kind === 'rain' || kind === 'drizzle',
+    cold: kind === 'snow' || kind === 'sleet',
+    startled: kind === 'storm' && tick < 4,
+    swing: Math.sin((tick * 2 * Math.PI) / period),
+    spin: 30 / still,
+    ...(!rides && eyes[sitOut ? 'sitOut' : kind]),
+  };
+}
+
 async function render(kind, { upper = false, sitOut = false, night = false } = {}) {
   const width = upper ? 216 : 336;
   const height = 168;
@@ -671,27 +652,13 @@ async function render(kind, { upper = false, sitOut = false, night = false } = {
   const frames = [];
   const moving = ['clear', 'partly', 'overcast', 'fog'].includes(kind);
   for (let tick = 0; tick < rows * columns; tick++) {
-    const pass = passes[tick % passes.length];
-    const rides = moving && !sitOut;
-    const scene = {
-      tick,
-      pass,
-      kind,
-      moving,
-      sitOut,
-      night,
-      wet: kind === 'rain' || kind === 'drizzle',
-      cold: kind === 'snow' || kind === 'sleet',
-      startled: kind === 'storm' && tick < 4,
-      swing: Math.sin((tick * Math.PI) / (rides || upper ? 10 : 5)),
-      ...(!rides && eyes[sitOut ? 'sitOut' : kind]),
-    };
+    const scene = sceneAt(tick, { kind, moving, sitOut, night, upper });
     let art = upper ? upperSky(scene) : riderScene(scene);
     if (upper && night) art = upperStars(scene) + moonlit(art);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="${width * 3}" height="${height * 3}" shape-rendering="crispEdges" stroke-linejoin="round" stroke-linecap="round">${art}</svg>`;
     const data = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer();
     frames.push({
-      input: printFrame(data, pass, width, height),
+      input: printFrame(data, scene.pass, width, height),
       raw: { width, height, channels: 4 },
       left: (tick % columns) * width,
       top: Math.floor(tick / columns) * height,

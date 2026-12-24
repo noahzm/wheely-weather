@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   PARKED_CYCLE,
+  PAWS_CYCLE,
+  pawsOnHipsFrame,
   parkedFrame,
   isSkyUnderStatusBar,
   keepScenes,
@@ -105,5 +107,22 @@ describe('parkedFrame', () => {
     const starts = played(10).flatMap((frame, tick) => (frame === 0 ? [tick] : []));
     const gaps = new Set(starts.slice(1).map((tick, i) => tick - (starts[i] ?? 0)));
     expect(gaps.size).toBeGreaterThan(3);
+  });
+});
+
+describe('pawsOnHipsFrame', () => {
+  const frames = Array.from({ length: PAWS_CYCLE }, (_, tick) => pawsOnHipsFrame(tick));
+
+  it('keeps the line boil in step and never starts one act straight after another', () => {
+    for (const [tick, frame] of frames.entries()) {
+      expect(frame % 5).toBe(tick % 5);
+      if (tick > 0 && (frame === 0 || frame === 10)) expect(frames[tick - 1]).toBe(19);
+    }
+    expect(frames.at(-1)).toBe(19);
+  });
+
+  it('mixes sighs and kicks', () => {
+    expect(frames.filter((frame) => frame === 0)).toHaveLength(3);
+    expect(frames.filter((frame) => frame === 10)).toHaveLength(3);
   });
 });
