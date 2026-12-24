@@ -32,8 +32,10 @@ struct Verdict: Decodable {
   let symbol: String
   // Bad now, good later today: shown in the accent pink. Optional like above.
   let waiting: Bool?
-  // The home screen's sky (`SceneSky`); null while waiting. Optional like above.
+  // The home screen's sky (`SceneSky`). Optional like above.
   let sky: String?
+  // The scene is after dark, so it gets the night drawing. Optional like above.
+  let night: Bool?
   let windowSpan: String?
   let windowStart: Date?
   let windowEnd: Date?
@@ -373,8 +375,9 @@ struct WheelyWidgetView: View {
       isStale: entry.isStale,
       isOldForecast: entry.isOldForecast,
       fill: entry.isStale ? nil : statusColor(verdict),
-      sky: entry.isStale || waiting ? nil : sky,
-      parked: verdict.status == "no",
+      sky: entry.isStale ? nil : sky,
+      night: verdict.night == true,
+      parked: verdict.status == "no" || waiting,
       windowSpan: verdict.windowSpan.map(keepTogether),
       hours: snapshot.upcoming(after: entry.date, limit: 6).map { item in
         let inWindow: Bool =

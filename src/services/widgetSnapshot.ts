@@ -5,6 +5,7 @@ import {
   getKitPlan,
   getRideVerdict,
   getRideVerdictLabel,
+  isVerdictDark,
   type KitPlanItem,
   type RideHours,
   type RideVerdict,
@@ -69,8 +70,10 @@ interface WidgetVerdict {
   symbol: string;
   /** Bad now but good later today, so the widget uses the wait color. */
   waiting: boolean;
-  /** The home screen's sky for this verdict, painted behind the widget; null keeps the plain page. */
+  /** The home screen's sky for this verdict: the rated window's, or the one outside while waiting. */
   sky: Sky | null;
+  /** The hour the sky belongs to is after dark, as at home. */
+  night: boolean;
   /** Human-readable span of the rated ride window ("2 PM–5 PM"), for the large widget's kit header. */
   windowSpan: string | null;
   /** Recommended ride window bounds (ISO 8601) for highlighting the medium/large hour strip. */
@@ -295,6 +298,7 @@ interface BuildVerdictOptions {
 function buildVerdict(weather: Weather, options: BuildVerdictOptions): WidgetVerdict {
   const verdict = getRideVerdict(weather, options.thresholds, options.tempUnit);
   const { windowStart, windowEnd } = windowBoundsIso(weather, verdict, options.utcOffsetSeconds);
+  const waiting = verdict.when === 'wait';
   return {
     status: verdict.status,
     condition: verdict.condition,
@@ -304,14 +308,15 @@ function buildVerdict(weather: Weather, options: BuildVerdictOptions): WidgetVer
     stars: scoreToStars(verdict.score),
     temperature: formatTemperature(weather.temperature, options.tempUnit),
     symbol: weatherSfSymbol(verdict.weatherCode),
-    waiting: verdict.when === 'wait',
+    waiting,
     sky: getVerdictSky(
       verdict.status,
-      verdict.when === 'wait',
+      false,
       verdict.weatherCode,
-      verdict.rated,
+      waiting ? weather : verdict.rated,
       options.thresholds,
     ),
+    night: isVerdictDark(verdict, weather),
     windowSpan: formatWindowSpan(verdict),
     windowStart,
     windowEnd,

@@ -46,8 +46,10 @@ struct VerdictDisplay {
   let isOldForecast: Bool
   /// The card's rating color; nil once stale, which shows a plain card.
   let fill: Color?
-  /// The painted sky; nil for the plain page (waiting or stale), as at home.
+  /// The painted sky; nil for the plain page once stale.
   let sky: SceneSky?
+  /// The scene is after dark: the night drawing, with light lettering on it.
+  let night: Bool
   /// Not a time to ride: the cat stands beside its bike, as at home.
   let parked: Bool
   /// Human-readable ride window ("2 PM–5 PM") for the large widget's kit header.
@@ -71,6 +73,11 @@ struct WidgetLook {
   func onSky(_ display: VerdictDisplay) -> Bool {
     display.sky != nil && fullColor && showsBackground
   }
+
+  /// The lettering over the scene, light on a night sky even in light mode.
+  func skyInk(_ display: VerdictDisplay) -> Color {
+    onSky(display) && display.night ? Palette.dark.ink : palette.ink
+  }
 }
 
 // ─── Layouts ─────────────────────────────────────────────────────────────────
@@ -78,6 +85,9 @@ struct WidgetLook {
 /// The gap between a card and the widget's edges; the card's corners stay
 /// concentric with the widget's.
 private let cardInset: CGFloat = 10
+
+/// How far the scene runs down behind the card below it, so the trail has no gap.
+private let sceneOverlap: CGFloat = 8
 
 struct SmallVerdictView: View {
   let display: VerdictDisplay
@@ -88,21 +98,21 @@ struct SmallVerdictView: View {
       VStack(alignment: .leading, spacing: 0) {
         Group {
           if look.onSky(display) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-              Text(display.temperature)
-                .font(WidgetType.posterLight(24))
-                .padding(.vertical, -5)
-              PlaceLineView(display: display)
+            VStack(alignment: .leading, spacing: 0) {
+              PlaceLineView(display: display, size: 10.5)
                 .minimumScaleFactor(0.65)
+              Text(display.temperature)
+                .font(WidgetType.posterLight(28))
+                .padding(.vertical, -4)
             }
-            .foregroundStyle(look.palette.ink)
+            .foregroundStyle(look.skyInk(display))
             .lineLimit(1)
           } else {
             StackedSkyHeader(display: display, look: look)
           }
         }
         .padding(.horizontal, cardInset + 2)
-        .padding(.top, look.onSky(display) ? 6 : 9)
+        .padding(.top, 9)
         .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 4)
       }
@@ -110,7 +120,10 @@ struct SmallVerdictView: View {
       .background {
         if look.onSky(display), let sky = display.sky {
           SceneBackdrop(
-            sky: sky, parked: display.parked, scheme: look.scheme, fraction: 0.86, topClearance: 26)
+            sky: sky, parked: display.parked, night: display.night, scheme: look.scheme,
+            fraction: 1.04, close: true
+          )
+          .padding(.bottom, -sceneOverlap)
         }
       }
       VerdictCard(display: display, look: look, compact: true)
@@ -125,31 +138,90 @@ struct MediumVerdictView: View {
   let look: WidgetLook
 
   var body: some View {
+    Group {
+      if look.onSky(display) {
+        SceneMediumView(display: display, look: look)
+      } else {
+        PlainMediumView(display: display, look: look)
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
+/// The verdict on the left and the cat on the right, as tall as everything above
+/// the hour strip.
+private struct SceneMediumView: View {
+  let display: VerdictDisplay
+  let look: WidgetLook
+
+  var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       VStack(alignment: .leading, spacing: 0) {
-        MediumSkyHeader(display: display, look: look)
-          .padding(.horizontal, cardInset + 4)
-          .padding(.top, 6)
-          .fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 4)
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+          Text(display.temperature)
+            .font(WidgetType.posterLight(28))
+            .padding(.vertical, -5)
+          PlaceLineView(display: display, size: 11)
+            .minimumScaleFactor(0.65)
+        }
+        .foregroundStyle(look.skyInk(display))
+        .lineLimit(1)
+        .padding(.leading, 4)
+        .padding(.top, 7)
+        .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 7)
+        VerdictCard(display: display, look: look, narrow: true)
       }
+      .frame(width: 188, alignment: .leading)
+      .padding(.leading, cardInset)
+      .padding(.bottom, display.hours.isEmpty ? cardInset : 8)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background {
-        if look.onSky(display), let sky = display.sky {
-          SceneBackdrop(sky: sky, parked: display.parked, scheme: look.scheme, fraction: 0.36)
+        if let sky = display.sky {
+          SceneBackdrop(
+            sky: sky, parked: display.parked, night: display.night, scheme: look.scheme,
+            fraction: 0.55,
+            // Bring the snow cat out from behind the card.
+            nudge: sky == .snow ? 38 : 0
+          )
+          .padding(.bottom, display.hours.isEmpty ? 0 : -sceneOverlap)
         }
       }
+      if !display.hours.isEmpty {
+        HourStrip(hours: display.hours, look: look)
+          .padding(.horizontal, 10)
+          .padding(.top, 5)
+          .padding(.bottom, 8)
+          .background(CardSurface(fill: look.palette.paper, look: look))
+          .padding([.horizontal, .bottom], cardInset)
+      }
+    }
+  }
+}
+
+/// Without the scene (Tinted, Clear, StandBy or a stale forecast), one full-width card.
+private struct PlainMediumView: View {
+  let display: VerdictDisplay
+  let look: WidgetLook
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      MediumSkyHeader(display: display, look: look)
+        .padding(.horizontal, cardInset + 4)
+        .padding(.top, 6)
+        .fixedSize(horizontal: false, vertical: true)
+      Spacer(minLength: 4)
       Group {
         // Past the last verdict there are no hours left to show.
         if display.hours.isEmpty || display.isStale {
-          VerdictCard(display: display, look: look, compact: false)
+          VerdictCard(display: display, look: look)
         } else {
           TicketCard(display: display, look: look)
         }
       }
       .padding([.horizontal, .bottom], cardInset)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 }
 
@@ -162,19 +234,23 @@ struct LargeVerdictView: View {
       VStack(alignment: .leading, spacing: 0) {
         StackedSkyHeader(display: display, look: look, large: true)
           .padding(.horizontal, cardInset + 4)
-          .padding(.top, 9)
+          .padding(.top, 12)
           .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 8)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .background {
         if look.onSky(display), let sky = display.sky {
-          SceneBackdrop(sky: sky, parked: display.parked, scheme: look.scheme, fraction: 0.52)
+          SceneBackdrop(
+            sky: sky, parked: display.parked, night: display.night, scheme: look.scheme,
+            fraction: 0.64
+          )
+          .padding(.bottom, -sceneOverlap)
         }
       }
       VStack(alignment: .leading, spacing: 10) {
         if display.hours.isEmpty || display.isStale {
-          VerdictCard(display: display, look: look, compact: false)
+          VerdictCard(display: display, look: look)
         } else {
           TicketCard(display: display, look: look, roomy: true)
         }
@@ -301,22 +377,25 @@ private struct StackedSkyHeader: View {
 
   var body: some View {
     let onSky = look.onSky(display)
-    let primary = look.palette.ink
+    let primary = look.skyInk(display)
     let secondary = onSky ? primary : look.palette.mutedInk
     HStack(alignment: .top, spacing: 4) {
       VStack(alignment: .leading, spacing: 0) {
-        PlaceLineView(display: display, showTimestampInline: large || !display.isStale)
+        PlaceLineView(
+          display: display, size: large ? 12 : 10.5,
+          showTimestampInline: large || !display.isStale
+        )
           .foregroundStyle(secondary)
           .lineLimit(1)
           .minimumScaleFactor(0.72)
         Text(display.temperature)
-          .font(WidgetType.posterLight(34))
+          .font(WidgetType.posterLight(large ? 44 : 34))
           .foregroundStyle(primary.opacity(display.isStale ? 0.45 : 1))
           .padding(.vertical, -6)
           .lineLimit(1)
           .minimumScaleFactor(0.65)
       }
-      .padding(.trailing, onSky && large ? 174 : 0)
+      .padding(.trailing, onSky && large ? 180 : 0)
       if !onSky {
         Spacer(minLength: 4)
         VStack(alignment: .trailing, spacing: 2) {
@@ -334,44 +413,34 @@ private struct StackedSkyHeader: View {
   }
 }
 
-/// Medium widget header: single-baseline compact row (`64° SAN FRANCISCO`) so
-/// the rolling hills and road remain visible above the ticket card, with any
-/// staleness/wait cue tucked cleanly on the right.
+/// The medium widget's header without the scene: one compact row (`64° SAN
+/// FRANCISCO`), with any staleness cue tucked on the right.
 private struct MediumSkyHeader: View {
   let display: VerdictDisplay
   let look: WidgetLook
 
   var body: some View {
-    let onSky = look.onSky(display)
-    let primary = look.palette.ink
-    let secondary = onSky ? primary : look.palette.mutedInk
     HStack(alignment: .firstTextBaseline, spacing: 7) {
       Text(display.temperature)
         .font(WidgetType.posterLight(28))
-        .foregroundStyle(primary.opacity(display.isStale ? 0.45 : 1))
+        .foregroundStyle(look.palette.ink.opacity(display.isStale ? 0.45 : 1))
         .padding(.vertical, -5)
-      PlaceLineView(display: display, showTimestampInline: false)
-        .foregroundStyle(secondary)
+      PlaceLineView(display: display, size: 11, showTimestampInline: false)
+        .foregroundStyle(look.palette.mutedInk)
         .lineLimit(1)
         .minimumScaleFactor(0.78)
       Spacer(minLength: 6)
       if display.isStale || display.isOldForecast {
-        TimestampBadge(
-          date: display.updatedAt,
-          stale: display.isStale,
-          onSky: onSky,
-          look: look
-        )
-      } else if !onSky {
+        TimestampBadge(date: display.updatedAt, stale: display.isStale, look: look)
+      } else {
         PlainBackdropGlyph(display: display, look: look)
       }
     }
-    .padding(.trailing, onSky ? 120 : 0)
   }
 }
 
 /// Subtle weather or refresh symbol in the upper right when there is no painted
-/// sky (`wait` or `stale`), so the plain page doesn't feel empty.
+/// sky, so the plain page doesn't feel empty.
 private struct PlainBackdropGlyph: View {
   let display: VerdictDisplay
   let look: WidgetLook
@@ -389,11 +458,9 @@ private struct PlainBackdropGlyph: View {
 private struct TimestampBadge: View {
   let date: Date
   let stale: Bool
-  let onSky: Bool
   let look: WidgetLook
 
   var body: some View {
-    let ink = onSky ? look.palette.ink : look.palette.mutedInk
     HStack(spacing: 3) {
       if stale {
         Image(systemName: "arrow.clockwise")
@@ -402,7 +469,7 @@ private struct TimestampBadge: View {
       Text(stale ? "Updated \(date, style: .time)" : "As of \(date, style: .time)")
         .labelText(9)
     }
-    .foregroundStyle(look.fullColor ? ink : .secondary)
+    .foregroundStyle(look.fullColor ? look.palette.mutedInk : .secondary)
     .lineLimit(1)
   }
 }
@@ -411,9 +478,10 @@ private struct TimestampBadge: View {
 /// or stale instead of erasing which place the widget is showing.
 struct PlaceLineView: View {
   let display: VerdictDisplay
+  var size: CGFloat = 10
   /// Plain text in the surrounding font, for the Lock Screen.
   var plain = false
-  /// Medium shows its timestamp in the trailing slot; Small/Large/Lock Screen keep it inline.
+  /// Without the scene, Medium shows its timestamp in the trailing slot; the rest keep it inline.
   var showTimestampInline = true
 
   var body: some View {
@@ -442,7 +510,7 @@ struct PlaceLineView: View {
 
   @ViewBuilder
   private func styled(_ text: Text) -> some View {
-    if plain { text } else { text.labelText(10) }
+    if plain { text } else { text.labelText(size) }
   }
 }
 
@@ -459,7 +527,7 @@ private struct StarSticker: View {
   var body: some View {
     let palette = look.palette
     let useSolid = look.fullColor && fill != nil
-    let iconSize: CGFloat = compact ? 7.5 : 8.5
+    let iconSize: CGFloat = compact ? 9 : 9.5
     let filledInk: Color = useSolid ? RideColor.ink : (look.fullColor ? palette.ink : .primary)
     let emptyInk: Color =
       useSolid ? RideColor.ink.opacity(0.38) : (look.fullColor ? palette.ink.opacity(0.35) : .secondary)
@@ -511,13 +579,14 @@ private struct VerdictCard: View {
   let display: VerdictDisplay
   let look: WidgetLook
   var compact = false
+  var narrow = false
 
   var body: some View {
-    HStack(alignment: .center, spacing: compact ? 8 : 9) {
+    HStack(alignment: .center, spacing: compact ? 7 : 9) {
       if look.fullColor, let fill = display.fill {
         VerdictBeacon(color: fill, width: compact ? 4 : 4.5)
       }
-      VerdictText(display: display, look: look, compact: compact)
+      VerdictText(display: display, look: look, compact: compact, narrow: narrow)
     }
     // Pin the beacon capsule to the text stack's height so it never stretches the card.
     .fixedSize(horizontal: false, vertical: true)
@@ -527,7 +596,7 @@ private struct VerdictCard: View {
     .overlay(alignment: compact ? .topLeading : .topTrailing) {
       if let stars = display.stars, stars > 0, !display.isStale {
         StarSticker(rating: stars, look: look, fill: display.fill, compact: compact)
-          .offset(x: compact ? 10 : -10, y: -6)
+          .offset(x: compact ? 9 : -10, y: -8)
       }
     }
     .accessibilityElement(children: .combine)
@@ -587,7 +656,7 @@ private struct TicketCard: View {
       // like the home screen; Medium keeps it inline so the road stays clear.
       if roomy, let stars = display.stars, stars > 0, !display.isStale {
         StarSticker(rating: stars, look: look, fill: display.fill, compact: false)
-          .offset(x: -12, y: -6)
+          .offset(x: -12, y: -8)
       }
     }
   }
@@ -601,58 +670,78 @@ private struct VerdictText: View {
   var oneLine = false
   /// Slightly tighter headline type for the narrow small widget.
   var compact = false
+  /// The medium widget's card beside the cat.
+  var narrow = false
   /// Places the star sticker on the headline row (Medium), leaving full width for detail below.
   var inlineStars = false
 
   var body: some View {
     let palette = look.palette
-    let ink = display.isStale ? palette.mutedInk : palette.ink
     let detailInk = display.isStale ? palette.mutedInk : palette.ink.opacity(0.84)
-    // Without the color, the small card's symbol narrows the headline: at full
-    // size, iOS broke "Definitely" mid-word on the narrowest iPhones.
-    let compactSize: CGFloat = look.fullColor ? 19 : 15.5
-    let size: CGFloat = compact ? compactSize : headlineSize
-    let reasonText: String =
+    let reason: String =
       if display.isStale {
         "Tap to refresh forecast"
       } else {
         compact ? display.shortDetail : display.detail
       }
-    VStack(alignment: .leading, spacing: 2) {
-      HStack(alignment: .center, spacing: 4) {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-          // Without the color, a symbol says which way the playful headline
-          // leans ("Flip a coin" alone doesn't).
-          if !look.fullColor {
-            Image(systemName: display.isStale ? "arrow.clockwise" : display.statusSymbol)
-              .font(.system(size: compact ? 12 : 14, weight: .bold))
-              .accessibilityHidden(true)
+    let reasonText = Text(reason)
+      .font(WidgetType.body(compact ? 12 : 12.5))
+      .lineLimit(oneLine || compact ? 1 : 2)
+      .minimumScaleFactor(0.85)
+      .foregroundStyle(look.fullColor ? detailInk : .secondary)
+    if compact || narrow {
+      // The headline as large as it goes on one line, over the reason. One too long
+      // for that takes both lines on the small card, where the scene says why.
+      let size: CGFloat = look.fullColor ? 19 : 15.5
+      ViewThatFits(in: .horizontal) {
+        ForEach([size, size - 2.5], id: \.self) { size in
+          VStack(alignment: .leading, spacing: 2) {
+            headline(size: size, lines: 1)
+            // Asks for no width of its own, so only the headline decides the fit.
+            reasonText.frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
           }
-          Text(display.headline)
-            .font(WidgetType.poster(size))
-            .posterLeading(size)
-            // Only the small card is too narrow for a headline on one line. Given
-            // two, iOS broke "Good to go" on the large card and clipped the rest.
-            .lineLimit(compact ? 2 : 1)
-            .minimumScaleFactor(0.72)
-            .allowsTightening(true)
         }
-        .opacity(display.isStale ? 0.65 : 1)
-        .widgetAccentable()
-        // The headline keeps its lines; the reason gives way first.
-        .layoutPriority(1)
-        if inlineStars, let stars = display.stars, stars > 0 {
-          Spacer(minLength: 6)
-          StarSticker(rating: stars, look: look, fill: display.fill, compact: false)
+        VStack(alignment: .leading, spacing: 2) {
+          headline(size: size - 1, lines: display.isStale ? 1 : 2)
+          if !compact || display.isStale { reasonText.lineLimit(1) }
         }
       }
-      .foregroundStyle(look.fullColor ? ink : .primary)
-      Text(reasonText)
-        .font(WidgetType.body(compact ? 11.5 : 12))
-        .lineLimit(oneLine ? 1 : 2)
-        .minimumScaleFactor(0.88)
-        .foregroundStyle(look.fullColor ? detailInk : .secondary)
+    } else {
+      VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .center, spacing: 4) {
+          headline(size: headlineSize, lines: 1)
+          if inlineStars, let stars = display.stars, stars > 0 {
+            Spacer(minLength: 6)
+            StarSticker(rating: stars, look: look, fill: display.fill)
+          }
+        }
+        reasonText
+      }
     }
+  }
+
+  private func headline(size: CGFloat, lines: Int) -> some View {
+    let ink = display.isStale ? look.palette.mutedInk : look.palette.ink
+    return HStack(alignment: .firstTextBaseline, spacing: 4) {
+      // Without the color, a symbol says which way the playful headline
+      // leans ("Flip a coin" alone doesn't).
+      if !look.fullColor {
+        Image(systemName: display.isStale ? "arrow.clockwise" : display.statusSymbol)
+          .font(.system(size: compact ? 12 : 14, weight: .bold))
+          .accessibilityHidden(true)
+      }
+      Text(display.headline)
+        .font(WidgetType.poster(size))
+        .posterLeading(size)
+        .lineLimit(lines)
+        .minimumScaleFactor(0.72)
+        .allowsTightening(true)
+    }
+    .opacity(display.isStale ? 0.65 : 1)
+    .foregroundStyle(look.fullColor ? ink : .primary)
+    .widgetAccentable()
+    // The headline keeps its lines; the reason gives way first.
+    .layoutPriority(1)
   }
 }
 
@@ -671,7 +760,7 @@ private struct HourStrip: View {
       HStack(spacing: 2) {
         ForEach(Array(hours.enumerated()), id: \.offset) { _, hour in
           Text(hour.at, format: .dateTime.hour())
-            .labelText(8)
+            .labelText(10)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .foregroundStyle(
@@ -691,7 +780,7 @@ private struct HourStrip: View {
           }
           .overlay {
             if run.inWindow {
-              RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+              RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .strokeBorder(
                   look.fullColor ? palette.ink.opacity(0.75) : .white.opacity(0.85),
                   lineWidth: 1.5
@@ -701,7 +790,7 @@ private struct HourStrip: View {
           }
         }
       }
-      .frame(height: 8)
+      .frame(height: 11)
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(spokenHours)
@@ -773,10 +862,10 @@ private struct KitIcon: View {
         Image("kit-" + icon)
           .resizable()
           .interpolation(.high)
-          .frame(width: 20, height: 20)
+          .frame(width: 34, height: 34)
       } else {
         Image(systemName: item.symbol)
-          .font(.system(size: 12, weight: .semibold))
+          .font(.system(size: 20, weight: .semibold))
           .foregroundStyle(
             item.kind == "wear"
               ? (look.fullColor ? palette.ink : .primary)
@@ -784,13 +873,13 @@ private struct KitIcon: View {
           )
       }
     }
-    .frame(width: 20, height: 15)
+    .frame(width: 34, height: 34)
     .accessibilityHidden(true)
   }
 }
 
-/// Compact kit summary for the Large widget: what to wear, pack, and do for
-/// the rated ride window.
+/// Kit for the Large widget, as big drawings: what to wear, pack, and do for the
+/// rated ride window.
 private struct KitSummaryCard: View {
   let display: VerdictDisplay
   let look: WidgetLook
@@ -800,54 +889,51 @@ private struct KitSummaryCard: View {
     VStack(alignment: .leading, spacing: 6) {
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         Text(display.isStale ? "Today’s kit" : "Ride kit")
-          .labelText(10)
+          .labelText(11)
           .foregroundStyle(look.fullColor ? palette.ink : .primary)
         Spacer(minLength: 4)
         if let span = display.windowSpan, !display.isStale {
           Text(span)
-            .labelText(9)
+            .labelText(10.5)
             .foregroundStyle(look.fullColor ? palette.mutedInk : .secondary)
             .lineLimit(1)
         }
       }
-      Rectangle()
-        .fill(look.fullColor ? palette.divider.opacity(0.25) : .white.opacity(0.2))
-        .frame(height: 1)
       if display.isStale || display.kit.isEmpty {
         Text("Open Wheely Weather for your full kit guide.")
           .font(WidgetType.body(12))
           .foregroundStyle(look.fullColor ? palette.mutedInk : .secondary)
           .padding(.vertical, 4)
       } else {
-        VStack(alignment: .leading, spacing: 5) {
+        HStack(alignment: .top, spacing: 4) {
           ForEach(Array(display.kit.prefix(5).enumerated()), id: \.offset) { _, item in
-            HStack(spacing: 8) {
+            VStack(spacing: 2) {
               KitIcon(item: item, look: look)
-              Text(item.label)
-                .font(.system(size: 12.5, weight: .medium))
+              Text(name(of: item))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(look.fullColor ? palette.ink : .primary)
-                .lineLimit(1)
-              Spacer(minLength: 4)
-              if let note = item.note {
-                Text(note)
-                  .font(.system(size: 10.5, weight: .regular))
-                  .foregroundStyle(look.fullColor ? palette.mutedInk : .secondary)
-                  .lineLimit(1)
-              } else if item.kind == "pack" {
-                Text("Pack")
-                  .labelText(8)
-                  .foregroundStyle(look.fullColor ? palette.mutedInk : .secondary)
-              }
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
             }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([name(of: item), item.note].compactMap { $0 }.joined(separator: ", "))
           }
         }
       }
     }
-    .padding(.horizontal, 12)
+    .padding(.horizontal, 10)
     .padding(.top, 9)
-    .padding(.bottom, 10)
+    .padding(.bottom, 9)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(CardSurface(fill: palette.paper, look: look))
+  }
+
+  /// "Pack rain jacket" for what goes in a pocket rather than on the rider.
+  private func name(of item: VerdictDisplay.KitItem) -> String {
+    guard item.kind == "pack" else { return item.label }
+    return "Pack " + item.label.prefix(1).lowercased() + item.label.dropFirst()
   }
 }
 

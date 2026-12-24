@@ -2,6 +2,7 @@
 // Draw on a 384 × 192 grid and sample at one ink pixel per phone point.
 // Every sheet is drawn twice: by day, and again as night-* with the moon out,
 // the sky's own art in moonlit inks and the bike's lights on.
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { bicycle, parkedBike } from './riso-bike.mjs';
 import { breath, drip, shiver } from './riso-chill.mjs';
@@ -15,6 +16,7 @@ import {
   cloudShape,
   driftStep,
   fallStep,
+  horizon,
   raindrop,
   snowflake,
   sun,
@@ -511,27 +513,11 @@ function parked(scene) {
   }
   return parkedBike(scene.cold, scene.sitOut ? jolts[scene.tick - 10] : 0) + pose;
 }
-const orb = (scene) => (scene.night ? moon(scene) : sun(scene));
-
-function horizon({ cold, kind, tick }) {
-  const ripple = group(
-    `translate(${(tick % 5) * 2} 0)`,
-    pen(
-      'M20 177Q37 173 55 177Q37 182 20 177M252 188q10 -4 24 0q-13 4 -24 0M73 186q10 -3 27 0q-11 4 -27 0',
-      'none',
-      1.8,
-      blue,
-    ),
-  );
-  if (kind === 'heat') return pen('M15 189h39M121 190h16M273 189h16', 'none', 3);
-  if (kind === 'rain' || kind === 'storm' || kind === 'drizzle') return ripple;
-  if (cold)
-    return pen(
-      'M4 194Q19 175 44 187Q56 178 74 192M244 194Q268 174 297 187Q314 168 337 186Q366 175 380 194',
-      cream,
-    );
-  return '';
+function orb(scene) {
+  if (scene.bare) return '';
+  return scene.night ? moon(scene) : sun(scene);
 }
+
 function sky(scene) {
   const { kind, moving, swing } = scene;
   const drift = Math.round(4 * swing);
@@ -550,9 +536,10 @@ function sky(scene) {
     );
   if (kind === 'clear' || kind === 'partly') {
     const disk = group('translate(79 52)', orb(scene));
+    if (scene.bare) return '';
     return disk + group('translate(160 24) scale(.42)', pen(cloudShape, cream, 4));
   }
-  const primary = group('translate(70 44) scale(.86)', cloud(scene));
+  const primary = scene.bare ? '' : group('translate(70 44) scale(.86)', cloud(scene));
   const breeze = group(
     `translate(${drift * 2} 0)`,
     pen('M34 100H101C126 100 119 78 109 85M12 108H69Q87 109 79 120M53 132H110', 'none', 2.7, cream),
@@ -665,7 +652,7 @@ function riderScene(scene) {
 }
 
 // Everything a drawing needs to know about one tick of a scene.
-function sceneAt(tick, { kind, moving, sitOut, night, upper }) {
+function sceneAt(tick, { kind, moving, sitOut, night, upper, bare }) {
   const rides = moving && !sitOut;
   const still = sitOut ? 5 : 10;
   const period = rides || upper ? 20 : still;
@@ -676,6 +663,7 @@ function sceneAt(tick, { kind, moving, sitOut, night, upper }) {
     moving,
     sitOut,
     night,
+    bare,
     wet: kind === 'rain' || kind === 'drizzle',
     cold: kind === 'snow' || kind === 'sleet',
     startled: (kind === 'storm' && tick < 4) || (kind === 'rain' && (tick === 2 || tick === 8)),
@@ -685,21 +673,35 @@ function sceneAt(tick, { kind, moving, sitOut, night, upper }) {
   };
 }
 
-async function render(kind, { upper = false, sitOut = false, night = false } = {}) {
+const drySkies = new Set(['clear', 'partly', 'overcast', 'fog']);
+
+/**
+ * One drawing of a scene, as raw pixels. `bare` leaves out the sun, moon or cloud,
+ * for the small widget (render-widget-scenes.mjs).
+ */
+export async function drawFrame(kind, tick, options = {}) {
+  const { upper = false, sitOut = false, night = false, bare = false } = options;
   const width = upper ? 216 : 336;
   const height = 168;
   const box = upper ? '0 0 216 168' : '0 0 384 192';
+  const scene = sceneAt(tick, { kind, moving: drySkies.has(kind), sitOut, night, upper, bare });
+  let art = upper ? upperSky(scene) : riderScene(scene);
+  if (upper && night) art = upperStars(scene) + moonlit(art);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="${width * 3}" height="${height * 3}" shape-rendering="crispEdges" stroke-linejoin="round" stroke-linecap="round">${art}</svg>`;
+  const data = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer();
+  return {
+    input: printFrame(data, scene.pass, width, height),
+    raw: { width, height, channels: 4 },
+  };
+}
+
+async function render(kind, { upper = false, sitOut = false, night = false } = {}) {
+  const width = upper ? 216 : 336;
+  const height = 168;
   const frames = [];
-  const moving = ['clear', 'partly', 'overcast', 'fog'].includes(kind);
   for (let tick = 0; tick < rows * columns; tick++) {
-    const scene = sceneAt(tick, { kind, moving, sitOut, night, upper });
-    let art = upper ? upperSky(scene) : riderScene(scene);
-    if (upper && night) art = upperStars(scene) + moonlit(art);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="${width * 3}" height="${height * 3}" shape-rendering="crispEdges" stroke-linejoin="round" stroke-linecap="round">${art}</svg>`;
-    const data = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer();
     frames.push({
-      input: printFrame(data, scene.pass, width, height),
-      raw: { width, height, channels: 4 },
+      ...(await drawFrame(kind, tick, { upper, sitOut, night })),
       left: (tick % columns) * width,
       top: Math.floor(tick / columns) * height,
     });
@@ -730,23 +732,27 @@ async function render(kind, { upper = false, sitOut = false, night = false } = {
     { palette: true, colors: night ? 16 : 6, dither: 0 },
   );
 }
-for (const kind of [
-  'clear',
-  'partly',
-  'rain',
-  'heat',
-  'storm',
-  'snow',
-  'overcast',
-  'fog',
-  'drizzle',
-  'sleet',
-]) {
-  for (const night of [false, true]) {
-    await render(kind, { night });
-    if (kind !== 'heat') await render(kind, { upper: true, night });
-    // The dry skies ride; a no-go day under one needs its own parked drawing.
-    if (['clear', 'partly', 'overcast', 'fog'].includes(kind))
-      await render(kind, { sitOut: true, night });
+async function renderAll() {
+  for (const kind of [
+    'clear',
+    'partly',
+    'rain',
+    'heat',
+    'storm',
+    'snow',
+    'overcast',
+    'fog',
+    'drizzle',
+    'sleet',
+  ]) {
+    for (const night of [false, true]) {
+      await render(kind, { night });
+      if (kind !== 'heat') await render(kind, { upper: true, night });
+      // The dry skies ride; a no-go day under one needs its own parked drawing.
+      if (drySkies.has(kind)) await render(kind, { sitOut: true, night });
+    }
   }
 }
+
+// Only when run, not when the widget's script borrows a drawing.
+if (process.argv[1] === fileURLToPath(import.meta.url)) await renderAll();

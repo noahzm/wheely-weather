@@ -12,6 +12,7 @@ import {
   getVerdictDetail,
   getWeatherAlerts,
   isDarkHour,
+  isVerdictDark,
   rideHoursFromIndex,
   type RideHours,
 } from '@/domain';
@@ -52,13 +53,7 @@ export function deriveHomeState(
     label: getRideVerdictLabel(verdict, location),
     verdictWeatherCode: verdict.weatherCode,
     waiting: verdict.when === 'wait',
-    // The scene shows the rated window's sky, or the one outside now while waiting.
-    dark: isDarkHour(
-      verdict.when === 'wait' || !verdict.window
-        ? weather.hourly[0]?.hour
-        : verdict.window.startHour,
-      weather.daylight,
-    ),
+    dark: isVerdictDark(verdict, weather),
     rideWindow,
     // Dress for the window the verdict rates, not the current hour.
     kit: {

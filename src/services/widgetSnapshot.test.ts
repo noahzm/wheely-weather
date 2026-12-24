@@ -100,8 +100,25 @@ describe('buildWidgetSnapshot', () => {
     expect(buildWidgetSnapshot(snapshot, 'fahrenheit')?.sky).toBe('heat');
   });
 
-  it('keeps the plain page while waiting', () => {
-    expect(buildWidgetSnapshot(buildSnapshot('wait'), 'fahrenheit')?.sky).toBeNull();
+  it('shows the sky outside while waiting', () => {
+    expect(buildWidgetSnapshot(buildSnapshot('wait'), 'fahrenheit')?.sky).toBe('rain');
+  });
+
+  it('is night when the hour in the scene is dark', () => {
+    const day = buildSnapshot('ride');
+    expect(buildWidgetSnapshot(day, 'fahrenheit')?.night).toBe(false);
+    const { weather } = day;
+    const [now, ...later] = weather.hourly;
+    const [today] = weather.daily;
+    if (!now || !today) throw new Error('The mock has no hours');
+    const dark = buildSnapshot('ride', {
+      weather: {
+        ...weather,
+        hourly: [{ ...now, hour: 23 }, ...later],
+        daily: [{ ...today, rideWindow: undefined }],
+      },
+    });
+    expect(buildWidgetSnapshot(dark, 'fahrenheit')?.night).toBe(true);
   });
 
   it('has no upcoming verdicts without a raw forecast to re-rate', () => {
@@ -275,7 +292,7 @@ describe('upcoming verdicts', () => {
   it('rates each upcoming hour on its own for the hour strip', () => {
     const widget = buildWidgetSnapshot(snapshotFromForecast(makeForecastData()), 'fahrenheit');
     // 3 PM is still raining; the verdict then is waiting for the 4 PM window.
-    expect(widget?.upcoming[0]).toMatchObject({ hourCondition: 'bad', sky: null });
+    expect(widget?.upcoming[0]).toMatchObject({ hourCondition: 'bad', sky: 'rain' });
     expect(widget?.upcoming[1]).toMatchObject({ hourCondition: 'good', sky: 'clear' });
   });
 
