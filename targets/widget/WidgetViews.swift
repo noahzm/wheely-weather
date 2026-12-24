@@ -88,6 +88,8 @@ private let cardInset: CGFloat = 10
 
 /// How far the scene runs down behind the card below it, so the trail has no gap.
 private let sceneOverlap: CGFloat = 8
+/// Less on the small widget, whose star pill would cover the wheels.
+private let closeOverlap: CGFloat = 4
 
 struct SmallVerdictView: View {
   let display: VerdictDisplay
@@ -99,10 +101,12 @@ struct SmallVerdictView: View {
         Group {
           if look.onSky(display) {
             VStack(alignment: .leading, spacing: 0) {
+              // Stops short of the cat's ears.
               PlaceLineView(display: display, size: 10.5)
                 .minimumScaleFactor(0.65)
+                .frame(maxWidth: 96, alignment: .leading)
               Text(display.temperature)
-                .font(WidgetType.posterLight(28))
+                .font(WidgetType.posterLight(26))
                 .padding(.vertical, -4)
             }
             .foregroundStyle(look.skyInk(display))
@@ -123,7 +127,7 @@ struct SmallVerdictView: View {
             sky: sky, parked: display.parked, night: display.night, scheme: look.scheme,
             fraction: 1.04, close: true
           )
-          .padding(.bottom, -sceneOverlap)
+          .padding(.bottom, -closeOverlap)
         }
       }
       VerdictCard(display: display, look: look, compact: true)
@@ -167,13 +171,15 @@ private struct SceneMediumView: View {
         }
         .foregroundStyle(look.skyInk(display))
         .lineLimit(1)
+        // Stops short of the sun, moon or cloud.
+        .frame(maxWidth: 156, alignment: .leading)
         .padding(.leading, 4)
         .padding(.top, 7)
         .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 7)
         VerdictCard(display: display, look: look, narrow: true)
       }
-      .frame(width: 188, alignment: .leading)
+      .frame(width: 192, alignment: .leading)
       .padding(.leading, cardInset)
       .padding(.bottom, display.hours.isEmpty ? cardInset : 8)
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -182,8 +188,7 @@ private struct SceneMediumView: View {
           SceneBackdrop(
             sky: sky, parked: display.parked, night: display.night, scheme: look.scheme,
             fraction: 0.55,
-            // Bring the snow cat out from behind the card.
-            nudge: sky == .snow ? 38 : 0
+            nudge: nudge(for: sky)
           )
           .padding(.bottom, display.hours.isEmpty ? 0 : -sceneOverlap)
         }
@@ -196,6 +201,15 @@ private struct SceneMediumView: View {
           .background(CardSurface(fill: look.palette.paper, look: look))
           .padding([.horizontal, .bottom], cardInset)
       }
+    }
+  }
+
+  /// Brings a parked cat, or the snow cat, out from behind the card.
+  private func nudge(for sky: SceneSky) -> CGFloat {
+    switch sky {
+    case .snow: return 46
+    case .drizzle, .rain, .storm, .sleet: return 10
+    default: return 0
     }
   }
 }
@@ -389,7 +403,7 @@ private struct StackedSkyHeader: View {
           .lineLimit(1)
           .minimumScaleFactor(0.72)
         Text(display.temperature)
-          .font(WidgetType.posterLight(large ? 44 : 34))
+          .font(WidgetType.posterLight(large ? 40 : 34))
           .foregroundStyle(primary.opacity(display.isStale ? 0.45 : 1))
           .padding(.vertical, -6)
           .lineLimit(1)
@@ -590,13 +604,13 @@ private struct VerdictCard: View {
     }
     // Pin the beacon capsule to the text stack's height so it never stretches the card.
     .fixedSize(horizontal: false, vertical: true)
-    .cardPadding(compact: compact)
+    .cardPadding(compact: compact || narrow)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(CardSurface(fill: look.palette.paper, look: look))
-    .overlay(alignment: compact ? .topLeading : .topTrailing) {
+    .overlay(alignment: compact || narrow ? .topLeading : .topTrailing) {
       if let stars = display.stars, stars > 0, !display.isStale {
         StarSticker(rating: stars, look: look, fill: display.fill, compact: compact)
-          .offset(x: compact ? 9 : -10, y: -8)
+          .offset(x: compact || narrow ? 9 : -10, y: -8)
       }
     }
     .accessibilityElement(children: .combine)
@@ -682,19 +696,21 @@ private struct VerdictText: View {
       if display.isStale {
         "Tap to refresh forecast"
       } else {
-        compact ? display.shortDetail : display.detail
+        compact || narrow ? display.shortDetail : display.detail
       }
     let reasonText = Text(reason)
       .font(WidgetType.body(compact ? 12 : 12.5))
-      .lineLimit(oneLine || compact ? 1 : 2)
+      .lineLimit(oneLine || compact || narrow ? 1 : 2)
       .minimumScaleFactor(0.85)
       .foregroundStyle(look.fullColor ? detailInk : .secondary)
     if compact || narrow {
       // The headline as large as it goes on one line, over the reason. One too long
-      // for that takes both lines on the small card, where the scene says why.
+      // for that takes both lines on the small card, where the scene says why, and
+      // shrinks on the medium one, which has no height for a third line.
       let size: CGFloat = look.fullColor ? 19 : 15.5
+      let sizes = narrow ? [size, size - 2, size - 4] : [size, size - 2.5]
       ViewThatFits(in: .horizontal) {
-        ForEach([size, size - 2.5], id: \.self) { size in
+        ForEach(sizes, id: \.self) { size in
           VStack(alignment: .leading, spacing: 2) {
             headline(size: size, lines: 1)
             // Asks for no width of its own, so only the headline decides the fit.
@@ -702,8 +718,8 @@ private struct VerdictText: View {
           }
         }
         VStack(alignment: .leading, spacing: 2) {
-          headline(size: size - 1, lines: display.isStale ? 1 : 2)
-          if !compact || display.isStale { reasonText.lineLimit(1) }
+          headline(size: size - (narrow ? 4 : 1), lines: narrow || display.isStale ? 1 : 2)
+          if narrow || display.isStale { reasonText }
         }
       }
     } else {
@@ -915,6 +931,8 @@ private struct KitSummaryCard: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
+                // Without this the scene takes the second line's height.
+                .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore)
@@ -962,7 +980,7 @@ private let headlineSize: CGFloat = 21
 extension View {
   fileprivate func cardPadding(compact: Bool = false) -> some View {
     padding(.horizontal, 11)
-      .padding(.top, compact ? 8 : 7)
+      .padding(.top, compact ? 9 : 7)
       .padding(.bottom, compact ? 9 : 10)
   }
 }

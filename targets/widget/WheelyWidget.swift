@@ -316,7 +316,7 @@ struct WheelyWidgetView: View {
       .containerBackground(for: .widget) { look.palette.background }
     } else {
       EmptyVerdictView(look: look, placeName: entry.configuredPlaceName)
-        .containerBackground(for: .widget) { SceneSky.clear.color(for: colorScheme) }
+        .containerBackground(for: .widget) { SceneSky.clear.color(for: colorScheme, night: false) }
     }
   }
 

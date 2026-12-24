@@ -553,7 +553,7 @@ function sky(scene) {
   return primary;
 }
 
-function precipitation({ kind, tick, cold, wet }) {
+function precipitation({ kind, tick, cold, wet, bare }) {
   if (!wet && !cold && kind !== 'storm') return '';
   const mist = kind === 'drizzle';
   const count = { drizzle: 11, snow: 40 }[kind] ?? 32;
@@ -566,6 +566,8 @@ function precipitation({ kind, tick, cold, wet }) {
     const wander = kind === 'snow' ? 13 * Math.sin(step * 0.55 + i * 2) : 0;
     const x = 15 + ((i * 73) % 353) + wander;
     const y = 9 + step * 9;
+    // Nothing falls on the small widget's place name and temperature.
+    if (bare && (y < 42 || (x < 235 && y < 86))) continue;
     const flake = cold && (kind === 'snow' || i % 2 === 0);
     art += flake ? snowflake(x, y, i, step) : raindrop({ x, y, i, step, mist, slant });
   }

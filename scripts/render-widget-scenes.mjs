@@ -27,7 +27,7 @@ async function crop(name, { top, height: h, width, right }) {
 const closeShift = (scene) => {
   if (scene === 'heat') return 56;
   const rides = ['clear', 'partly', 'overcast', 'fog'].includes(scene);
-  return rides ? 12 : 72;
+  return rides ? 20 : 72;
 };
 
 async function closeRider(scene, night) {
