@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import { lamps, moon, moonlit, rimDefs, rimmed, stars } from './riso-night.mjs';
 import { blue, cream, green, group, ink, pen, pink, yellow } from './riso-pen.mjs';
 import { passes, printFrame, writeSheet } from './riso-print.mjs';
-import { insideOut, openCanopy } from './riso-umbrella.mjs';
+import { gust, umbrella } from './riso-umbrella.mjs';
 import { cloud, cloudShape, fallStep, raindrop, snowflake, sun } from './riso-weather.mjs';
 
 const columns = 4;
@@ -201,7 +201,7 @@ function shoe(x, y, tilt = 0) {
 // The heat has its own drowsy lids, and the storm keeps it glancing about.
 const eyes = {
   sitOut: { blinks: [5, 6], glances: [], skyward: [1, 2, 3, 4] },
-  rain: { blinks: [3, 4, 5], glances: [] },
+  rain: { blinks: [3, 4, 5, 6, 7, 9], glances: [], skyward: [0] },
   drizzle: { blinks: [9], glances: [] },
   storm: { blinks: [7] },
   snow: { blinks: [0], glances: [] },
@@ -214,48 +214,54 @@ function parkedBike(cold, jolt = 0) {
   );
 }
 
-// How far the umbrella tips, drawing by drawing, as a gust hits.
-const gusts = [0, 5, 12, 16, 15, 12, 6, 1];
-
-function raincoat(scene) {
-  const { tick, kind } = scene;
-  // The umbrella catches the gust, drags the cat after it, and the tail and
-  // scarf whip round last.
-  const blow = (beat) => (kind === 'rain' ? (gusts[beat] ?? 0) : 0);
-  const pull = blow(tick);
-  const gust = blow(tick - 1);
-  const whip = blow(tick - 2);
-  const canopy = kind === 'rain' && tick >= 3 && tick < 6 ? insideOut : openCanopy;
-  const umbrella = group(
-    `rotate(${-10 - pull} 209 126)`,
-    pen('M209 11V137Q209 151 223 140', 'none', 4) + canopy,
-  );
+// Wrestling an umbrella in the wind. Each part follows the one before it (see
+// `gust` in riso-umbrella.mjs), and the feet stay planted throughout.
+function windblown(scene) {
+  const { tip, squash, flipped, hand, body, face: nod, whip, bob } = gust(scene.tick);
+  const [hx, hy] = hand;
   const tail = pen(
     `M154 148C115 ${174 - whip} 90 ${135 - whip * 2} 115 ${129 - whip * 2}`,
     'none',
     10,
   );
   const boots =
-    // Heels dug in: the hips sit back into the gust and the feet stay put.
     pen(
-      `M${157 - gust * 0.5} ${149 + gust * 0.3}Q${142 - gust * 0.7} 166 134 182M${184 - gust * 0.5} ${147 + gust * 0.3}Q${193 + gust * 0.3} ${165 - gust * 0.4} 203 182`,
+      `M${157 - body * 0.5} ${149 + body * 0.3}Q${142 - body * 0.7} 166 134 182M${184 - body * 0.5} ${147 + body * 0.3}Q${193 + body * 0.3} ${165 - body * 0.4} 203 182`,
       'none',
       12,
     ) +
     shoe(133, 189) +
     shoe(204, 189) +
-    (gust > 10 ? pen('M223 186l7 -4M224 190h8M113 186l-7 -4', 'none', 2, cream) : '');
-  const cape = pen(`M163 109Q142 106 116 ${153 - gust}Q150 168 191 155L190 114Z`, yellow);
+    (body > 12 ? pen('M223 186l7 -4M224 190h8M113 186l-7 -4', 'none', 2, cream) : '');
+  const cape = pen(
+    `M163 ${109 + bob}Q142 ${106 + bob} 116 ${153 - body}Q150 168 191 155L190 ${114 + bob}Z`,
+    yellow,
+  );
   const sleeves =
-    pen('M175 123L201 144L212 132M155 123Q165 152 201 122', 'none', 13) +
-    paw(209, 135) +
-    paw(202, 120);
+    pen(
+      `M175 ${123 + bob}L${201 + hx * 0.6} ${144 + hy * 0.6}L${212 + hx} ${132 + hy}M155 ${123 + bob}Q165 152 ${201 + hx} ${122 + hy}`,
+      'none',
+      13,
+    ) +
+    paw(209 + hx, 135 + hy) +
+    paw(202 + hx, 120 + hy);
   const scarf = pen(
-    `M181 109Q160 131 139 112Q113 ${104 - whip} 90 ${115 - whip}L99 ${105 - whip}L96 ${97 - whip}Q130 92 181 109Z`,
+    `M181 109Q160 131 139 112Q113 ${104 - whip} 90 ${115 - whip * 1.3}L99 ${105 - whip * 1.3}L96 ${97 - whip * 1.3}Q130 92 181 109Z`,
     pink,
   );
-  const cat = head(scene, 154 - gust * 0.42, 90 + gust * 0.56, 5 - gust, 0.84);
-  if (kind === 'rain') return tail + boots + cape + scarf + cat + umbrella + sleeves;
+  return (
+    tail +
+    boots +
+    cape +
+    scarf +
+    head(scene, 154 - nod * 0.42, 90 + bob + nod * 0.4, 5 - nod, 0.84) +
+    group(`translate(${hx} ${hy})`, umbrella({ tip, squash, flipped })) +
+    sleeves
+  );
+}
+
+function drizzled(scene) {
+  const { tick } = scene;
   // Testing the drizzle with one paw, then shaking off the drop.
   const shake = tick > 4 && tick < 9 ? (-1) ** tick * 7 : 0;
   let drop = '';
@@ -463,9 +469,12 @@ function parked(scene) {
       pose = winter(scene);
       break;
     }
-    case 'rain':
+    case 'rain': {
+      pose = windblown(scene);
+      break;
+    }
     case 'drizzle': {
-      pose = raincoat(scene);
+      pose = drizzled(scene);
       break;
     }
     default: {
@@ -533,10 +542,10 @@ function precipitation({ kind, tick, cold, wet }) {
   if (!wet && !cold && kind !== 'storm') return '';
   const mist = kind === 'drizzle';
   const count = mist ? 11 : 32;
-  const slant = kind === 'rain' ? 2.5 + (gusts[tick] ?? 0) / 12 : undefined;
+  const slant = kind === 'rain' ? 2.5 + Math.max(0, gust(tick).tip) / 10 : undefined;
   let art = '';
   for (let n = 0; n < count; n++) {
-    const { i, step } = fallStep(n, tick, cold);
+    const { i, step } = fallStep(n, tick, cold || kind === 'rain', cold ? 1 : 2);
     const x = 15 + ((i * 73) % 353);
     const y = 9 + step * 9;
     const flake = cold && (kind === 'snow' || i % 2 === 0);
@@ -601,7 +610,7 @@ function bankPrecipitation({ kind, tick, cold }) {
   const count = { drizzle: 6, storm: 19 }[kind] ?? 12;
   let art = '';
   for (let n = 0; n < count; n++) {
-    const { i, step } = fallStep(n, tick, cold);
+    const { i, step } = fallStep(n, tick, cold, cold ? 1 : 2);
     const x = 4 + ((i * 109) % 199);
     const y = 68 + step * 5;
     if (cold && (kind === 'snow' || i % 2 === 0)) {
@@ -638,7 +647,7 @@ function sceneAt(tick, { kind, moving, sitOut, night, upper }) {
     night,
     wet: kind === 'rain' || kind === 'drizzle',
     cold: kind === 'snow' || kind === 'sleet',
-    startled: kind === 'storm' && tick < 4,
+    startled: (kind === 'storm' && tick < 4) || (kind === 'rain' && (tick === 2 || tick === 8)),
     swing: Math.sin((tick * 2 * Math.PI) / period),
     spin: 30 / still,
     ...(!rides && eyes[sitOut ? 'sitOut' : kind]),

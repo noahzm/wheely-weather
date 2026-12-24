@@ -1,12 +1,13 @@
 // The sun, clouds, rain and snow in render-riso-scenes.mjs.
 import { blue, cream, group, ink, pen, yellow } from './riso-pen.mjs';
 
-// Rain falls its 20 steps in ten drawings. Snow falls half as fast, so its flakes
-// come in pairs ten steps apart, and each takes the other's place to loop in ten.
-export function fallStep(n, tick, cold) {
-  if (!cold) return { i: n, step: (tick * 2 + n * 7) % 20 };
+// Drops fall 20 steps, `speed` of them a drawing. In pairs, ten steps apart, each
+// takes the other's place, so the weather loops in half the drawings: ten for
+// snow, five for the rain around the umbrella.
+export function fallStep(n, tick, paired, speed) {
+  if (!paired) return { i: n, step: (tick * speed + n * 7) % 20 };
   const i = Math.floor(n / 2);
-  return { i, step: (tick + i * 7 + (n % 2) * 10) % 20 };
+  return { i, step: (tick * speed + i * 7 + (n % 2) * 10) % 20 };
 }
 export function snowflake(x, y, i, step) {
   if (i % 3 !== 0) return pen(`M${x + step * 0.5} ${y}v1`, 'none', i % 2 === 0 ? 4 : 3, cream);

@@ -83,6 +83,8 @@ import {
   parkedFrame,
   PAWS_CYCLE,
   pawsOnHipsFrame,
+  umbrellaFrame,
+  UMBRELLA_CYCLE,
   type SceneKind,
 } from '@/utils/homeScene';
 
@@ -204,13 +206,14 @@ const ROWS = 5;
 // The crank advances 36° per drawing. Keep the parked weather loops gentler.
 const RIDING_FPS = (84 * 10) / 60;
 const PARKED_FPS = 8;
-// Whole cycles of the 20-frame rider, both of the parked cat's schedules and every strip moving at an integer number of pixels per tick.
-const TICKS = TILE_WIDTH * PARKED_CYCLE * PAWS_CYCLE;
+// Whole cycles of the 20-frame rider, all of the parked cat's schedules and every strip moving at an integer number of pixels per tick.
+const TICKS = TILE_WIDTH * PARKED_CYCLE * PAWS_CYCLE * UMBRELLA_CYCLE;
 // The ten drawings each parked cat rests on (scripts/render-riso-scenes.mjs).
 const REST_FROM: Readonly<Partial<Record<string, number>>> = { storm: 8, heat: 0, sleet: 0 };
 const restFrom = (kind: SceneKind) => REST_FROM[kind.replace('night-', '')] ?? 10;
-/** The drawing the cat is on: pedaling, paws on hips, or parked in the weather. */
+/** The drawing the cat is on: pedaling, paws on hips, under the umbrella, or out in other weather. */
 function riderFrame(kind: SceneKind, parked: boolean, tick: number) {
+  if (kind.endsWith('rain')) return umbrellaFrame(tick);
   if (terrain[kind].ridge == null) return parkedFrame(tick, restFrom(kind));
   return parked ? pawsOnHipsFrame(tick) : tick % (COLUMNS * ROWS);
 }

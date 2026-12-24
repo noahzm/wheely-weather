@@ -4,6 +4,8 @@ import {
   PARKED_CYCLE,
   PAWS_CYCLE,
   pawsOnHipsFrame,
+  umbrellaFrame,
+  UMBRELLA_CYCLE,
   parkedFrame,
   isSkyUnderStatusBar,
   keepScenes,
@@ -124,5 +126,29 @@ describe('pawsOnHipsFrame', () => {
   it('mixes sighs and kicks', () => {
     expect(frames.filter((frame) => frame === 0)).toHaveLength(3);
     expect(frames.filter((frame) => frame === 10)).toHaveLength(3);
+  });
+});
+
+describe('umbrellaFrame', () => {
+  const frames = Array.from({ length: UMBRELLA_CYCLE }, (_, tick) => umbrellaFrame(tick));
+
+  it('keeps the line boil and the rain in step', () => {
+    for (const [tick, frame] of frames.entries()) expect(frame % 5).toBe(tick % 5);
+  });
+
+  it('always wins the umbrella back before swaying again', () => {
+    for (const [tick, frame] of frames.entries()) {
+      const before = frames.at(tick - 1);
+      if (frame === 10) expect([9, 19]).toContain(before);
+      if (frame === 8) expect([2, 7]).toContain(before);
+    }
+  });
+
+  it('mixes tugs with struggles of different lengths', () => {
+    const rounds = frames
+      .join(',')
+      .split(',8,9')
+      .map((gust) => gust.split('3,4,5,6,7').length - 1);
+    expect(new Set(rounds)).toEqual(new Set([0, 1, 2, 3]));
   });
 });

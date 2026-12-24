@@ -65,31 +65,67 @@ export function parkedFrame(tick: number, restFrom: number): number {
   return 0;
 }
 
-// Paws on hips has two acts on its sheet, then a five-drawing rest.
-const SIGH = { start: 0, length: 10 };
-const KICK = { start: 10, length: 5 };
-const PAUSE = { start: 15, length: 5 };
-/** What it does, and how many pauses follow: neither comes round on the beat. */
-const PAWS_ON_HIPS = [
-  { act: SIGH, pauses: 3 },
-  { act: KICK, pauses: 5 },
-  { act: SIGH, pauses: 7 },
-  { act: SIGH, pauses: 4 },
-  { act: KICK, pauses: 2 },
-  { act: KICK, pauses: 6 },
-];
-const PAWS_FRAMES = PAWS_ON_HIPS.flatMap(({ act, pauses }) =>
-  [act, ...Array.from({ length: pauses }, () => PAUSE)].flatMap(({ start, length }) =>
-    Array.from({ length }, (_, i) => start + i),
-  ),
-);
-/** Ticks until paws on hips repeats. */
-export const PAWS_CYCLE = PAWS_FRAMES.length;
+type Drawings = readonly number[];
+const drawings = (from: number, to: number): Drawings =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const repeat = (part: Drawings, times: number): Drawings =>
+  Array.from({ length: times }, () => part).flat();
 
-/** The drawing paws on hips is on: sighs and tire kicks, mixed up between the pauses. */
-export function pawsOnHipsFrame(tick: number): number {
-  return PAWS_FRAMES[tick % PAWS_CYCLE] ?? 0;
-}
+// These two poses string acts and pauses together from pieces of their sheet. Every
+// piece is a multiple of five drawings, to keep the line boil and the rain in step.
+
+// Paws on hips sighs or kicks the tire, then rests for a while.
+const SIGH = drawings(0, 9);
+const KICK = drawings(10, 14);
+const PAUSE = drawings(15, 19);
+const PAWS_ON_HIPS: Drawings = [
+  ...SIGH,
+  ...repeat(PAUSE, 3),
+  ...KICK,
+  ...repeat(PAUSE, 5),
+  ...SIGH,
+  ...repeat(PAUSE, 7),
+  ...SIGH,
+  ...repeat(PAUSE, 4),
+  ...KICK,
+  ...repeat(PAUSE, 2),
+  ...KICK,
+  ...repeat(PAUSE, 6),
+];
+
+// The umbrella sways, gets a tug that comes to nothing, or blows inside out and
+// takes a shorter or longer struggle to win back.
+const SWAY = drawings(10, 19);
+const CATCH = drawings(0, 2);
+const STRUGGLE = drawings(3, 7);
+const RECOVER = drawings(8, 9);
+const TUG: Drawings = [...CATCH, ...RECOVER];
+const blownOut = (rounds: number): Drawings => [...CATCH, ...repeat(STRUGGLE, rounds), ...RECOVER];
+const UMBRELLA: Drawings = [
+  ...SWAY,
+  ...TUG,
+  ...SWAY,
+  ...blownOut(2),
+  ...repeat(SWAY, 3),
+  ...TUG,
+  ...repeat(SWAY, 2),
+  ...blownOut(1),
+  ...SWAY,
+  ...TUG,
+  ...TUG,
+  ...repeat(SWAY, 2),
+  ...blownOut(3),
+  ...repeat(SWAY, 3),
+];
+
+const drawingAt = (sequence: Drawings, tick: number) => sequence[tick % sequence.length] ?? 0;
+/** Ticks until each of them repeats. */
+export const PAWS_CYCLE = PAWS_ON_HIPS.length;
+export const UMBRELLA_CYCLE = UMBRELLA.length;
+/** The drawing paws on hips is on. */
+export const pawsOnHipsFrame = (tick: number): number => drawingAt(PAWS_ON_HIPS, tick);
+/** The drawing the cat under the umbrella is on. */
+export const umbrellaFrame = (tick: number): number => drawingAt(UMBRELLA, tick);
 
 /** A scene on screen: the last is on top, and wipes in over the ones under it. */
 export interface SceneLayer {
