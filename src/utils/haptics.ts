@@ -3,12 +3,6 @@
 // or guard.
 import * as Haptics from 'expo-haptics';
 
-const VERDICT_FEEDBACK = {
-  yes: Haptics.NotificationFeedbackType.Success,
-  maybe: Haptics.NotificationFeedbackType.Warning,
-  no: Haptics.NotificationFeedbackType.Error,
-} as const;
-
 function ignore() {
   // Swallow rejections; haptics are best-effort.
 }
@@ -18,7 +12,7 @@ export function selectionFeedback() {
   Haptics.selectionAsync().catch(ignore);
 }
 
-/** Notification haptic matched to the ride verdict's tone. */
-export function verdictFeedback(status: 'yes' | 'maybe' | 'no') {
-  Haptics.notificationAsync(VERDICT_FEEDBACK[status]).catch(ignore);
+/** One thump, for the verdict card landing. */
+export function verdictFeedback() {
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(ignore);
 }

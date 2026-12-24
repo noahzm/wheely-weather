@@ -1,5 +1,11 @@
+import { useEffect, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSpring,
+} from 'react-native-reanimated';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { Star } from './icons';
 
@@ -7,6 +13,10 @@ import { useWheelyColors } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 import { withAlpha } from '@/utils/colors';
 import { starFillAt, STAR_COUNT, type StarFill } from '@/utils/starRating';
+
+/** A beat before the first star pops on. */
+const STAR_POP_MS = 60;
+const STAR_STEP_MS = 50;
 
 const styles = StyleSheet.create({
   row: {
@@ -80,28 +90,62 @@ function RatingStar({
   return <SolidStar sfSymbol="star.fill" size={size} color={filledColor} />;
 }
 
+/**
+ * Pops a star on when `shown` turns true. An `entering` animation can draw its
+ * view at full size for a frame or two before a busy launch gets to it, so the
+ * star is held at nothing here instead.
+ */
+function Pop({
+  shown,
+  delay,
+  children,
+}: Readonly<{ shown: boolean; delay: number; children: ReactNode }>) {
+  const scale = useSharedValue(0);
+  useEffect(() => {
+    scale.set(
+      shown ? withDelay(delay, withSpring(1, { mass: 1, damping: 14, stiffness: 180 })) : 0,
+    );
+  }, [shown, delay, scale]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
+
 /** 0–5 star rating in half-star steps; displays all 5 stars for consistent baseline. */
 export function StarRating({
   rating,
   size = 24,
   color,
   emptyColor,
-}: Readonly<{ rating: number; size?: number; color?: string; emptyColor?: string }>) {
+  shown = true,
+}: Readonly<{
+  rating: number;
+  size?: number;
+  color?: string;
+  emptyColor?: string;
+  /** False holds the stars back, keeping their room; they pop on once it turns true. */
+  shown?: boolean;
+}>) {
   const c = useWheelyColors();
   const starColor = color ?? c.ink;
   const starEmptyColor = emptyColor ?? withAlpha(starColor, 0.32);
   const stars = Array.from({ length: STAR_COUNT }, (_, i) => starFillAt(i, rating));
   return (
-    <View style={styles.row} accessible={true} accessibilityLabel={`${rating} out of 5 stars`}>
+    <View
+      style={[styles.row, { minHeight: size }]}
+      accessible={true}
+      accessibilityLabel={`${rating} out of 5 stars`}
+    >
       {stars.map((fill, i) => (
-        <Animated.View
-          key={`${i}-${fill}`}
-          entering={ZoomIn.delay(200 + i * 50)
-            .springify()
-            .damping(14)}
-        >
-          <RatingStar fill={fill} size={size} filledColor={starColor} emptyColor={starEmptyColor} />
-        </Animated.View>
+        <View key={i} style={{ width: size, height: size }}>
+          <Pop key={fill} shown={shown} delay={STAR_POP_MS + i * STAR_STEP_MS}>
+            <RatingStar
+              fill={fill}
+              size={size}
+              filledColor={starColor}
+              emptyColor={starEmptyColor}
+            />
+          </Pop>
+        </View>
       ))}
     </View>
   );

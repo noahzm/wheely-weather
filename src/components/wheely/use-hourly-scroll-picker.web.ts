@@ -346,6 +346,7 @@ export function useHourlyScrollPicker(
   openingIdx: number,
   count: number,
   onSelectedChange?: (nextIdx: number, prevIdx: number) => void,
+  onGlideChange?: (targetIdx: number | null) => void,
 ): HourlyScrollPicker {
   const { viewportWidth, onViewportLayout, maxIndex, contentPadding, snapOffsets } =
     useChartViewport(count);
@@ -362,7 +363,7 @@ export function useHourlyScrollPicker(
     selectionHapticEnabledRef,
     beginGlide,
     endGlide,
-  } = useScrollSelection(openingIdx, maxIndex, viewportWidth, onSelectedChange);
+  } = useScrollSelection(openingIdx, maxIndex, viewportWidth, onSelectedChange, onGlideChange);
   const reduceMotion = useReducedMotion();
 
   const publishScrollOffset = useCallback(

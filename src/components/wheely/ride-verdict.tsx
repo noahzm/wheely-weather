@@ -21,6 +21,7 @@ import { withAlpha } from '@/utils/colors';
 import { Clock } from './icons';
 import { BrutalCard, CardBorderWidth, CardInnerRadius, PlatformIcon } from './primitives';
 import { StarRating } from './star-rating';
+import { useVerdictLanded } from './home-entrance';
 
 type VerdictStatus = 'yes' | 'maybe' | 'no';
 
@@ -146,10 +147,12 @@ export function RideVerdict({
   forTomorrow?: boolean;
 }>) {
   const { c, styles } = useStyles();
+  const landed = useVerdictLanded();
 
+  // One thump as the card lands, and again if a refresh changes its mind.
   useEffect(() => {
-    verdictFeedback(status);
-  }, [status]);
+    if (landed) verdictFeedback();
+  }, [landed, status]);
 
   const { defaultLabel, rating } = BY_STATUS[status];
   const resolvedCondition = condition ?? rating;
@@ -192,6 +195,7 @@ export function RideVerdict({
             {score != null && (
               <StarRating
                 rating={stars}
+                shown={landed}
                 size={17}
                 color={meta.ink}
                 emptyColor={withAlpha(meta.ink, 0.58)}

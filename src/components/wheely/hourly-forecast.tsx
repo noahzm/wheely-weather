@@ -248,6 +248,7 @@ function HourlyForecastBody({
   windowBand,
   specsState,
   onSelectHour,
+  onGlideToHour,
 }: Readonly<{
   data: ChartHour[];
   nowIdx: number;
@@ -259,12 +260,13 @@ function HourlyForecastBody({
   windowBand: WindowBand;
   specsState: ReturnType<typeof useRideSpecsState>;
   onSelectHour?: (hourlyIndex: number | null) => void;
+  onGlideToHour?: (hourlyIndex: number | null) => void;
 }>) {
   const { styles } = useStyles();
   const c = useWheelyColors();
   const chart = useHourlyForecastChart(
     data,
-    { nowIdx, openingIdx, onSelectHour },
+    { nowIdx, openingIdx, onSelectHour, onGlideToHour },
     thresholds,
     weather.daily,
   );
@@ -641,6 +643,7 @@ export function HourlyForecast({
   thresholds,
   selectionKey,
   onSelectHour,
+  onGlideToHour,
 }: Readonly<{
   chart: ReturnType<typeof buildHourlyChart>;
   /** The live conditions for Now, and the days the hours fall on. */
@@ -649,6 +652,7 @@ export function HourlyForecast({
   selectionKey: string;
   /** Called with an index in `hourly` when scrubbed away from opening, or `null` at opening. */
   onSelectHour?: (hourlyIndex: number | null) => void;
+  onGlideToHour?: (hourlyIndex: number | null) => void;
 }>) {
   const { styles } = useStyles();
   const { data, nowIdx, openingIdx, bestRideIdx, windowBand } = chart;
@@ -679,6 +683,7 @@ export function HourlyForecast({
             windowBand={windowBand}
             specsState={specsState}
             onSelectHour={onSelectHour}
+            onGlideToHour={onGlideToHour}
           />
         </View>
       </BrutalCard>

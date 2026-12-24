@@ -11,10 +11,14 @@ export interface ScenePreview extends HomeScene {
   placeKey: string;
 }
 
-/** Reports the picked hour's scene once the chart settles, or null back on the opening hour. */
+/**
+ * Reports the picked hour's scene once the chart settles, or null back on the
+ * opening hour. A tapped hour is known from the start, so it skips the wait.
+ */
 export function useScenePreviewReport(
   scene: { sky: Sky | null; parked: boolean; dark: boolean } | null,
   placeKey: string,
+  tapped: boolean,
   onScenePreview: (preview: ScenePreview | null) => void,
 ) {
   const kind = scene?.sky ? sceneKind(scene.sky, scene.dark) : null;
@@ -24,10 +28,10 @@ export function useScenePreviewReport(
       () => {
         onScenePreview(kind && { placeKey, scene: kind, parked });
       },
-      kind ? SCENE_SETTLE_MS : 0,
+      kind && !tapped ? SCENE_SETTLE_MS : 0,
     );
     return () => {
       clearTimeout(timer);
     };
-  }, [placeKey, kind, parked, onScenePreview]);
+  }, [placeKey, kind, parked, tapped, onScenePreview]);
 }
