@@ -314,8 +314,8 @@ interface Patch {
 const WHOLE: Patch = { left: 0, top: 0, right: RISO_VIEW_W, bottom: RISO_VIEW_H };
 // One drawing holds the cat and the near sky. While the scene arrives it's cut in two
 // where nothing crosses: the sun or the cloud, and the rest, which overlaps itself by a
-// point so no seam shows. The umbrella and the lightning reach into their cloud, so
-// those two stay whole.
+// point so no seam shows. The umbrella, the lightning and the snowy cat's beanie
+// reach into their cloud, so those stay whole.
 interface Cut {
   sky: readonly Patch[];
   cat: readonly [Patch, ...Patch[]];
@@ -345,7 +345,7 @@ const FAIR_CUT: Cut = {
 function cutFor(kind: SceneKind): Cut {
   if (isFair(kind)) return FAIR_CUT;
   if (isHot(kind)) return HEAT_CUT;
-  return /(?:rain|storm)$/.test(kind) ? UNCUT : GREY_CUT;
+  return /(?:rain|storm|snow)$/.test(kind) ? UNCUT : GREY_CUT;
 }
 
 function RiderPatch({

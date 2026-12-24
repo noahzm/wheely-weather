@@ -3,6 +3,7 @@
 // Every sheet is drawn twice: by day, and again as night-* with the moon out,
 // the sky's own art in moonlit inks and the bike's lights on.
 import sharp from 'sharp';
+import { beanie } from './riso-beanie.mjs';
 import { bicycle, parkedBike } from './riso-bike.mjs';
 import { breath, drip, shiver } from './riso-chill.mjs';
 import { lamps, moon, moonlit, rimDefs, rimmed, stars } from './riso-night.mjs';
@@ -152,7 +153,7 @@ function riding(scene) {
 function head(scene, x, y, tilt, scale = 1) {
   return group(
     `translate(${x} ${y}) rotate(${tilt}) scale(${scale}) translate(-166 -39)`,
-    face(scene),
+    face(scene) + (scene.hat ?? ''),
   );
 }
 function paw(x, y) {
@@ -443,7 +444,10 @@ function winter(scene) {
       `rotate(${-reach} 181 151)`,
       pen('M146 158Q123 98 173 105Q199 111 207 154Z', yellow) +
         pen('M143 106Q186 127 217 103L208 119L216 124Q158 132 143 119Z', pink) +
-        group('translate(330 0) scale(-1 1)', head(scene, 169, 79, 8, 0.9)),
+        group(
+          'translate(330 0) scale(-1 1)',
+          head({ ...scene, hat: beanie(tick) }, 169, 79, 8, 0.9),
+        ),
     ) +
     pen(`M163 132Q152 151 ${125 - reach} 130L${117 - reach} ${115 - reach * 0.5}`, 'none', 11) +
     paw(117 - reach, 115 - reach * 0.5) +
