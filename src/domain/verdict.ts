@@ -245,6 +245,18 @@ export function getRideVerdict(
   };
 }
 
+/**
+ * Whether a verdict's scene is after dark: it shows the rated window's sky, or the
+ * one outside now while waiting.
+ */
+export function isVerdictDark(
+  { when, window }: RideVerdict,
+  weather: Pick<Weather, 'hourly' | 'daylight'>,
+): boolean {
+  const hour = when === 'wait' || !window ? weather.hourly[0]?.hour : window.startHour;
+  return isDarkHour(hour, weather.daylight);
+}
+
 /** The home card's sentence, in the pieces it's lettered in. */
 export interface VerdictDetail {
   /** What's wrong outside, while waiting: "Right now: rain expected (95%)." */

@@ -31,6 +31,7 @@ export {
   getNextGoodRide,
   getRideVerdict,
   getRideVerdictLabel,
+  isVerdictDark,
   getVerdictDetail,
   type RideVerdict,
   type VerdictDetail,

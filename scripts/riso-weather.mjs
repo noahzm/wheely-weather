@@ -86,3 +86,24 @@ export function sun({ kind, tick, spin }) {
     pen('M-10 9Q-3 19 11 8', 'none', 2.6)
   );
 }
+
+// What lies on the ground: puddles, drifts of snow or cracks in the heat.
+export function horizon({ cold, kind, tick }) {
+  const ripple = group(
+    `translate(${(tick % 5) * 2} 0)`,
+    pen(
+      'M20 177Q37 173 55 177Q37 182 20 177M252 188q10 -4 24 0q-13 4 -24 0M73 186q10 -3 27 0q-11 4 -27 0',
+      'none',
+      1.8,
+      blue,
+    ),
+  );
+  if (kind === 'heat') return pen('M15 189h39M121 190h16M273 189h16', 'none', 3);
+  if (kind === 'rain' || kind === 'storm' || kind === 'drizzle') return ripple;
+  if (cold)
+    return pen(
+      'M4 194Q19 175 44 187Q56 178 74 192M244 194Q268 174 297 187Q314 168 337 186Q366 175 380 194',
+      cream,
+    );
+  return '';
+}
