@@ -28,9 +28,18 @@ const jerseys = [
   'M54 87C55 65 85 47 109 50L151 78L117 111Q97 105 90 114C70 118 47 109 54 87Z',
 ];
 
-function face({ pass, tick, kind, startled, sitOut, blinks = [14], glances = [11, 12, 13] }) {
+function face({
+  pass,
+  tick,
+  kind,
+  startled,
+  sitOut,
+  blinks = [14],
+  glances = [11, 12, 13],
+  skyward = [],
+}) {
   const glance = glances.includes(tick) ? -4 : 0;
-  const lift = startled ? -8 : 0;
+  const lift = startled || skyward.includes(tick) ? -8 : 0;
   const pupil = startled ? 7 : 5.6;
   let eyes = blinks.includes(tick)
     ? pen('M170 42L184 42M189 41L201 39', 'none', 2.5, cream)
@@ -190,16 +199,16 @@ function shoe(x, y, tilt = 0) {
 // When each parked cat blinks or looks away, clear of the drawings it rests on.
 // The heat has its own drowsy lids, and the storm keeps it glancing about.
 const eyes = {
-  sitOut: { blinks: [9], glances: [] },
+  sitOut: { blinks: [5, 6], glances: [], skyward: [1, 2, 3, 4] },
   rain: { blinks: [3, 4, 5], glances: [] },
   drizzle: { blinks: [9], glances: [] },
   storm: { blinks: [7] },
   snow: { blinks: [0], glances: [] },
 };
-function parkedBike(cold, jolt = 0) {
+function parkedBike(cold) {
   const cap = cold ? pen('M62 99Q77 90 95 99M165 98Q176 88 190 93', 'none', 7, cream) : '';
   return group(
-    `rotate(${jolt} 303 189) translate(187 47) scale(.8)`,
+    'translate(187 47) scale(.8)',
     bicycle(0, 45) + pen('M64 103H92M78 104V115M112 151L124 163H130', 'none', 5) + cap,
   );
 }
@@ -276,38 +285,41 @@ function raincoat(scene) {
 }
 
 // Dry but not worth riding (bitter wind, deep cold, foul air): paws on hips
-// beside the parked bike, scarf out in the wind. It winds up, kicks the tire,
-// and shakes its head at the lot.
-const kicks = [0, -14, -20, 13, 13, 6, 0];
-const jolts = [0, 0, 0, 5, 2, 3, 1];
+// beside the parked bike, scarf out in the wind and feet planted. It looks up at
+// the sky, sags with a sigh, and shakes its head.
+const tilts = [0, 6, 12, 13, 12, 3, 0];
+const sighs = [0, -2, -3, -3, -3, 3, 5, 5, 4, 2];
 function sittingOut(scene) {
   const { tick, kind } = scene;
-  const kick = kicks[tick] ?? 0;
-  const lean = kick < 0 ? 5 : -kick * 0.4;
-  const shake = [0, 0, 0, 0, 0, 0, -6, 6, -5][tick] ?? 0;
-  const lift = kick === 0 ? 0 : 10;
+  const up = tilts[tick] ?? 0;
+  const sag = sighs[tick] ?? 0;
+  const shake = [0, 0, 0, 0, 0, 0, -5, 0, 5, 0][tick] ?? 0;
   const curl = [0, 2, 6, 9, 10, 8, 4, 0, -3, -2][tick % 10];
   const wave = [-5, 1, 7, 8, 3, -3, -7, -6, -1, -4][tick % 10];
   const coat = kind === 'partly' ? pink : yellow;
   const scarf = kind === 'partly' ? yellow : pink;
   return (
     pen(`M154 149Q116 ${166 + curl} 115 140Q117 ${126 - curl} ${124 + curl} 133`, 'none', 10) +
-    pen(`M157 145L155 182M179 145L${185 + kick} ${184 - lift}`, 'none', 13) +
+    pen('M157 145L155 182M179 145L185 184', 'none', 13) +
     shoe(155, 189) +
-    shoe(185 + kick, 189 - lift, -kick * 1.2) +
+    shoe(185, 189) +
+    // The shoulders rise and sink; the hem stays put.
+    pen(`M140 158Q142 ${87 + sag} 184 ${106 + sag}L196 158Z`, coat) +
     group(
-      `rotate(${lean} 160 158)`,
-      pen('M140 158Q142 87 184 106L196 158Z', coat) +
-        pen(
-          `M178 101C202 ${92 + wave} 218 ${118 - wave} 250 ${98 + wave}L243 ${106 + wave}L254 ${113 + wave}C222 ${131 - wave} 206 ${112 + wave} 180 118Z`,
-          scarf,
-        ) +
-        pen('M141 105Q176 134 192 112L182 101Z', scarf) +
-        pen('M153 116Q121 128 146 145M186 118Q216 130 192 146', 'none', 10) +
-        paw(149, 146) +
-        paw(189, 147) +
-        head(scene, 172 + shake * 0.6, 80, 4 + shake, 0.94),
-    )
+      `translate(0 ${sag})`,
+      pen(
+        `M178 101C202 ${92 + wave} 218 ${118 - wave} 250 ${98 + wave}L243 ${106 + wave}L254 ${113 + wave}C222 ${131 - wave} 206 ${112 + wave} 180 118Z`,
+        scarf,
+      ) + pen('M141 105Q176 134 192 112L182 101Z', scarf),
+    ) +
+    pen(
+      `M153 ${116 + sag}Q${121 - sag} ${128 + sag} 146 145M186 ${118 + sag}Q${216 + sag} ${130 + sag} 192 146`,
+      'none',
+      10,
+    ) +
+    paw(149, 146) +
+    paw(189, 147) +
+    head(scene, 172 + shake * 0.8 - up * 0.3, 80 + sag, 4 + shake - up, 0.94)
   );
 }
 
@@ -458,8 +470,7 @@ function parked(scene) {
       pose = sittingOut(scene);
     }
   }
-  const kicked = scene.sitOut ? jolts[scene.tick] : 0;
-  return parkedBike(scene.cold, kicked) + pose;
+  return parkedBike(scene.cold) + pose;
 }
 const cloudShape =
   'M-55 15C-76 13 -68 -9 -52 -8Q-53 -30 -30 -25C-23 -49 14 -46 18 -26C36 -38 54 -22 50 -9C73 -16 77 16 56 16Q38 24 19 17Q8 26 -12 18Q-25 24 -38 16Z';
