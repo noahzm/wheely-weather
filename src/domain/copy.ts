@@ -4,6 +4,7 @@
  */
 
 import { formatTemperature, formatWindSpeed, type TempUnit } from '../utils/temperature';
+import { formatPercent, normalizePercent } from '../utils/percent';
 import { fullHourLabel } from '../utils/timeFormat';
 import type { KitReason, KitTiming, KitZone } from './kit-plan';
 
@@ -29,9 +30,10 @@ const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
     'Free miles',
     'Call in sick',
     'Take the long way',
-    'Supple conditions',
+    'No notes',
     'Skip the meeting',
     'Go the pretty way',
+    'Bring a sandwich',
   ],
   maybe: [
     'Character building',
@@ -42,7 +44,6 @@ const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
     'Could be a story',
     'It’s fine, kinda',
     'Definitely optional',
-    'Bring a sandwich',
   ],
   // Only committed labels here: hedged phrasing ("Probably shouldn't") reads
   // wrong next to the definitive "Sit this one out" message body.
@@ -52,11 +53,14 @@ const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
     'Trainer weather',
     'Hard pass',
     'Wax your chain',
-    'Admire your lugs',
+    'Pet the cat',
     'The sky has a flat',
     'The bike can wait',
   ],
 };
+
+/** Headlines that only make sense on a workday, left out when the rated day is a weekend. */
+const WEEKDAY_LABELS: ReadonlySet<string> = new Set(['Skip the meeting']);
 
 /**
  * Headlines for the wait state: bad right now, but a rideable window later
@@ -83,12 +87,15 @@ const WAIT_LABELS: Record<Exclude<RideStatus, 'no'>, readonly ((time: string) =>
  * day so different locations show different labels. Held for the whole day: an
  * hourly rotation changed the headline with no change in conditions, and left
  * the home screen widget (which keeps the label it was written with) out of
- * step with the app after the hour rolled over.
+ * step with the app after the hour rolled over. `daysAhead` is how far off the
+ * rated day is (1 when the verdict is for tomorrow), so a workday joke can skip
+ * the weekend.
  */
 export function getVerdictLabel(
   status: RideStatus,
   location = '',
   waitFrom: string | null = null,
+  daysAhead = 0,
 ): string {
   const now = new Date();
   const day = Math.floor((now.getTime() - new Date(now.getFullYear(), 0, 1).getTime()) / 864e5);
@@ -97,7 +104,9 @@ export function getVerdictLabel(
     const waitPool = WAIT_LABELS[status];
     return waitPool[seededHash(seed) % waitPool.length]?.(waitFrom) ?? '';
   }
-  const pool = VERDICT_LABELS[status];
+  const weekday = (now.getDay() + daysAhead) % 7;
+  const isWeekend = weekday === 0 || weekday === 6;
+  const pool = VERDICT_LABELS[status].filter((label) => !isWeekend || !WEEKDAY_LABELS.has(label));
   return pool[seededHash(seed) % pool.length] ?? '';
 }
 
@@ -155,6 +164,11 @@ export const issuePhraseTier = (rating: Condition): IssueTier | null =>
 const windLabel = (speed: number | string): string =>
   typeof speed === 'number' ? `${speed} mph` : speed;
 
+// The National Weather Service calls 30–50% a "chance" and 60–70% "likely"; the
+// marginal rain band (40–65%) straddles the two.
+const LIKELY_CHANCE = 60;
+const isLikely = (chance: number): boolean => normalizePercent(chance) >= LIKELY_CHANCE;
+
 /**
  * Shared per-metric severity phrasing. Both the verdict hero's issue chips and
  * the hourly chart's reason drawer build from this table so the same metric is
@@ -182,27 +196,37 @@ export const ISSUE_PHRASES = {
       fair: `Gusty (${label})`,
     }[tier];
   },
-  RAIN: (pct: string, tier: IssueTier): string =>
-    ({
+  RAIN: (chance: number, tier: IssueTier): string => {
+    const pct = formatPercent(chance);
+    return {
       bad: `Rain expected (${pct})`,
       poor: `Rain very likely (${pct})`,
-      marginal: `Rain likely (${pct})`,
+      marginal: isLikely(chance) ? `Rain likely (${pct})` : `Chance of rain (${pct})`,
       fair: `Rain possible (${pct})`,
-    })[tier],
+    }[tier];
+  },
   // Used when the expected amount, not the chance, set the rating: a 70%
   // chance of a trace amount reads as sprinkles, not "Rain likely".
-  LIGHT_RAIN: (pct: string, tier: IssueTier): string =>
-    tier === 'fair' ? `Sprinkles possible (${pct})` : `Light rain likely (${pct})`,
+  LIGHT_RAIN: (chance: number, tier: IssueTier): string => {
+    const pct = formatPercent(chance);
+    if (tier === 'fair') return `Sprinkles possible (${pct})`;
+    return isLikely(chance) ? `Light rain likely (${pct})` : `Chance of light rain (${pct})`;
+  },
   // RAIN and LIGHT_RAIN for precipitation that falls as snow (isSnowy).
-  SNOW: (pct: string, tier: IssueTier): string =>
-    ({
+  SNOW: (chance: number, tier: IssueTier): string => {
+    const pct = formatPercent(chance);
+    return {
       bad: `Snow expected (${pct})`,
       poor: `Snow very likely (${pct})`,
-      marginal: `Snow likely (${pct})`,
+      marginal: isLikely(chance) ? `Snow likely (${pct})` : `Chance of snow (${pct})`,
       fair: `Snow possible (${pct})`,
-    })[tier],
-  LIGHT_SNOW: (pct: string, tier: IssueTier): string =>
-    tier === 'fair' ? `Flurries possible (${pct})` : `Light snow likely (${pct})`,
+    }[tier];
+  },
+  LIGHT_SNOW: (chance: number, tier: IssueTier): string => {
+    const pct = formatPercent(chance);
+    if (tier === 'fair') return `Flurries possible (${pct})`;
+    return isLikely(chance) ? `Light snow likely (${pct})` : `Chance of light snow (${pct})`;
+  },
   HEAT: (tempLabel: string, tier: IssueTier): string =>
     ({
       bad: `Dangerous heat (${tempLabel})`,
@@ -371,7 +395,7 @@ export const GEAR_TIPS = {
       items: [{ icon: 'Jacket', label: 'Quick-dry layer' }],
     },
     WET_ROADS: {
-      items: [{ icon: 'Jacket', label: 'Fenders or splash jacket' }],
+      items: [{ icon: 'Jacket', label: 'Splash jacket' }],
     },
     WINDY: {
       items: [{ icon: 'Jacket', label: 'Windbreaker', outer: true }],
@@ -460,8 +484,8 @@ export const GEAR_TIPS = {
     },
     WET_ROADS: {
       items: [
-        { icon: 'ShoeCovers', label: 'Shoe covers or fenders' },
-        { icon: 'CyclingJacket', label: 'Wet road shell' },
+        { icon: 'ShoeCovers', label: 'Shoe covers' },
+        { icon: 'CyclingJacket', label: 'Rain shell' },
       ],
     },
     WINDY: {
@@ -514,7 +538,7 @@ export const ALERT_MESSAGES = {
   HEAT_EXTREME: (indexLabel: string) =>
     `Heat index ${indexLabel}. Heat exhaustion likely and heat stroke possible. Don’t ride until it cools.`,
   HEAT_WARNING: (indexLabel: string) =>
-    `Heat index ${indexLabel}. Heat exhaustion possible on a hard ride. Ride early, or ride indoors.`,
+    `Heat index ${indexLabel}. Heat exhaustion possible on a hard ride. Wait for it to cool, or ride indoors.`,
 };
 
 /** Capitalizes the first character of a string, preserving the remainder. */
@@ -561,7 +585,7 @@ export const RIDE_LENGTH_MESSAGES = {
   FOOTER: (nightRiding = false) =>
     nightRiding
       ? 'Includes hours before sunrise and after sunset in each day’s recommended ride window and kit guide. Bring front and rear lights after dark.'
-      : 'Sizes each day’s recommended ride window and kit guide. All day uses every daylight hour, for tours and bikepacking. Turn on night riding to include hours after dark.',
+      : 'Sets how long each day’s ride window is, and the hours your kit covers. All day uses every daylight hour, for tours and bikepacking. Turn on night riding to include hours after dark.',
   /** The kit card's link to the setting: "3-hour ride", "All-day ride". */
   CHIP: (hours: number | 'allDay') => (hours === 'allDay' ? 'All-day ride' : `${hours}-hour ride`),
 };

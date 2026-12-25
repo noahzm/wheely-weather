@@ -121,7 +121,6 @@ describe('getBestDayInfo', () => {
   it.each([
     ['Dry roads, zero excuses', { rainChance: 5, windSpeed: 6 }],
     ['Cool and clear', { rainChance: 15, windSpeed: 9, high: 45 }],
-    ['Tan line weather', { rainChance: 15, windSpeed: 9, high: 85 }],
     ['Calm enough to hear your freehub', { rainChance: 15, windSpeed: 9, high: 70 }],
     ['Comfortable and dry', { rainChance: 15, windSpeed: 11, high: 70 }],
     ['Solid riding weather', { rainChance: 25, windSpeed: 12, high: 70 }],
@@ -176,11 +175,12 @@ describe('getDayConditionReason', () => {
     ['Tough riding', { condition: 'poor' }],
     // marginal
     ['Windy (16 mph)', { condition: 'marginal', windSpeed: 16 }],
-    ['Rain likely (45%)', { condition: 'marginal', rainChance: 45 }],
+    ['Chance of rain (45%)', { condition: 'marginal', rainChance: 45 }],
+    ['Rain likely (60%)', { condition: 'marginal', rainChance: 60 }],
     ['Hot (86°)', { condition: 'marginal', high: 86 }],
     ['Muggy (dew 69°)', { condition: 'marginal', dewpoint: 69 }],
     // 32–39°F is the table's marginal cold band; 40+ is only fair.
-    ['Cool start', { condition: 'marginal', low: 35 }],
+    ['Chilly (35°)', { condition: 'marginal', low: 35 }],
     ['Chilly (38°)', { condition: 'marginal', low: 35, high: 38 }],
     ['Nice out, kinda', { condition: 'marginal', low: 40 }],
     ['Nice out, kinda', { condition: 'marginal' }],
@@ -192,9 +192,12 @@ describe('getDayConditionReason', () => {
     ['Foggy', { condition: 'fair', weatherCode: 45 }],
     ['Drizzle', { condition: 'fair', weatherCode: 51 }],
     ['Light rain', { condition: 'fair', weatherCode: 61 }],
-    ['Cool but clear', { condition: 'fair', high: 45 }],
-    ['Cool but clear', { condition: 'fair', low: 45, high: 65 }],
-    ['Warm but workable', { condition: 'fair', high: 88 }],
+    ['On the cool side', { condition: 'fair', high: 45 }],
+    ['On the cool side', { condition: 'fair', low: 45, high: 65 }],
+    ['Tan line weather', { condition: 'fair', high: 80, weatherCode: 0, uvMax: 6 }],
+    // Overcast, or too late in the day to tan.
+    ['Warm', { condition: 'fair', high: 80, weatherCode: 3, uvMax: 6 }],
+    ['Warm', { condition: 'fair', high: 80, weatherCode: 0, uvMax: 1 }],
     ['Humid', { condition: 'fair', dewpoint: 62 }],
     ['Moderate air quality', { condition: 'fair', aqi: 70 }],
     ['Fair window', { condition: 'fair' }],
@@ -294,7 +297,7 @@ describe('getHourConditionReasons', () => {
     const reasons = getHourConditionReasons(
       hour({ condition: 'bad', temperature: 25, rainChance: 50 }),
     );
-    expect(reasons).toContain('Snow likely (50%)');
+    expect(reasons).toContain('Chance of snow (50%)');
   });
 
   it('rates a snow reason at the tier its code rates', () => {

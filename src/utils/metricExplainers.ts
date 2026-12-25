@@ -55,7 +55,7 @@ const EXPLAINERS: Record<string, (context: ExplainerContext) => MetricExplainer>
     return {
       title: 'Air Quality Index',
       summary: 'US EPA index for fine particles and ozone.',
-      tip: `Hard riding raises your breathing rate up to 10×. AQI 0–${FAIR} is ideal; ${FAIR + 1}–${MARGINAL} is fine for most riders; above ${MARGINAL}, ease off or ride indoors.`,
+      tip: `You breathe in far more air when you ride hard. AQI 0–${FAIR} is ideal; ${FAIR + 1}–${MARGINAL} is fine for most riders; above ${MARGINAL}, ease off or ride indoors.`,
     };
   },
   Dewpoint: ({ thresholds, unit }) => {
