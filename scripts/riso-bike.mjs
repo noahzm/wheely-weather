@@ -46,10 +46,10 @@ export function bicycle(angle, crankAngle) {
   );
 }
 
-export function parkedBike(cold, jolt = 0) {
+export function parkedBike(cold, jolt = 0, extras = '') {
   const cap = cold ? pen('M62 99Q77 90 95 99M165 98Q176 88 190 93', 'none', 7, cream) : '';
   return group(
     `rotate(${jolt} 303 189) translate(187 47) scale(.8)`,
-    bicycle(0, 45) + pen('M64 103H92M78 104V115M112 151L124 163H130', 'none', 5) + cap,
+    bicycle(0, 45) + pen('M64 103H92M78 104V115M112 151L124 163H130', 'none', 5) + extras + cap,
   );
 }

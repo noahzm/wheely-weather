@@ -59,6 +59,7 @@ import {
   type HomeSectionsData,
   type HomeState,
 } from '@/hooks/use-home-state';
+import { useHoliday } from '@/hooks/use-holiday';
 import { useLargeTitleScrollToTop } from '@/hooks/use-large-title-scroll-to-top';
 import { usePullSpinner } from '@/hooks/use-pull-spinner';
 import { useScenePreviewReport, type ScenePreview } from '@/hooks/use-scene-preview';
@@ -555,6 +556,7 @@ function HomeContent({
   bottomNavInset?: number;
 }>) {
   const c = useWheelyColors();
+  const holiday = useHoliday(Boolean(forecast.snapshot?.mockScenario));
   const { spinning, onPull } = usePullSpinner(forecast.refreshing, forecast.refresh);
   const scrollRef = useRef<ScrollViewInstance>(null);
   // A repeat Weather tab tap scrolls past the collapsed title's edge to reopen it.
@@ -622,6 +624,7 @@ function HomeContent({
             <HomeBackdrop
               kind={scene}
               parked={parked}
+              holiday={holiday}
               upcoming={
                 sections ? getShortcutScenes(sections.weather, sections.derived) : NO_SCENES
               }
