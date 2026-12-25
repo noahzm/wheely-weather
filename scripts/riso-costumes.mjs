@@ -55,7 +55,6 @@ const bow =
 export const newyear = ({ wave = 0, curl = 0, pose }) => ({
   scarf: cream,
   tail: lowTail(curl),
-  standTail: standTail(curl),
   // A powder-blue tuxedo with a ruffled shirt.
   coat: blue,
   sleeve: blue,
@@ -98,8 +97,7 @@ const rose =
 const heart = (x, y, k = 1, fill = cream) =>
   at(x, y, pen('M0 9C-16 -1 -9 -12 0 -5C9 -12 16 -1 0 9Z', fill, 2), k);
 const kerchief = pen('M121 46Q108 58 118 66Q138 82 158 80L166 67Z', red);
-export const valentine = ({ curl = 0, pose }) => ({
-  standTail: standTail(curl),
+export const valentine = ({ pose }) => ({
   scarf: red,
   scarfArt: heart(163, 122, 0.8) + heart(188, 121, 0.8),
   coat: pink,
@@ -140,8 +138,7 @@ const pennant = (x, y, dir, wave) =>
   ) +
   pen(`M50 146L${x} ${y}`, 'none', 6.5) +
   pen(`M50 146L${x} ${y}`, 'none', 2.6, cream);
-export const bike = ({ tick = 0, wave = 0, curl = 0, pose, parked = pose !== 'riding' }) => ({
-  standTail: standTail(curl),
+export const bike = ({ tick = 0, wave = 0, pose, parked = pose !== 'riding' }) => ({
   coat: green,
   hat: cap,
   scarf: yellow,
@@ -165,13 +162,6 @@ const crown =
 const flecks = (pts) => pen(pts.map(([x, y]) => `M${x} ${y}l1 4`).join(''), 'none', 3.2);
 // Tails. Black on black runs together, so a tail always has sky between it and an arm,
 // and leaves from his rump rather than from behind a prop.
-// Standing, for every costume: low behind the legs, then up in a hook clear of the elbow.
-const standTail = (curl) =>
-  pen(
-    `M152 150C130 ${178 + curl * 0.2} 97 ${180 - curl * 0.2} 94 ${161 - curl * 0.4}Q${92 - curl * 0.2} ${147 - curl * 0.5} ${105 + curl * 0.3} ${146 - curl * 0.4}`,
-    'none',
-    10,
-  );
 // Riding under something that flies out behind: the same hook, below it.
 const lowTail = (curl) =>
   pen(
@@ -189,7 +179,6 @@ export const cat = ({ wave: w = 0, curl = 0, pose }) => ({
     [182, 118],
     [197, 114],
   ]),
-  standTail: standTail(curl),
   coat: yellow,
   sleeve: yellow,
   hat: crown,
@@ -280,7 +269,6 @@ const pumpkin = (lit) =>
     lit ? 1.4 : 0.6,
   );
 export const halloween = ({ wave: w = 0, curl = 0, pose, parked = pose !== 'riding', night }) => ({
-  standTail: standTail(curl),
   coat: orange,
   sleeve: orange,
   scarf: violet,
@@ -378,7 +366,6 @@ const bulbs = [
   [187, 130, blue],
 ];
 export const christmas = ({ tick = 0, curl = 0, pose, parked = pose !== 'riding' }) => ({
-  standTail: standTail(curl),
   scarf: green,
   coat: red,
   sleeve: red,
