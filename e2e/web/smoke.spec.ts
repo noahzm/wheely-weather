@@ -335,6 +335,19 @@ test('dry heat and heavy rain keep distinct verdict landscapes', async ({ page }
   );
 });
 
+test('the cat dresses up on a holiday, and only then', async ({ page }) => {
+  const sheet = page.getByTestId('riso-rider').locator('img');
+  await page.clock.install({ time: new Date('2027-01-01T11:00:00') });
+  await page.goto('/?mock=heat');
+  await expect(sheet).toHaveAttribute('src', /riso\/newyear\/heat/);
+  await page.clock.setSystemTime(new Date('2027-01-02T11:00:00'));
+  await page.goto('/?mock=heat');
+  await expect(sheet).toHaveAttribute('src', /riso\/heat/);
+  // A link can try the costume early.
+  await page.goto('/?mock=heat&holiday=newyear');
+  await expect(sheet).toHaveAttribute('src', /riso\/newyear\/heat/);
+});
+
 test('unknown routes render the custom not-found screen and recover cleanly without CSP errors', async ({
   page,
 }) => {
