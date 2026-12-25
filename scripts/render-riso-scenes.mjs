@@ -290,7 +290,13 @@ function sittingOut(scene) {
   const coat = kind === 'partly' ? pink : yellow;
   const scarf = kind === 'partly' ? yellow : pink;
   return (
-    pen(`M154 149Q116 ${166 + curl} 115 140Q117 ${126 - curl} ${124 + curl} 133`, 'none', 10) +
+    // Out low behind the legs, then up in a hook. Keep sky between it and the arm: both
+    // are black, so if they touch they read as one ring.
+    pen(
+      `M152 150C130 ${178 + curl * 0.2} 97 ${180 - curl * 0.2} 94 ${161 - curl * 0.4}Q${92 - curl * 0.2} ${147 - curl * 0.5} ${105 + curl * 0.3} ${146 - curl * 0.4}`,
+      'none',
+      10,
+    ) +
     pen(`M157 145L155 182M179 145L${185 + kick} ${184 - lift}`, 'none', 13) +
     shoe(155, 189) +
     shoe(185 + kick, 189 - lift, -kick * 1.2) +
