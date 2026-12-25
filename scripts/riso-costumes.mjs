@@ -150,7 +150,7 @@ export const bike = ({ tick = 0, wave = 0, pose, parked = pose !== 'riding' }) =
   snow:
     pen('M128 130L214 126V141L128 145Z', cream) + pen('M128 137.500L214 133.500', 'none', 5, pink),
   bike:
-    (parked ? pennant(46, 56, 1, 0) : pennant(32, 34, -1, wave)) +
+    (parked ? pennant(46, 56, 1, 0) : pennant(36, 34, -1, wave)) +
     beads(50, parked ? 0 : tick * 27) +
     beads(195, parked ? 0 : tick * 27),
 });
@@ -275,7 +275,7 @@ export const halloween = ({ wave: w = 0, curl = 0, pose, parked = pose !== 'ridi
   hat: witch,
   lamps: false,
   tail: pen(
-    `M60 97C34 106 -7 ${108 + curl * 0.3} -10 ${88 + curl * 0.6}C-11 ${76 + curl * 0.7} -5 ${71 + curl * 0.6} 4 ${73 + curl * 0.6}`,
+    `M60 97C34 106 2 ${108 + curl * 0.3} -1 ${88 + curl * 0.6}C-2 ${76 + curl * 0.7} 4 ${71 + curl * 0.6} 13 ${73 + curl * 0.6}`,
     'none',
     10,
   ),
@@ -320,7 +320,7 @@ export const halloween = ({ wave: w = 0, curl = 0, pose, parked = pose !== 'ridi
     ) +
     (parked ? '' : pen('M62 109h7v13h-7Z', red, 2)) +
     pen('M190 98L208 92', 'none', 3) +
-    (night ? pen('M237 93L245 90M239 101H247M236 109L244 112', 'none', 3.4, glow) : '') +
+    (night && !parked ? pen('M237 93L245 90M239 101H247M236 109L244 112', 'none', 3.4, glow) : '') +
     at(216, 101, pumpkin(night), 0.95),
 });
 
