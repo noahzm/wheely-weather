@@ -319,7 +319,8 @@ export function getNextGoodRide(
 export function getRideVerdictLabel(verdict: RideVerdict, location = ''): string {
   const waitFrom =
     verdict.when === 'wait' && verdict.window ? fullHourLabel(verdict.window.startHour) : null;
-  return getVerdictLabel(verdict.status, location, waitFrom);
+  const daysAhead = verdict.when === 'tomorrow' ? 1 : 0;
+  return getVerdictLabel(verdict.status, location, waitFrom, daysAhead);
 }
 
 /**

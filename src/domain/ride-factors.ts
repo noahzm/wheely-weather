@@ -175,11 +175,10 @@ export const rainPhrase = (
   thresholds: Thresholds = THRESHOLDS,
   snowy = false,
 ): string => {
-  const pct = formatPercent(chance);
   if (isRainAmountCapped(chance, amountMm, thresholds)) {
-    return snowy ? ISSUE_PHRASES.LIGHT_SNOW(pct, tier) : ISSUE_PHRASES.LIGHT_RAIN(pct, tier);
+    return snowy ? ISSUE_PHRASES.LIGHT_SNOW(chance, tier) : ISSUE_PHRASES.LIGHT_RAIN(chance, tier);
   }
-  return snowy ? ISSUE_PHRASES.SNOW(pct, tier) : ISSUE_PHRASES.RAIN(pct, tier);
+  return snowy ? ISSUE_PHRASES.SNOW(chance, tier) : ISSUE_PHRASES.RAIN(chance, tier);
 };
 
 export const getMessage = (
