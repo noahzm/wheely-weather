@@ -134,7 +134,7 @@ export const UV_GEAR = {
 export const WET_ROADS_THRESHOLD = {
   RECENT_RAIN_CHANCE: 30,
   // Only rain this many hours before the ride counts: roads dry, and without a
-  // limit last night's shower put fenders in the kit for tomorrow afternoon.
+  // limit last night's shower put a splash jacket in the kit for tomorrow afternoon.
   RECENT_HOURS: 6,
 };
 

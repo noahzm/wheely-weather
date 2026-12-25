@@ -31,6 +31,7 @@ import {
   type SceneKind,
   type SceneLayer,
 } from '@/utils/homeScene';
+import type { Holiday } from '@/utils/holidays';
 
 import { useHomeEntrance } from './home-entrance';
 import { RisoSceneArt } from './riso-scene-art';
@@ -213,6 +214,7 @@ function SceneWipe({
 export function HomeBackdrop({
   kind,
   parked = false,
+  holiday = null,
   upcoming = [],
   offset = 0,
   skyWidth = 0,
@@ -223,6 +225,8 @@ export function HomeBackdrop({
   kind: SceneKind;
   /** Not a time to ride, so the cat stays off the bike whatever the sky. */
   parked?: boolean;
+  /** Dresses the cat for the day. */
+  holiday?: Holiday | null;
   /** Scenes one tap away, to load before they're needed. */
   upcoming?: readonly HomeScene[];
   offset?: number;
@@ -300,6 +304,7 @@ export function HomeBackdrop({
                 <RisoSceneArt
                   kind={scene.scene}
                   parked={scene.parked}
+                  holiday={holiday}
                   paused={key !== targetKey || offscreen || reduceMotion}
                   staged={!keptKeys.has(key)}
                   entering={entrance && !reduceMotion && depth === 0}

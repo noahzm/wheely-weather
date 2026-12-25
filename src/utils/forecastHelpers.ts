@@ -1,4 +1,4 @@
-import { THRESHOLDS, type Thresholds } from '../domain/constants';
+import { THRESHOLDS, UV_GEAR, type Thresholds } from '../domain/constants';
 import { ISSUE_PHRASES, issuePhraseTier, STATUS_MESSAGES, type IssueTier } from '../domain/copy';
 import { rainPhrase } from '../domain/ride-factors';
 import { heatIndex } from '../domain/heat-index';
@@ -21,6 +21,7 @@ import type { Condition, DailyWeather, HourlyWeather } from '@/types/weather';
 import type { TempUnit } from './temperature';
 
 const DAY_NAMES_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const CLEAR_CODES = new Set([0, 1]);
 const STORM_CODES = new Set([95, 96, 99]);
 // Freezing fog and freezing drizzle or rain: ice on the road, rated bad.
 const ICE_CODES = new Set([48, 56, 57, 66, 67]);
@@ -79,11 +80,9 @@ function bestDayRationale(
   const wind = day.windSpeed;
   const gust = day.windGust ?? wind;
   const high = day.rideWindow?.tempHigh ?? day.high;
-  const warmThreshold = 80 + (thresholds.TEMPERATURE.FAIR_MAX - THRESHOLDS.TEMPERATURE.FAIR_MAX);
   if (rain <= 10 && wind <= 8 && gust <= 15) return 'Dry roads, zero excuses';
   if (gust > 15) return 'Mostly calm with manageable gusts';
   if (high < thresholds.TEMPERATURE.FAIR_MIN && rain <= 20) return 'Cool and clear';
-  if (high > warmThreshold && rain <= 20) return 'Tan line weather';
   if (wind <= 10) return 'Calm enough to hear your freehub';
   if (rain <= 20) return 'Comfortable and dry';
   return 'Solid riding weather';
@@ -144,6 +143,8 @@ interface DayMetrics {
   /** Whether the window's precipitation falls as snow. */
   snowy: boolean;
   heatIndex: number | null;
+  /** Clear skies with enough UV in the window to tan, so not an evening ride. */
+  sunny: boolean;
 }
 
 function dayMetrics(day: DailyWeather): DayMetrics {
@@ -165,6 +166,10 @@ function dayMetrics(day: DailyWeather): DayMetrics {
     snowy: isSnowy(high, day.weatherCode),
     // Older caches lack the window's peak; the rating worked it out the same way.
     heatIndex: day.heatIndexMax ?? heatIndex(high, day.dewpoint),
+    sunny:
+      day.weatherCode != null &&
+      CLEAR_CODES.has(day.weatherCode) &&
+      (day.uvMax ?? 0) >= UV_GEAR.SUNSCREEN,
   };
 }
 
@@ -262,7 +267,7 @@ function dayLowReason(
   return {
     text: highIsMarginalCold
       ? ISSUE_PHRASES.COLD(formatTemperature(temp, tempUnit), 'marginal')
-      : 'Cool start',
+      : ISSUE_PHRASES.COLD(formatTemperature(low, tempUnit), 'marginal'),
     tier: 'marginal',
   };
 }
@@ -409,9 +414,11 @@ function fairDayReason(m: DayMetrics, thresholds: Thresholds = THRESHOLDS): stri
     (m.high != null && m.high < thresholds.TEMPERATURE.FAIR_MIN) ||
     (m.low != null && m.low < thresholds.TEMPERATURE.FAIR_MIN)
   ) {
-    return 'Cool but clear';
+    return 'On the cool side';
   }
-  if (m.high != null && m.high > thresholds.TEMPERATURE.FAIR_MAX) return 'Warm but workable';
+  if (m.high != null && m.high > thresholds.TEMPERATURE.FAIR_MAX) {
+    return m.sunny ? 'Tan line weather' : 'Warm';
+  }
   if (m.dewpoint != null && evaluateCondition(m.dewpoint, 'dewpoint', thresholds) !== 'good') {
     return 'Humid';
   }

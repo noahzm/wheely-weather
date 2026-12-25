@@ -150,8 +150,8 @@ describe('getKitPlan', () => {
     // The muggy wicking top takes the scorching top's slot.
     expect(item(casual, /^Wicking top/)?.reason).toEqual({ kind: 'muggy', dewpoint: 70 });
     expect(item(casual, /^Shorts$/)?.reason).toBeNull();
-    expect(item(casual, /^Fenders or splash jacket/)?.reason).toEqual({ kind: 'wetRoads' });
-    expect(casual.pack.map((entry) => entry.label)).toEqual(['Fenders or splash jacket']);
+    expect(item(casual, /^Splash jacket/)?.reason).toEqual({ kind: 'wetRoads' });
+    expect(casual.pack.map((entry) => entry.label)).toEqual(['Splash jacket']);
     expect(zoneLabels(casual).head).toEqual(['Sunglasses']);
 
     const pro = getKitPlan(hot, 'pro', { startHour: 12, endHour: 15 });
