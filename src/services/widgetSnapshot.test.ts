@@ -105,7 +105,10 @@ describe('buildWidgetSnapshot', () => {
   });
 
   it('is night when the hour in the scene is dark', () => {
+    // The mock's hours count from now, so an evening run would start after dark.
+    vi.useFakeTimers({ now: new Date(2026, 8, 23, 12) });
     const day = buildSnapshot('ride');
+    vi.useRealTimers();
     expect(buildWidgetSnapshot(day, 'fahrenheit')?.night).toBe(false);
     const { weather } = day;
     const [now, ...later] = weather.hourly;

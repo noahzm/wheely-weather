@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { bicycle, parkedBike } from './riso-bike.mjs';
 import { armed, dressed, face, head, outfit, paw, shoe } from './riso-cat.mjs';
-import { newyear, sleeve } from './riso-costumes.mjs';
+import { bike, cat, christmas, halloween, newyear, sleeve, valentine } from './riso-costumes.mjs';
 import { lamps, moon, moonlit, rimDefs, rimmed, stars } from './riso-night.mjs';
 import { blue, cream, group, pen, pink, yellow } from './riso-pen.mjs';
 import { passes, printFrame, writeSheet } from './riso-print.mjs';
@@ -481,8 +481,9 @@ async function render(kind, { upper = false, sitOut = false, night = false, holi
     sharp(sheet, { raw: { width: sheetWidth, height: sheetHeight, channels: 4 } }),
     sheetWidth,
     sheetHeight,
-    // The moon, the lights and the rim need a few more inks than the day does.
-    { palette: true, colors: night ? 16 : 6, dither: 0 },
+    // The moon, the lights and the rim need a few more inks than the day does, and so
+    // does Halloween.
+    { palette: true, colors: night || holiday === 'halloween' ? 16 : 6, dither: 0 },
   );
 }
 
@@ -498,9 +499,8 @@ const kinds = [
   'drizzle',
   'sleet',
 ];
-// The holidays the app has art for (src/utils/holidays.ts). The rest of the costumes in
-// riso-costumes.mjs are drawn but not rendered yet.
-const costumes = { newyear };
+// One for each holiday in src/utils/holidays.ts.
+const costumes = { newyear, valentine, bike, cat, halloween, christmas };
 async function renderAll(only) {
   const outfits = only ? [only] : [undefined, ...Object.keys(costumes)];
   for (const kind of kinds) {
