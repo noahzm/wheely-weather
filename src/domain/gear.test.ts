@@ -267,7 +267,7 @@ describe('Gear Suggestions', () => {
       },
       'pro',
     );
-    expect(matchesItem(gear, /shoe covers or fenders|wet road shell/i)).toBe(true);
+    expect(matchesItem(gear, /^rain shell$/i)).toBe(true);
   });
 
   it('recommends wet road spray gear when rain just ended', () => {
@@ -282,7 +282,7 @@ describe('Gear Suggestions', () => {
       },
       'pro',
     );
-    expect(matchesItem(gear, /shoe covers or fenders|wet road shell/i)).toBe(true);
+    expect(matchesItem(gear, /^rain shell$/i)).toBe(true);
   });
 
   describe('with the verdict’s ride window', () => {
@@ -313,7 +313,7 @@ describe('Gear Suggestions', () => {
 
     it('counts rain before a later window as wet roads', () => {
       const gear = getGearSuggestion(waitDay, 'pro', window);
-      expect(matchesItem(gear, /shoe covers or fenders|wet road shell/i)).toBe(true);
+      expect(matchesItem(gear, /^rain shell$/i)).toBe(true);
     });
 
     it('falls back to the given conditions when the window is beyond the hourly data', () => {
@@ -335,19 +335,19 @@ describe('Gear Suggestions', () => {
       hourly: [hr(20, 60), ...Array.from({ length: 19 }, (_, i) => hr((21 + i) % 24, 0))],
     };
     const tomorrowAfternoon = { startHour: 15, endHour: 18 };
-    const fenders = /shoe covers or fenders|wet road shell/i;
+    const wetRoadShell = /^rain shell$/i;
 
     it('ignores rain that ended many hours before the ride', () => {
-      expect(matchesItem(getGearSuggestion(overnight, 'pro', tomorrowAfternoon), fenders)).toBe(
-        false,
-      );
+      expect(
+        matchesItem(getGearSuggestion(overnight, 'pro', tomorrowAfternoon), wetRoadShell),
+      ).toBe(false);
     });
 
     it('ignores rain falling now when the ride is much later', () => {
       const rainingNow = { ...overnight, weatherCode: 61, hourly: overnight.hourly.slice(1) };
-      expect(matchesItem(getGearSuggestion(rainingNow, 'pro', tomorrowAfternoon), fenders)).toBe(
-        false,
-      );
+      expect(
+        matchesItem(getGearSuggestion(rainingNow, 'pro', tomorrowAfternoon), wetRoadShell),
+      ).toBe(false);
     });
 
     it('still counts rain within a few hours of the ride', () => {
@@ -355,9 +355,9 @@ describe('Gear Suggestions', () => {
         ...overnight,
         hourly: overnight.hourly.map((h) => (h.hour === 12 ? { ...h, rainChance: 60 } : h)),
       };
-      expect(matchesItem(getGearSuggestion(lateShower, 'pro', tomorrowAfternoon), fenders)).toBe(
-        true,
-      );
+      expect(
+        matchesItem(getGearSuggestion(lateShower, 'pro', tomorrowAfternoon), wetRoadShell),
+      ).toBe(true);
     });
   });
 
@@ -421,7 +421,7 @@ describe('Gear Suggestions', () => {
       },
       'pro',
     );
-    expect(matchesItem(gear, /shoe covers or fenders|wet road shell/i)).toBe(false);
+    expect(matchesItem(gear, /^rain shell$/i)).toBe(false);
   });
 
   it('suppresses wet road tip when active rain is already expected (>30%)', () => {
@@ -437,7 +437,7 @@ describe('Gear Suggestions', () => {
       'pro',
     );
     expect(matchesItem(gear, /rain jacket|rain shell/i)).toBe(true);
-    expect(matchesItem(gear, /wet road shell/i)).toBe(false);
+    expect(matchesItem(gear, /^rain shell$/i)).toBe(false);
   });
 
   it('assigns cycling-specific icon keys in pro mode', () => {
@@ -627,19 +627,19 @@ describe('Gear Suggestions', () => {
       pastHourly: [makeHour({ temperature: 65, windSpeed: 5, dewpoint: 50, ...pastHour })],
       hourly: [makeHour({ temperature: 65, windSpeed: 5, rainChance: 0, dewpoint: 50, uv: 0 })],
     });
-    const fenders = /shoe covers or fenders|wet road shell/i;
+    const wetRoadShell = /^rain shell$/i;
     // A 40% chance that came to nothing left the road dry.
     expect(
       matchesItem(
         getGearSuggestion(afterHour({ rainChance: 40, precipitation: 0 }), 'pro'),
-        fenders,
+        wetRoadShell,
       ),
     ).toBe(false);
     // A low-chance shower that did fall wet it.
     expect(
       matchesItem(
         getGearSuggestion(afterHour({ rainChance: 10, precipitation: 1 }), 'pro'),
-        fenders,
+        wetRoadShell,
       ),
     ).toBe(true);
   });

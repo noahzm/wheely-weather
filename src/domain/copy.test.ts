@@ -68,6 +68,23 @@ describe('verdict labels', () => {
     expect(getVerdictLabel('no', 'A')).not.toBe('');
   });
 
+  it('keeps the meeting joke to workdays, by the day being rated', () => {
+    const labelsOn = (date: Date, daysAhead: number) => {
+      vi.setSystemTime(date);
+      return new Set(
+        Array.from({ length: 200 }, (_, i) =>
+          getVerdictLabel('yes', `Place ${i}`, null, daysAhead),
+        ),
+      );
+    };
+    const friday = new Date(2026, 6, 3, 9);
+    const sunday = new Date(2026, 6, 5, 9);
+    expect(labelsOn(friday, 0)).toContain('Skip the meeting');
+    expect(labelsOn(friday, 1)).not.toContain('Skip the meeting');
+    expect(labelsOn(sunday, 0)).not.toContain('Skip the meeting');
+    expect(labelsOn(sunday, 1)).toContain('Skip the meeting');
+  });
+
   it('never calls you "rider" in borderline verdicts', () => {
     vi.setSystemTime(new Date(2026, 6, 2, 9));
     const labels = Array.from({ length: 60 }, (_, i) => getVerdictLabel('maybe', `Place ${i}`));
@@ -103,10 +120,15 @@ describe('shared issue phrases', () => {
     expect(ISSUE_PHRASES.WIND(27, 'poor')).toBe('Very windy (27 mph)');
     expect(ISSUE_PHRASES.WIND(16, 'marginal')).toBe('Windy (16 mph)');
     expect(ISSUE_PHRASES.WIND(12, 'fair')).toBe('Breezy (12 mph)');
-    expect(ISSUE_PHRASES.RAIN('80%', 'bad')).toBe('Rain expected (80%)');
-    expect(ISSUE_PHRASES.RAIN('70%', 'poor')).toBe('Rain very likely (70%)');
-    expect(ISSUE_PHRASES.RAIN('45%', 'marginal')).toBe('Rain likely (45%)');
-    expect(ISSUE_PHRASES.RAIN('25%', 'fair')).toBe('Rain possible (25%)');
+    expect(ISSUE_PHRASES.RAIN(80, 'bad')).toBe('Rain expected (80%)');
+    expect(ISSUE_PHRASES.RAIN(70, 'poor')).toBe('Rain very likely (70%)');
+    // The NWS says "chance" up to 50% and "likely" from 60%.
+    expect(ISSUE_PHRASES.RAIN(45, 'marginal')).toBe('Chance of rain (45%)');
+    expect(ISSUE_PHRASES.RAIN(60, 'marginal')).toBe('Rain likely (60%)');
+    expect(ISSUE_PHRASES.SNOW(45, 'marginal')).toBe('Chance of snow (45%)');
+    expect(ISSUE_PHRASES.LIGHT_RAIN(45, 'marginal')).toBe('Chance of light rain (45%)');
+    expect(ISSUE_PHRASES.LIGHT_SNOW(45, 'marginal')).toBe('Chance of light snow (45%)');
+    expect(ISSUE_PHRASES.RAIN(25, 'fair')).toBe('Rain possible (25%)');
     expect(ISSUE_PHRASES.GUSTS(42, 'bad')).toBe('Dangerous gusts (42 mph)');
     expect(ISSUE_PHRASES.GUSTS(36, 'poor')).toBe('Strong gusts (36 mph)');
     // The EPA's names: 201–300 is "very unhealthy", only 301+ "hazardous".
