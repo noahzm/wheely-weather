@@ -59,11 +59,13 @@ struct SceneBackdrop: View {
   var close = false
   /// Pushes the scene off the right edge, in the drawing's own points.
   var nudge: CGFloat = 0
+  /// Below 1, draws the scene smaller, toward the bottom right corner.
+  var shrink: CGFloat = 1
 
   var body: some View {
     GeometryReader { proxy in
       let size = proxy.size
-      let scale = min(size.width * fraction / 336, size.height / 202)
+      let scale = min(size.width * fraction / 336, size.height / 202) * shrink
       sky.color(for: scheme, night: night)
         .overlay(alignment: .bottomTrailing) {
           Image(sky.scene(parked: parked, night: night, close: close))
