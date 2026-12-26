@@ -1,7 +1,13 @@
 // Default (Android / web) location search list. iOS is shadowed by location-search-list.ios.tsx
 // with a native SwiftUI List.
 import { Fragment, useEffect, useRef } from 'react';
-import { ActivityIndicator, StyleSheet, View, type ViewInstance, type ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  StyleSheet,
+  View,
+  type ViewInstance,
+  type ViewStyle,
+} from 'react-native';
 import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, House, Navigation, Pin, X } from './icons';

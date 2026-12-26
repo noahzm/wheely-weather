@@ -430,10 +430,18 @@ test('a ninth pin is refused with a message and keeps the others', async ({ page
     });
   await page.getByRole('button', { name: 'Pin location', exact: true }).first().click();
   await expect.poll(onTop).toBe(true);
-  // Tapping again after scrolling away brings it back.
+  // Tapping again after scrolling away brings it back. The first scroll glides, so
+  // let it finish: a jump in the middle of it can be overridden.
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  await expect(async () => {
+    const before = await scrollY();
+    await page.waitForTimeout(150);
+    expect(await scrollY()).toBe(before);
+  }).toPass();
   await page.evaluate(() => {
     window.scrollTo(0, 0);
   });
+  await expect.poll(onTop).toBe(false);
   await page
     .getByRole('button', { name: 'Pin location', exact: true })
     .first()
