@@ -175,6 +175,7 @@ const isLikely = (chance: number): boolean => normalizePercent(chance) >= LIKELY
  * always described with the same words.
  */
 export const ISSUE_PHRASES = {
+  ICY_ROADS: 'Icy roads',
   // Each tier's wording is calibrated to the numeric band that produces it (see
   // THRESHOLDS): the marginal band is the "caution" zone, so it must not share a
   // word with fair, or 24 mph sustained wind reads as "Breezy".
@@ -287,6 +288,9 @@ const midSentenceDay = (day: string): string =>
 export const STATUS_MESSAGES = {
   // Not "today": the verdict can be rating tomorrow's window after dark.
   THUNDERSTORM: 'Thunderstorms expected. Stay off the road.',
+  // Only for the issuer's top severity: a tornado warning, not a flood watch.
+  EXTREME_ALERT: (event: string) => `${event} in effect. Stay off the road.`,
+  EXTREME_ALERT_NOW: 'Extreme weather alert',
   // The wind clause follows the wind's own rating, so a ride day with a fair
   // breeze doesn't claim a calm one above a chart that says "Breezy".
   GOOD: (tempLabel: string, cond: string, wind: Condition) =>
@@ -427,7 +431,7 @@ export const GEAR_TIPS = {
     COLD: {
       items: [
         { icon: 'LongSleeveShirt', label: 'Long-sleeve base layer' },
-        { icon: 'LongSleeveJersey', label: 'Long-sleeve jersey' },
+        { slot: 'top', icon: 'LongSleeveJersey', label: 'Long-sleeve jersey' },
         { slot: 'bottom', icon: 'BibTights', label: 'Thermal bib tights' },
         { icon: 'CyclingGloves', label: 'Full-finger gloves' },
         { icon: 'CyclingJacket', label: 'Vest or jacket', outer: true },
@@ -437,7 +441,7 @@ export const GEAR_TIPS = {
     },
     COOL: {
       items: [
-        { icon: 'Jersey', label: 'Short-sleeve jersey' },
+        { slot: 'top', icon: 'Jersey', label: 'Short-sleeve jersey' },
         { slot: 'bottom', icon: 'BibShorts', label: 'Bib shorts' },
         { icon: 'ArmWarmers', label: 'Arm warmers' },
         { icon: 'KneeWarmers', label: 'Knee warmers' },
@@ -447,31 +451,31 @@ export const GEAR_TIPS = {
     },
     MILD_COOL: {
       items: [
-        { icon: 'Jersey', label: 'Short-sleeve jersey' },
+        { slot: 'top', icon: 'Jersey', label: 'Short-sleeve jersey' },
         { slot: 'bottom', icon: 'BibShorts', label: 'Bib shorts' },
         { icon: 'ArmWarmers', label: 'Arm warmers' },
       ],
     },
     HOT: {
       items: [
-        { icon: 'Jersey', label: 'Lightweight jersey' },
+        { slot: 'top', icon: 'Jersey', label: 'Lightweight jersey' },
         { slot: 'bottom', icon: 'BibShorts', label: 'Bib shorts' },
       ],
     },
     SCORCHING: {
       items: [
-        { icon: 'Jersey', label: 'Lightweight jersey' },
+        { slot: 'top', icon: 'Jersey', label: 'Lightweight jersey' },
         { slot: 'bottom', icon: 'BibShorts', label: 'Bib shorts' },
       ],
     },
     NEUTRAL: {
       items: [
-        { icon: 'Jersey', label: 'Short-sleeve jersey' },
+        { slot: 'top', icon: 'Jersey', label: 'Short-sleeve jersey' },
         { slot: 'bottom', icon: 'BibShorts', label: 'Bib shorts' },
       ],
     },
     TEMP_SWING: {
-      items: [{ icon: 'Gilet', label: 'Gilet or arm warmers', outer: true }],
+      items: [{ icon: 'Gilet', label: 'Gilet', outer: true }],
     },
     RAIN_HIGH: {
       items: [
@@ -616,13 +620,13 @@ export function formatKitReason(reason: KitReason, unit: TempUnit): string {
       return `${Math.round(degrees)}° swing`;
     }
     case 'rain': {
-      return `${Math.round(reason.chance)}% chance of rain`;
+      return `${Math.round(reason.chance)}% chance of ${reason.snow ? 'snow' : 'rain'}`;
     }
     case 'wetRoads': {
       return 'Wet roads';
     }
     case 'wind': {
-      return `${formatWindSpeed(reason.speed, unit)} wind`;
+      return `${formatWindSpeed(reason.speed, unit)} ${reason.gusts ? 'gusts' : 'wind'}`;
     }
     case 'uv': {
       return `UV ${Math.round(reason.index)}`;

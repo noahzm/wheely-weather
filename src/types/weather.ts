@@ -19,7 +19,19 @@ export interface HourlyWeather {
   uv?: number | null;
   /** Today's current AQI, folded into this hour's rating (see applyAirQualityToToday). */
   aqi?: number | null;
+  /** Rain from the hours before has frozen on the road (see isRefrozen). */
+  icy?: boolean;
+  /** The extreme alert in force this hour, folded into its rating (see applyExtremeAlerts). */
+  alert?: string;
   condition: Condition;
+}
+
+/** The worst cold rain hour of a ride window, rated on that hour's own numbers. */
+export interface ColdRainHour {
+  condition: Condition;
+  temperature: number;
+  rainChance: number;
+  snowy: boolean;
 }
 
 export interface DailyWeather {
@@ -44,8 +56,16 @@ export interface DailyWeather {
   uvMax?: number | null;
   /** Highest hourly heat index in the ride window (°F); absent in older caches. */
   heatIndexMax?: number | null;
+  /** Worst cold rain hour in the ride window, null when none; absent in older caches. */
+  coldRain?: ColdRainHour | null;
+  /** Some hour of the ride window has ice on the road from earlier rain. */
+  icy?: boolean;
+  /** It's raining now, and still will be when the ride window starts. */
+  startsInRain?: boolean;
   /** Today's current AQI, folded into today's rating (see applyAirQualityToToday). */
   aqi?: number | null;
+  /** The extreme alert covering the ride window, folded into its rating (see applyExtremeAlerts). */
+  alert?: string;
   weatherCode: number | null;
   condition: Condition;
   /**
@@ -72,6 +92,11 @@ export interface DaylightWindow {
 export interface WeatherAlert {
   type: string;
   severity: 'warning' | 'extreme';
+  /**
+   * The issuer's own top severity. `severity` paints its "severe" tier (flood
+   * watches, winter storms) as extreme too; only this one forces a no-go.
+   */
+  topSeverity?: boolean;
   event?: string;
   headline?: string;
   description?: string;
@@ -101,6 +126,16 @@ export interface Weather {
    * hours (rated apart) can overstate when they don't coincide.
    */
   heatIndex?: number | null;
+  /**
+   * The cold rain to rate, when it isn't simply worked out from temperature
+   * and rain: a ride window's worst hour, or null when none has any. A cold dry
+   * start and a mild wet finish aren't cold rain.
+   */
+  coldRain?: ColdRainHour | null;
+  /** Rain from the hours before has frozen on the road. */
+  icy?: boolean;
+  /** When `hourly` starts (epoch ms), to place alerts' end times. */
+  asOf?: number;
   aqi: number | null;
   uvIndex?: number | null;
   uvIndexDailyMax?: number | null;

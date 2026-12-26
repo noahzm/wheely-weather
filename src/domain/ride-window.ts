@@ -3,10 +3,10 @@
 // honest, but a brief rough hour no longer condemns an otherwise rideable day.
 import type { Thresholds } from './constants';
 import { heatIndex } from './heat-index';
-import { RANK, getDailyCondition } from './scoring';
+import { RANK, capForFallingRain, getColdRainHour, getDailyCondition } from './scoring';
 import { getWeatherCodeCondition } from './weather-codes';
 
-import type { DailyWeather } from '@/types/weather';
+import type { ColdRainHour, DailyWeather } from '@/types/weather';
 
 /** One rideable hour's forecast (daylight, or any hour with night riding), as the window search reads it. */
 export interface RideWindowHour {
@@ -25,6 +25,10 @@ export interface RideWindowHour {
    * the first hour after sunset or before sunrise, rising toward midnight.
    */
   darkness?: number;
+  /** Earlier rain has frozen on the road. */
+  icy?: boolean;
+  /** Light rain is falling now and hasn't let up by this hour. */
+  inRain?: boolean;
 }
 
 /** A rated window: worst-case metrics over hours `startHour`–`endHour` (exclusive). */
@@ -43,6 +47,10 @@ export interface DailyRideWindow {
   uvMax: number | null;
   /** Highest hourly heat index (°F), or null when no hour has a dew point. */
   heatIndexMax: number | null;
+  /** The worst cold rain hour, or null when none has any. */
+  coldRain: ColdRainHour | null;
+  icy: boolean;
+  startsInRain: boolean;
   condition: DailyWeather['condition'];
 }
 
@@ -112,6 +120,17 @@ function darknessPenalty(hours: RideWindowHour[]): number {
   return hours.reduce((sum, hour) => sum + (hour.darkness ?? 0), 0) * DARK_HOUR_PENALTY;
 }
 
+/**
+ * How far a temperature is from ideal (68°F), counting double past 10° away:
+ * 41°F against 49°F, or 108°F against 96°F, is worth more than a few mph of
+ * wind. This used to stop counting at 20° away, so a freezing dawn tied with a
+ * milder afternoon and the calmer one won.
+ */
+const discomfort = (temp: number): number => {
+  const away = Math.abs(temp - 68);
+  return away + Math.max(0, away - 10);
+};
+
 /** Ranks windows that share a rating: drier, calmer and nearer 68°F wins. */
 export function scoreRideWindow(window: DailyRideWindow): number {
   const avgTemp = (window.tempLow + window.tempHigh) / 2;
@@ -120,9 +139,21 @@ export function scoreRideWindow(window: DailyRideWindow): number {
     RANK[window.condition] * 1000 -
     window.rainChance * 2 -
     window.windSpeed * 3 -
-    gust +
-    Math.max(0, 20 - Math.abs(avgTemp - 68))
+    gust -
+    discomfort(avgTemp)
   );
+}
+
+function worstColdRain(hours: RideWindowHour[], thresholds: Thresholds): ColdRainHour | null {
+  let worst: ColdRainHour | null = null;
+  for (const { temperature, rainChance, precipitation, weatherCode } of hours) {
+    const rain = getColdRainHour(
+      { temp: temperature, rainChance, precip: precipitation, code: weatherCode },
+      thresholds,
+    );
+    if (rain && (!worst || RANK[rain.condition] < RANK[worst.condition])) worst = rain;
+  }
+  return worst;
 }
 
 /** Rates consecutive hours as one window; null when empty or not contiguous. */
@@ -159,6 +190,9 @@ export function buildRideWindowCandidate(
     .map((hour) => heatIndex(hour.temperature, hour.dewpoint))
     .filter((index): index is number => index != null);
   const heatIndexMax = heatIndexes.length > 0 ? Math.max(...heatIndexes) : null;
+  // Per hour too: a cold dry start and a mild wet finish aren't cold rain.
+  const coldRain = worstColdRain(hours, thresholds);
+  const icy = hours.some((hour) => hour.icy);
   const tempLow = Math.min(...temperatures);
   const tempHigh = Math.max(...temperatures);
 
@@ -175,19 +209,27 @@ export function buildRideWindowCandidate(
     weatherCode,
     uvMax,
     heatIndexMax,
-    condition: getDailyCondition(
-      {
-        tempLow,
-        tempHigh,
-        wind: windSpeed,
-        gust: windGust,
-        rain: rainChance,
-        precip: precipitation,
-        code: weatherCode,
-        dewpoint,
-        heatIndex: heatIndexMax,
-      },
-      thresholds,
+    coldRain,
+    icy,
+    startsInRain: first.inRain ?? false,
+    condition: capForFallingRain(
+      getDailyCondition(
+        {
+          tempLow,
+          tempHigh,
+          wind: windSpeed,
+          gust: windGust,
+          rain: rainChance,
+          precip: precipitation,
+          code: weatherCode,
+          dewpoint,
+          heatIndex: heatIndexMax,
+          coldRain,
+          icy,
+        },
+        thresholds,
+      ),
+      first.inRain ? first.weatherCode : null,
     ),
   };
 }
@@ -220,6 +262,31 @@ export function selectBestRideWindow(
     }
   }
   return best;
+}
+
+/** The day as it reads over `window`: its metrics and rating are the window's. */
+export function applyRideWindow(day: DailyWeather, window: DailyRideWindow): DailyWeather {
+  return {
+    ...day,
+    rideWindow: {
+      startHour: window.startHour,
+      endHour: window.endHour,
+      tempLow: window.tempLow,
+      tempHigh: window.tempHigh,
+    },
+    dewpoint: window.dewpoint,
+    windSpeed: window.windSpeed,
+    windGust: window.windGust,
+    rainChance: window.rainChance,
+    precipitation: window.precipitation,
+    uvMax: window.uvMax,
+    heatIndexMax: window.heatIndexMax,
+    coldRain: window.coldRain,
+    icy: window.icy,
+    startsInRain: window.startsInRain,
+    weatherCode: window.weatherCode,
+    condition: window.condition,
+  };
 }
 
 /**

@@ -11,14 +11,15 @@ import {
 import {
   evaluateCondition,
   evaluateWind,
-  evaluateColdRainHazard,
   evaluateRain,
   getLaterGoodHour,
   getLimitingHeatIndex,
+  getWeatherColdRain,
   getWeatherHeatIndex,
   isRainAmountCapped,
   isColdTemp,
   isGustDriven,
+  worseCondition,
   RANK,
 } from './scoring';
 import {
@@ -78,24 +79,26 @@ const collectMessageIssues = (
     if (include && tier) pushIssue(label(tier), rating);
   };
 
+  if (weather.icy) pushIssue(ISSUE_PHRASES.ICY_ROADS, 'bad');
   const temp = formatTemperature(weather.temperature, tempUnit, { withUnitLabel: true });
   // Rain leads among equally rated issues: it's what riders plan around, and
   // the card's icon often shows it.
-  const coldRainCondition = evaluateColdRainHazard(
-    {
-      temp: weather.temperature,
-      rainChance: weather.rainChance,
-      precip: weather.precipitation,
-      code: weather.weatherCode,
-    },
-    thresholds,
-  );
-  const coldRainTier = coldRainCondition ? issuePhraseTier(coldRainCondition) : null;
+  const coldRain = getWeatherColdRain(weather, thresholds);
+  const coldRainTier = coldRain ? issuePhraseTier(coldRain.condition) : null;
   const snowy = isSnowy(weather.temperature, weather.weatherCode);
-  if (coldRainCondition && coldRainTier) {
+  if (coldRain && coldRainTier) {
     pushIssue(
-      ISSUE_PHRASES.COLD_RAIN(temp, formatPercent(weather.rainChance), coldRainTier, snowy),
-      coldRainCondition,
+      ISSUE_PHRASES.COLD_RAIN(
+        formatTemperature(coldRain.temperature, tempUnit, { withUnitLabel: true }),
+        formatPercent(coldRain.rainChance),
+        coldRainTier,
+        coldRain.snowy,
+      ),
+      // Heavy rain can rate worse than the cold it falls in.
+      worseCondition(
+        coldRain.condition,
+        evaluateRain(weather.rainChance, weather.precipitation, thresholds),
+      ),
     );
   } else {
     addIssue(

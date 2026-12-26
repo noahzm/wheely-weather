@@ -59,6 +59,7 @@ export async function fetchNwsAlerts(lat: number, lon: number): Promise<WeatherA
       return {
         type: 'nws',
         severity: p.severity ? (NWS_SEVERITY[p.severity] ?? 'warning') : 'warning',
+        ...(p.severity === 'Extreme' && { topSeverity: true }),
         event: p.event,
         headline: p.headline,
         description: p.description,

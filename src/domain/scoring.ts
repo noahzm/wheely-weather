@@ -2,16 +2,24 @@ import {
   THRESHOLDS,
   COLD_RAIN_HAZARD,
   HEAT_INDEX_HAZARD,
+  ICE_LOOKBACK_HOURS,
   RAIN_AMOUNT_MM,
   SNOW_BELOW_TEMP,
   type Thresholds,
 } from './constants';
 import { heatIndex } from './heat-index';
-import { getWeatherCodeCondition, isRainCode } from './weather-codes';
+import { getWeatherCodeCondition, isRainCode, isSnowy } from './weather-codes';
 
 import { fullHourLabel } from '../utils/timeFormat';
 
-import type { Condition, HourlyWeather, MetricType, RideStatus, Weather } from '@/types/weather';
+import type {
+  ColdRainHour,
+  Condition,
+  HourlyWeather,
+  MetricType,
+  RideStatus,
+  Weather,
+} from '@/types/weather';
 
 interface UpperBoundThresholds {
   BAD: number;
@@ -109,7 +117,8 @@ export const evaluateCondition = (
 };
 
 /** Returns the worse of two ratings (lower RANK = worse). */
-const worseCondition = (a: Condition, b: Condition): Condition => (RANK[a] <= RANK[b] ? a : b);
+export const worseCondition = (a: Condition, b: Condition): Condition =>
+  RANK[a] <= RANK[b] ? a : b;
 
 /**
  * Rates wind on the worse of sustained speed and gusts. Gusts are what actually
@@ -195,6 +204,60 @@ export const evaluateColdRainHazard = (
   return temp <= COLD_RAIN_HAZARD.SEVERE_TEMP ? 'bad' : thresholds.COLD_RAIN.MILD;
 };
 
+/** One hour's cold rain with the numbers behind it, or null when it has none. */
+export const getColdRainHour = (
+  input: ColdRainInput,
+  thresholds: Thresholds = THRESHOLDS,
+): ColdRainHour | null => {
+  const condition = evaluateColdRainHazard(input, thresholds);
+  if (!condition || input.temp == null) return null;
+  return {
+    condition,
+    temperature: input.temp,
+    rainChance: input.rainChance ?? 0,
+    snowy: isSnowy(input.temp, input.code),
+  };
+};
+
+/** The cold rain a `Weather` is rated on: its window's worst hour, else its own conditions. */
+export const getWeatherColdRain = (
+  weather: Weather,
+  thresholds: Thresholds = THRESHOLDS,
+): ColdRainHour | null =>
+  weather.coldRain === undefined
+    ? getColdRainHour(
+        {
+          temp: weather.temperature,
+          rainChance: weather.rainChance,
+          precip: weather.precipitation,
+          code: weather.weatherCode,
+        },
+        thresholds,
+      )
+    : weather.coldRain;
+
+interface RoadHour {
+  temp: number | null | undefined;
+  rainChance: number | null | undefined;
+  precip?: number | null;
+  code?: number | null;
+}
+
+/** Whether an hour's rain (not snow) was enough to leave the road wet. */
+const wetsRoad = ({ temp, rainChance, precip, code }: RoadHour): boolean => {
+  if (temp == null || temp < SNOW_BELOW_TEMP || isSnowy(temp, code)) return false;
+  if (precip != null) return precip >= RAIN_AMOUNT_MM.TRACE;
+  return (rainChance ?? 0) >= COLD_RAIN_HAZARD.MIN_RAIN_CHANCE;
+};
+
+/**
+ * Whether rain that fell in the hours `before` (oldest first) has frozen on the
+ * road at `temp`. Fixed for every rider: winter riders' temperature bands reach
+ * well below freezing, but nobody acclimatizes to black ice.
+ */
+export const isRefrozen = (temp: number, before: readonly RoadHour[]): boolean =>
+  temp <= SNOW_BELOW_TEMP && before.slice(-ICE_LOOKBACK_HOURS).some((hour) => wetsRoad(hour));
+
 /**
  * The heat-and-humidity hazard: `poor` from a 103°F heat index, else null.
  * Fixed for every rider: acclimatization moves the heat and dew point bands,
@@ -248,15 +311,8 @@ export const getOverallCondition = (
   thresholds: Thresholds = THRESHOLDS,
 ): Condition => {
   if (weather.hasThunderstorms) return 'bad';
-  const coldRainCondition = evaluateColdRainHazard(
-    {
-      temp: weather.temperature,
-      rainChance: weather.rainChance,
-      precip: weather.precipitation,
-      code: weather.weatherCode,
-    },
-    thresholds,
-  );
+  if (weather.icy) return 'bad';
+  const coldRainCondition = getWeatherColdRain(weather, thresholds)?.condition;
   const heatCondition = evaluateHeatIndexHazard(getWeatherHeatIndex(weather));
   const conditions = [
     evaluateCondition(weather.temperature, 'temperature', thresholds),
@@ -278,6 +334,15 @@ export const getOverallCondition = (
  */
 const LIGHT_PRECIP_CODES = new Set([51, 53, 61, 80]);
 
+export const isLightRainCode = (code: number | null | undefined): boolean =>
+  code != null && LIGHT_PRECIP_CODES.has(code);
+
+/** Caps a rating at `marginal` while light precipitation is falling. */
+export const capForFallingRain = (
+  condition: Condition,
+  code: number | null | undefined,
+): Condition => (isLightRainCode(code) ? worseCondition(condition, 'marginal') : condition);
+
 /**
  * Rates the current observation rather than a forecast: the same metrics, but
  * precipitation that's falling right now caps it at `marginal`, so "light rain"
@@ -286,11 +351,7 @@ const LIGHT_PRECIP_CODES = new Set([51, 53, 61, 80]);
 export const getCurrentCondition = (
   weather: Weather,
   thresholds: Thresholds = THRESHOLDS,
-): Condition => {
-  const condition = getOverallCondition(weather, thresholds);
-  const raining = weather.weatherCode != null && LIGHT_PRECIP_CODES.has(weather.weatherCode);
-  return raining && RANK[condition] > RANK.marginal ? 'marginal' : condition;
-};
+): Condition => capForFallingRain(getOverallCondition(weather, thresholds), weather.weatherCode);
 
 /** Collapses a rating to the verdict's go / maybe / no. */
 export const conditionToStatus = (condition: Condition): RideStatus => {
@@ -314,13 +375,16 @@ interface HourlyConditionInput {
   precip?: number | null;
   code?: number | null;
   dewpoint: number | null;
+  /** Earlier rain has frozen on the road (`isRefrozen`). */
+  icy?: boolean;
 }
 
 /** UV is intentionally excluded — it drives sunscreen/kit advice, not ride-ability. */
 export const getHourlyCondition = (
-  { temperature, wind, gust, rain, precip, code, dewpoint }: HourlyConditionInput,
+  { temperature, wind, gust, rain, precip, code, dewpoint, icy }: HourlyConditionInput,
   thresholds: Thresholds = THRESHOLDS,
 ): Condition => {
+  if (icy) return 'bad';
   const coldRainCondition = evaluateColdRainHazard(
     { temp: temperature, rainChance: rain, precip, code },
     thresholds,
@@ -352,6 +416,12 @@ interface DailyConditionInput {
    * `tempHigh` and `dewpoint`, which can overstate it.
    */
   heatIndex?: number | null;
+  /**
+   * The window's worst cold rain hour; when omitted it's worked out from
+   * `tempLow` and the window's rain, which needn't be the same hour.
+   */
+  coldRain?: ColdRainHour | null;
+  icy?: boolean;
 }
 
 // `tempLow`/`tempHigh` are the coldest and warmest air temperature during the
@@ -371,14 +441,20 @@ export const getDailyCondition = (
     code,
     dewpoint = null,
     heatIndex: peakHeatIndex,
+    coldRain,
+    icy,
   }: DailyConditionInput,
   thresholds: Thresholds = THRESHOLDS,
 ): Condition => {
+  if (icy) return 'bad';
   const effectiveColdTemp = tempLow ?? tempHigh;
-  const coldRainCondition = evaluateColdRainHazard(
-    { temp: effectiveColdTemp, rainChance: rain, precip, code },
-    thresholds,
-  );
+  const coldRainCondition =
+    coldRain === undefined
+      ? evaluateColdRainHazard(
+          { temp: effectiveColdTemp, rainChance: rain, precip, code },
+          thresholds,
+        )
+      : coldRain?.condition;
   const fromHigh = tempHigh == null ? null : heatIndex(tempHigh, dewpoint);
   const heatCondition = evaluateHeatIndexHazard(
     peakHeatIndex === undefined ? fromHigh : peakHeatIndex,
@@ -437,7 +513,7 @@ export function calculateRideScore(
   thresholds: Thresholds = THRESHOLDS,
   status: RideStatus = getOverallStatus(weather, thresholds),
 ): number {
-  if (weather.hasThunderstorms) return 1;
+  if (weather.hasThunderstorms || weather.icy) return 1;
 
   const tempCond = evaluateCondition(weather.temperature, 'temperature', thresholds);
   const windCond = evaluateWind(weather.windSpeed, weather.windGust, thresholds);
@@ -446,15 +522,7 @@ export function calculateRideScore(
   const codeCond = getWeatherCodeCondition(weather.weatherCode);
   const aqiCond = weather.aqi == null ? 'good' : evaluateCondition(weather.aqi, 'aqi', thresholds);
 
-  const coldRainCond = evaluateColdRainHazard(
-    {
-      temp: weather.temperature,
-      rainChance: weather.rainChance,
-      precip: weather.precipitation,
-      code: weather.weatherCode,
-    },
-    thresholds,
-  );
+  const coldRainCond = getWeatherColdRain(weather, thresholds)?.condition;
 
   const heatCond = evaluateHeatIndexHazard(getWeatherHeatIndex(weather));
 

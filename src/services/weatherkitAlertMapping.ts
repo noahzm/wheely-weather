@@ -15,6 +15,7 @@ export function mapWeatherKitAlert(alert: WeatherKitAlert): WeatherAlert {
   return {
     type: 'weatherkit',
     severity: WEATHERKIT_SEVERITY[alert.severity] ?? 'warning',
+    ...(alert.severity === 'extreme' && { topSeverity: true }),
     event: alert.summary,
     headline: alert.summary,
     description: description || undefined,

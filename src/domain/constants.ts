@@ -138,6 +138,11 @@ export const WET_ROADS_THRESHOLD = {
   RECENT_HOURS: 6,
 };
 
+// Rain that fell this many hours back can still be on the road to freeze. Longer
+// than the spray lookback above, since roads dry slowly in the cold, and as far
+// back as the providers' past hours reach.
+export const ICE_LOOKBACK_HOURS = 12;
+
 // Labels map 1:1 to the rating's real meaning. "Fair" remains distinct from
 // "Good" in metric details even though both are comfortably rideable overall.
 export const CONDITION_DISPLAY: Record<Condition, string> = {

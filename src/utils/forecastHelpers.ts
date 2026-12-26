@@ -3,13 +3,14 @@ import { ISSUE_PHRASES, issuePhraseTier, STATUS_MESSAGES, type IssueTier } from 
 import { rainPhrase } from '../domain/ride-factors';
 import { heatIndex } from '../domain/heat-index';
 import {
-  evaluateColdRainHazard,
   evaluateCondition,
   evaluateRain,
   evaluateWind,
+  getColdRainHour,
   isColdTemp,
   getLimitingHeatIndex,
   isGustDriven,
+  worseCondition,
   RANK,
 } from '../domain/scoring';
 import { getWeatherCodeCondition, isSnowy } from '../domain/weather-codes';
@@ -17,7 +18,7 @@ import { formatPercent } from './percent';
 import { formatTemperature, formatWindSpeed } from './temperature';
 import { formatHourSpan } from './timeFormat';
 
-import type { Condition, DailyWeather, HourlyWeather } from '@/types/weather';
+import type { ColdRainHour, Condition, DailyWeather, HourlyWeather } from '@/types/weather';
 import type { TempUnit } from './temperature';
 
 const DAY_NAMES_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -145,13 +146,17 @@ interface DayMetrics {
   heatIndex: number | null;
   /** Clear skies with enough UV in the window to tan, so not an evening ride. */
   sunny: boolean;
+  /** The window's worst cold rain hour; undefined in older caches. */
+  coldRain: ColdRainHour | null | undefined;
+  icy: boolean;
 }
 
 function dayMetrics(day: DailyWeather): DayMetrics {
   const high = day.rideWindow?.tempHigh ?? day.high;
   const low = day.rideWindow?.tempLow ?? day.low;
   return {
-    wind: Math.round(day.windSpeed),
+    // Unrounded, or 15.3 mph rated "Iffy" finds no reason at 15.
+    wind: day.windSpeed,
     gust: day.windGust ?? null,
     rain: day.rainChance,
     precip: day.precipitation ?? null,
@@ -170,6 +175,8 @@ function dayMetrics(day: DailyWeather): DayMetrics {
       day.weatherCode != null &&
       CLEAR_CODES.has(day.weatherCode) &&
       (day.uvMax ?? 0) >= UV_GEAR.SUNSCREEN,
+    coldRain: day.coldRain,
+    icy: day.icy ?? false,
   };
 }
 
@@ -177,6 +184,8 @@ interface HourReason {
   text: string;
   tier: IssueTier;
 }
+
+const ICY_REASON: HourReason = { text: ISSUE_PHRASES.ICY_ROADS, tier: 'bad' };
 
 /** The heat index as a reason, for a limiting index (`getLimitingHeatIndex`); it rates poor. */
 function heatIndexReason(
@@ -194,12 +203,15 @@ function weatherCodeReason(entry: { weatherCode: number | null }): HourReason | 
   if (code == null) return null;
   let text: string | null = null;
   if (STORM_CODES.has(code)) text = 'Storm risk';
-  else if (ICE_CODES.has(code)) text = 'Icy roads';
+  else if (ICE_CODES.has(code)) text = ISSUE_PHRASES.ICY_ROADS;
   else if (SNOW_CODES.has(code)) text = 'Wintry roads';
   else if (HEAVY_RAIN_CODES.has(code)) text = 'Heavy rain risk';
   const tier = issuePhraseTier(getWeatherCodeCondition(code));
   return text && tier ? { text, tier } : null;
 }
+
+const worseTier = (tier: IssueTier, other: IssueTier | null): IssueTier =>
+  issuePhraseTier(worseCondition(tier, other ?? 'good')) ?? tier;
 
 function resolveDayPrecipReasons(
   m: DayMetrics,
@@ -208,22 +220,26 @@ function resolveDayPrecipReasons(
 ): { codeReason: HourReason | null; rainReason: HourReason | null; hasColdRain: boolean } {
   const codeReason = weatherCodeReason({ weatherCode: m.code });
   const coldTemp = m.low ?? m.high;
-  const coldRain = evaluateColdRainHazard(
-    { temp: coldTemp, rainChance: m.rain, precip: m.precip, code: m.code },
-    thresholds,
-  );
-  const coldRainTier = coldRain ? issuePhraseTier(coldRain) : null;
+  const coldRain =
+    m.coldRain === undefined
+      ? getColdRainHour(
+          { temp: coldTemp, rainChance: m.rain, precip: m.precip, code: m.code },
+          thresholds,
+        )
+      : m.coldRain;
+  const coldRainTier = coldRain ? issuePhraseTier(coldRain.condition) : null;
   const rainTier = issuePhraseTier(evaluateRain(m.rain, m.precip, thresholds));
   let rainReason: HourReason | null = null;
-  if (coldRainTier && coldTemp != null) {
+  if (coldRain && coldRainTier) {
     rainReason = {
       text: ISSUE_PHRASES.COLD_RAIN(
-        formatTemperature(coldTemp, tempUnit),
-        formatPercent(m.rain),
+        formatTemperature(coldRain.temperature, tempUnit),
+        formatPercent(coldRain.rainChance),
         coldRainTier,
-        isSnowy(coldTemp, m.code),
+        coldRain.snowy,
       ),
-      tier: coldRainTier,
+      // Heavy rain can rate worse than the cold it falls in.
+      tier: worseTier(coldRainTier, rainTier),
     };
   } else if (rainTier) {
     rainReason = {
@@ -287,7 +303,8 @@ function dayMetricReasons(
   const { codeReason, rainReason, hasColdRain } = resolveDayPrecipReasons(m, tempUnit, thresholds);
   const reasons: HourReason[] = [];
 
-  if (codeReason) reasons.push(codeReason);
+  if (m.icy) reasons.push(ICY_REASON);
+  if (codeReason && !(m.icy && codeReason.text === ICY_REASON.text)) reasons.push(codeReason);
 
   const windTier = issuePhraseTier(evaluateWind(wind, gust, thresholds));
   if (windTier) {
@@ -389,7 +406,12 @@ function marginalDayReason(
   tempUnit: TempUnit,
   thresholds: Thresholds,
 ): string {
-  return dayReasonAtTier(metrics, 'marginal', tempUnit, thresholds) ?? DAY_REASON_FALLBACK.marginal;
+  return (
+    dayReasonAtTier(metrics, 'marginal', tempUnit, thresholds) ??
+    // Rain already falling caps a fair day at marginal; its code names it.
+    fairCodeReason(metrics.code) ??
+    DAY_REASON_FALLBACK.marginal
+  );
 }
 
 function fairCodeReason(code: number | null): string | null {
@@ -522,7 +544,7 @@ function resolveHourRainReasons(
   rainReason: HourReason | null;
   tempReason: HourReason | null;
 } {
-  const coldRain = evaluateColdRainHazard(
+  const coldRain = getColdRainHour(
     {
       temp: hour.temperature,
       rainChance: hour.rainChance,
@@ -531,7 +553,8 @@ function resolveHourRainReasons(
     },
     thresholds,
   );
-  const coldRainTier = coldRain ? issuePhraseTier(coldRain) : null;
+  const coldRainTier = coldRain ? issuePhraseTier(coldRain.condition) : null;
+  const rainTier = issuePhraseTier(evaluateRain(hour.rainChance, hour.precipitation, thresholds));
   const snowy = isSnowy(hour.temperature, hour.weatherCode);
   const rainReason = coldRainTier
     ? {
@@ -541,7 +564,7 @@ function resolveHourRainReasons(
           coldRainTier,
           snowy,
         ),
-        tier: coldRainTier,
+        tier: worseTier(coldRainTier, rainTier),
       }
     : hourRainReason(hour, thresholds, snowy);
 
@@ -597,7 +620,9 @@ export function getHourConditionReasons(
   const dropFairTier = hour.condition === 'poor' || hour.condition === 'bad';
 
   const metricReasons = [
-    effectiveCodeReason,
+    hour.alert ? { text: hour.alert, tier: 'bad' as const } : null,
+    hour.icy ? ICY_REASON : null,
+    hour.icy && effectiveCodeReason?.text === ICY_REASON.text ? null : effectiveCodeReason,
     hourWindReason(hour.windSpeed, hour.windGust, tempUnit, thresholds),
     effectiveRainReason,
     heatIndexReason(
@@ -646,6 +671,7 @@ export function getDayConditionReason(
   thresholds: Thresholds = THRESHOLDS,
 ): string {
   if (day.rideWindowUnavailable) return 'Not enough daylight left to ride';
+  if (day.alert) return day.alert;
 
   const m = dayMetrics(day);
   switch (day.condition) {
