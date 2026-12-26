@@ -634,9 +634,10 @@ struct PlaceLineView: View {
         if display.isCurrentLocation {
           locationArrow
         }
-        // A crowded line shortens the place name, never the time.
+        // On the Lock Screen a crowded line shortens the place name, not the time.
+        // The small tinted widget is too narrow for that: the name would vanish.
         styled(Text("· \(display.updatedAt, style: .time)"))
-          .layoutPriority(1)
+          .layoutPriority(plain ? 1 : 0)
       } else {
         styled(Text(display.placeName))
         if display.isCurrentLocation {
