@@ -402,6 +402,8 @@ test('the rider pauses offscreen and responds to live reduced-motion changes', a
 });
 
 test('a ninth pin is refused with a message and keeps the others', async ({ page }) => {
+  // The note jumps instead of gliding, so the scrolls below can't overlap.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => {
     const pins = Array.from({ length: 8 }, (_, i) => ({
       lat: 30 + i,
@@ -411,15 +413,37 @@ test('a ninth pin is refused with a message and keeps the others', async ({ page
     localStorage.setItem('ww_pinned_locations', JSON.stringify(pins));
     localStorage.setItem(
       'ww_recent_locations',
-      JSON.stringify([{ lat: 45, lon: -90, label: 'Raleigh, NC' }]),
+      JSON.stringify([
+        { lat: 45, lon: -90, label: 'Raleigh, NC' },
+        { lat: 46, lon: -90, label: 'Durham, NC' },
+        { lat: 47, lon: -90, label: 'Cary, NC' },
+      ]),
     );
   });
   await page.goto('/location');
   const unpin = page.getByRole('button', { name: 'Unpin location' });
   const full = page.getByText('All 8 pins are taken. Unpin a place to make room.');
   await expect(unpin).toHaveCount(8);
-  await page.getByRole('button', { name: 'Pin location', exact: true }).click();
-  await expect(full).toBeVisible();
+  // On a phone the note lands below the fold, under the floating nav bar.
+  const onTop = () =>
+    full.evaluate((note) => {
+      const { left, top, width, height } = note.getBoundingClientRect();
+      return document.elementFromPoint(left + width / 2, top + height / 2) === note;
+    });
+  await page.getByRole('button', { name: 'Pin location', exact: true }).first().click();
+  await expect.poll(onTop).toBe(true);
+  // Tapping again after scrolling away brings it back.
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await expect.poll(onTop).toBe(false);
+  await page
+    .getByRole('button', { name: 'Pin location', exact: true })
+    .first()
+    .evaluate((pin: HTMLElement) => {
+      pin.click();
+    });
+  await expect.poll(onTop).toBe(true);
   await expect(unpin).toHaveCount(8);
 
   await unpin.first().click();

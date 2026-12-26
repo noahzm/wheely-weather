@@ -36,8 +36,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 
 import { Spacing, TRANSPARENT } from '@/constants/theme';
-import { CLIMATE_MESSAGES, PIN_MESSAGES } from '@/domain';
-import { PINS_MAX } from '@/services/locationStorage';
+import { CLIMATE_MESSAGES } from '@/domain';
 import { useColorSchemeName, useWheelyColors } from '@/hooks/use-theme';
 
 import {
@@ -298,7 +297,6 @@ function LocationSectionView({
   message,
   deviceMessage,
   recentMessage,
-  pinsFull,
   pinnedLocations,
   homeLocation,
   activeLocation,
@@ -315,8 +313,6 @@ function LocationSectionView({
   message: string;
   deviceMessage: string;
   recentMessage: string;
-  /** A pin in this section was just refused because all are taken. */
-  pinsFull: boolean;
   pinnedLocations: LocationSearchListProps['pinnedLocations'];
   homeLocation: LocationSearchListProps['homeLocation'];
   activeLocation: LocationSearchListProps['activeLocation'];
@@ -352,7 +348,6 @@ function LocationSectionView({
   // One footer per section: what just went wrong outranks the note about the house.
   let footer: string | null = houseNote ? CLIMATE_MESSAGES.HOUSE_NOTE : null;
   if (section.id === 'recent' && recentMessage) footer = recentMessage;
-  if (pinsFull) footer = PIN_MESSAGES.FULL(PINS_MAX);
 
   return (
     <Section title={section.title} footer={footer ? <Text>{footer}</Text> : undefined}>
@@ -397,7 +392,6 @@ export function LocationSearchList({
   message,
   deviceMessage,
   recentMessage,
-  pinsFullIn,
   isLoading,
   isSearching,
   resultsCount,
@@ -455,7 +449,6 @@ export function LocationSearchList({
               message={isLoading ? '' : message}
               deviceMessage={deviceMessage}
               recentMessage={recentMessage}
-              pinsFull={section.id === pinsFullIn}
               pinnedLocations={pinnedLocations}
               homeLocation={homeLocation}
               activeLocation={activeLocation}

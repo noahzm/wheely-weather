@@ -277,6 +277,7 @@ describe('kit card copy', () => {
 
 describe('PIN_MESSAGES', () => {
   it('says how many pins there are and what to do', () => {
-    expect(PIN_MESSAGES.FULL(8)).toBe('All 8 pins are taken. Unpin a place to make room.');
+    expect(PIN_MESSAGES.FULL_TITLE(8)).toBe('All 8 pins are taken.');
+    expect(PIN_MESSAGES.FULL_HINT).toBe('Unpin a place to make room.');
   });
 });

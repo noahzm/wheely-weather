@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import {
@@ -11,6 +11,7 @@ import {
   resolveSuggestedPlace,
   type RowItem,
 } from '@/utils/locationRows';
+import { PIN_MESSAGES } from '@/domain';
 import { useForecast } from '@/hooks/forecast-context';
 import {
   useExposureLevel,
@@ -52,12 +53,18 @@ function usePinToggle({
   pinnedLocations,
   togglePin,
 }: Pick<ReturnType<typeof useForecast>, 'pinnedLocations' | 'togglePin'>) {
-  // The place last refused, so the list can say why beside it.
-  const [refusedPin, setRefusedPin] = useState<string | null>(null);
+  // The place last refused, so the web list can say why beside it.
+  const [refusedPin, setRefusedPin] = useState<{ key: string; attempt: number } | null>(null);
   const handleTogglePin = (item: RowItem) => {
     if (!isSavablePlace(item)) return;
     if (pinnedLocations.length >= PINS_MAX && !isPinned(item, pinnedLocations)) {
-      setRefusedPin(placeKey(item));
+      // Native lists scroll under the tab and search bars, which hid a note below
+      // the section, so an alert says it instead. Web has no Alert.
+      if (Platform.OS === 'web') {
+        setRefusedPin((last) => ({ key: placeKey(item), attempt: (last?.attempt ?? 0) + 1 }));
+      } else {
+        Alert.alert(PIN_MESSAGES.FULL_TITLE(PINS_MAX), PIN_MESSAGES.FULL_HINT);
+      }
       return;
     }
     setRefusedPin(null);
@@ -190,7 +197,8 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
     message: selectionMessage || message,
     deviceMessage,
     recentMessage,
-    pinsFullIn: pinsFullSection(sections, refusedPin),
+    pinsFullIn: pinsFullSection(sections, refusedPin?.key ?? null),
+    pinsFullAttempt: refusedPin?.attempt ?? 0,
     isLoading,
     isSearching,
     resultsCount: results.length,

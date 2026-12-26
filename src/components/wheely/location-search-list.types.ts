@@ -9,8 +9,10 @@ export interface LocationSearchListProps {
   /** Why "Use Current Location" failed, shown under that row; empty when it didn't. */
   deviceMessage: string;
   recentMessage: string;
-  /** The section where a pin was just refused because all are taken, or null. */
+  /** The section where a pin was just refused because all are taken, or null. Web only: native shows an alert. */
   pinsFullIn: LocationSection['id'] | null;
+  /** Goes up with each refused pin, so a repeat brings the note back into view. */
+  pinsFullAttempt: number;
   isLoading: boolean;
   isSearching: boolean;
   resultsCount: number;

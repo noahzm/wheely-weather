@@ -669,7 +669,8 @@ export function formatKitTiming(timing: KitTiming): string {
  * drift apart. Ranges are the temperatures that still rate a ride day.
  */
 export const PIN_MESSAGES = {
-  FULL: (max: number) => `All ${max} pins are taken. Unpin a place to make room.`,
+  FULL_TITLE: (max: number) => `All ${max} pins are taken.`,
+  FULL_HINT: 'Unpin a place to make room.',
 };
 
 export const CLIMATE_MESSAGES = {
