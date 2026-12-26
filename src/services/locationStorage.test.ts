@@ -236,6 +236,16 @@ describe('pinned locations', () => {
     await expect(loadPinnedLocations()).resolves.toEqual([place(2)]);
   });
 
+  it('keeps every change when several overlap', async () => {
+    await addPinnedLocation(place(1));
+    await Promise.all([
+      addPinnedLocation(place(2)),
+      removePinnedLocation(1, -100),
+      addPinnedLocation(place(3)),
+    ]);
+    await expect(loadPinnedLocations()).resolves.toEqual([place(3), place(2)]);
+  });
+
   it('ignores an invalid place', async () => {
     await expect(addPinnedLocation({ lat: 1, lon: 1, label: '' })).resolves.toEqual([]);
   });
@@ -278,9 +288,13 @@ describe('settings', () => {
     expect(storage.multiGet).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back to defaults when storage fails', async () => {
+  // A home we couldn't read must not look never-set, or auto-assign overwrites it.
+  it('falls back to defaults, keeping home off limits, when storage fails', async () => {
     storage.multiGet.mockRejectedValueOnce(new Error('disk full'));
-    await expect(loadAllSettings()).resolves.toEqual(DEFAULT_SETTINGS);
+    await expect(loadAllSettings()).resolves.toEqual({
+      ...DEFAULT_SETTINGS,
+      homeLocationChosen: true,
+    });
     expect(captureError).toHaveBeenCalledWith(expect.anything(), { where: 'loadAllSettings' });
   });
 });

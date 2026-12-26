@@ -112,6 +112,31 @@ export function placeKey(item: RowItem): string {
   return item._kind ?? item._completionId ?? `${item.lat}-${item.lon}`;
 }
 
+/** What the rider changed in the saved lists since a forecast load began. */
+export interface PlaceEdits {
+  /** The pins after the last toggle, or null when none were toggled. */
+  pins: RecentLocation[] | null;
+  /** `placeKey`s removed from Recent. */
+  removedRecents: Set<string>;
+}
+
+export function noPlaceEdits(): PlaceEdits {
+  return { pins: null, removedRecents: new Set() };
+}
+
+/** Keeps the rider's edits over lists a load may have read before they were made. */
+export function applyPlaceEdits<
+  T extends { pinnedLocations: RecentLocation[]; recentLocations: RecentLocation[] },
+>(loaded: T, edits: PlaceEdits): T {
+  return {
+    ...loaded,
+    pinnedLocations: edits.pins ?? loaded.pinnedLocations,
+    recentLocations: loaded.recentLocations.filter(
+      (place) => !edits.removedRecents.has(placeKey(place)),
+    ),
+  };
+}
+
 /** Accessibility label for the pin/unpin location button. */
 export function pinAccessibilityLabel(pinned: boolean): string {
   return pinned ? 'Unpin location' : 'Pin location';

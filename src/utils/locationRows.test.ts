@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  applyPlaceEdits,
+  noPlaceEdits,
   CURRENT_PILL_ID,
   buildSections,
   homeAccessibilityLabel,
@@ -236,5 +238,24 @@ describe('houseNoteSection', () => {
   it('says nothing when no list has one', () => {
     expect(houseNoteSection(buildSections(false, [], [], [], null))).toBeNull();
     expect(houseNoteSection(buildSections(true, [AUSTIN], [], [], PORTLAND))).toBeNull();
+  });
+});
+
+describe('applyPlaceEdits', () => {
+  const austin = { lat: 30.27, lon: -97.74, label: 'Austin, TX' };
+  const tulsa = { lat: 36.15, lon: -95.99, label: 'Tulsa, OK' };
+  const loaded = { pinnedLocations: [austin], recentLocations: [austin, tulsa], kind: 'loaded' };
+
+  it('leaves the loaded lists alone when nothing was edited', () => {
+    expect(applyPlaceEdits(loaded, noPlaceEdits())).toEqual(loaded);
+  });
+
+  it('keeps pins toggled and recents removed during the load', () => {
+    const edits = { pins: [], removedRecents: new Set([placeKey(tulsa)]) };
+    expect(applyPlaceEdits(loaded, edits)).toEqual({
+      kind: 'loaded',
+      pinnedLocations: [],
+      recentLocations: [austin],
+    });
   });
 });

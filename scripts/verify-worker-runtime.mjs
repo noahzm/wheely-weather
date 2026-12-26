@@ -112,7 +112,7 @@ async function checkGeocoding(runtime, upstreamCalls) {
   assert.equal(upstreamCalls.length, 2);
   assert.equal(
     upstreamCalls[1].url,
-    'https://nominatim.openstreetmap.org/reverse?lat=42.360&lon=-71.059&format=json',
+    'https://nominatim.openstreetmap.org/reverse?lat=42.360&lon=-71.059&format=json&accept-language=en',
   );
 
   const unconfigured = await runtime.dispatchFetch(

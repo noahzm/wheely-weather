@@ -9,11 +9,13 @@ const NOMINATIM_SEARCH = 'https://nominatim.openstreetmap.org/search';
 const NOMINATIM_REVERSE = 'https://nominatim.openstreetmap.org/reverse';
 export { NominatimProxy } from './nominatim';
 
-const SEARCH_CACHE_CONTROL = 'public, max-age=3600';
-const REVERSE_CACHE_CONTROL = 'public, max-age=86400';
+const GEOCODE_CACHE_CONTROL = 'public, max-age=86400';
 // Nominatim's usage policy requires caching results. Its answers are cached at
 // the edge for as long as browsers keep them, so a place looked up by one rider
 // is answered from the cache for the next.
+// Without a language Nominatim answers in each place's own (Munich as München),
+// and the app is in English.
+const NOMINATIM_PARAMS = 'format=json&accept-language=en';
 // Reverse lookups only name the town: round to ~100 m so nearby riders share
 // cache entries and Nominatim never sees a precise position.
 const REVERSE_COORD_DECIMALS = 3;
@@ -69,7 +71,6 @@ export default {
       const response = await handleGeocode(
         request,
         search ? buildSearchUrl(url) : buildReverseUrl(url),
-        { cacheControl: search ? SEARCH_CACHE_CONTROL : REVERSE_CACHE_CONTROL },
         env,
       );
       // Local Expo web clients use this deployed proxy too, so they cannot
@@ -101,8 +102,10 @@ function buildSearchUrl(url: URL): GeocodeTarget {
   const q = url.searchParams.get('q')?.trim();
   if (!q) return { error: 'Missing q parameter' };
   if (q.length > MAX_QUERY_LENGTH) return { error: 'Query too long' };
+  // Nominatim ignores case, so "Boston" and "boston " can share a cache entry.
+  const query = encodeURIComponent(q.toLowerCase().replaceAll(/\s+/g, ' '));
   return {
-    url: `${NOMINATIM_SEARCH}?q=${encodeURIComponent(q)}&format=json&addressdetails=1&limit=5`,
+    url: `${NOMINATIM_SEARCH}?q=${query}&${NOMINATIM_PARAMS}&addressdetails=1&limit=5`,
   };
 }
 
@@ -132,7 +135,7 @@ function buildReverseUrl(url: URL): GeocodeTarget {
   if ('error' in coords) return coords;
   const lat = coords.lat.toFixed(REVERSE_COORD_DECIMALS);
   const lon = coords.lon.toFixed(REVERSE_COORD_DECIMALS);
-  return { url: `${NOMINATIM_REVERSE}?lat=${lat}&lon=${lon}&format=json` };
+  return { url: `${NOMINATIM_REVERSE}?lat=${lat}&lon=${lon}&${NOMINATIM_PARAMS}` };
 }
 
 /** Workers' shared edge cache; absent outside the Workers runtime (tests). */
@@ -217,12 +220,7 @@ async function handleForecast(
   }
 }
 
-async function handleGeocode(
-  request: Request,
-  target: GeocodeTarget,
-  { cacheControl }: { cacheControl: string },
-  env: Env,
-): Promise<Response> {
+async function handleGeocode(request: Request, target: GeocodeTarget, env: Env): Promise<Response> {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders() });
   }
@@ -256,7 +254,7 @@ async function handleGeocode(
       status: res.status,
       headers: {
         ...jsonHeaders(),
-        'Cache-Control': cacheControl,
+        'Cache-Control': GEOCODE_CACHE_CONTROL,
       },
     });
     // The object handles all misses; successful answers remain cached at each
