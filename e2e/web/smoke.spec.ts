@@ -402,6 +402,8 @@ test('the rider pauses offscreen and responds to live reduced-motion changes', a
 });
 
 test('a ninth pin is refused with a message and keeps the others', async ({ page }) => {
+  // The note jumps instead of gliding, so the scrolls below can't overlap.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => {
     const pins = Array.from({ length: 8 }, (_, i) => ({
       lat: 30 + i,
@@ -430,14 +432,7 @@ test('a ninth pin is refused with a message and keeps the others', async ({ page
     });
   await page.getByRole('button', { name: 'Pin location', exact: true }).first().click();
   await expect.poll(onTop).toBe(true);
-  // Tapping again after scrolling away brings it back. The first scroll glides, so
-  // let it finish: a jump in the middle of it can be overridden.
-  const scrollY = () => page.evaluate(() => window.scrollY);
-  await expect(async () => {
-    const before = await scrollY();
-    await page.waitForTimeout(150);
-    expect(await scrollY()).toBe(before);
-  }).toPass();
+  // Tapping again after scrolling away brings it back.
   await page.evaluate(() => {
     window.scrollTo(0, 0);
   });
