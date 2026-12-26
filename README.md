@@ -57,31 +57,30 @@ Use `npm run check:code` for a quick review and `npm run check` for the full loc
 Both generate Expo route types once, during lint. Standalone `npm run typecheck` also
 generates them.
 
-| Command                  | What it does                                                        |
-| ------------------------ | ------------------------------------------------------------------- |
-| `npm run check:code`     | Check formatting, lint, types and unit test coverage                |
-| `npm run check`          | Run check:code, build and verify web, run Doctor and verify Worker  |
-| `npm run check:deploy`   | Run check:code and verify the existing web export for Cloudflare    |
-| `npm test`               | Run unit tests                                                      |
-| `npm run test:coverage`  | Run unit tests with coverage floors                                 |
-| `npm run doctor`         | Check Expo SDK dependencies and project compatibility               |
-| `npm run build:web`      | Export the web app to `dist/`                                       |
-| `npm run verify:web`     | Check exported pages for missing scripts and CSP violations         |
-| `npm run test:web`       | Run Chromium and mobile WebKit smoke tests against `dist/`          |
-| `npm run references:web` | Regenerate light and dark mobile web screenshots from `dist/`       |
-| `npm run verify:worker`  | Test the Worker runtime, SQLite object and cache with mocked APIs   |
-| `npm run preflight:ios`  | Check simulator, dev client, Metro, Java and Maestro readiness      |
-| `npm run ios`            | Build or reinstall the iOS development client                       |
-| `npm run dev:ios`        | Open the installed client and start or reuse Metro                  |
-| `npm run test:ios`       | Prepare the simulator, run Maestro and clean up temporary resources |
-| `npm run ios:clean`      | Regenerate the native iOS project and run it                        |
+| Command                 | What it does                                                        |
+| ----------------------- | ------------------------------------------------------------------- |
+| `npm run check:code`    | Check formatting, lint, types and unit test coverage                |
+| `npm run check`         | Run check:code, build and verify web, run Doctor and verify Worker  |
+| `npm run check:deploy`  | Run check:code and verify the existing web export for Cloudflare    |
+| `npm test`              | Run unit tests                                                      |
+| `npm run test:coverage` | Run unit tests with coverage floors                                 |
+| `npm run doctor`        | Check Expo SDK dependencies and project compatibility               |
+| `npm run build:web`     | Export the web app to `dist/`                                       |
+| `npm run verify:web`    | Check exported pages for missing scripts and CSP violations         |
+| `npm run test:web`      | Run Chromium and mobile WebKit smoke tests against `dist/`          |
+| `npm run verify:worker` | Test the Worker runtime, SQLite object and cache with mocked APIs   |
+| `npm run preflight:ios` | Check simulator, dev client, Metro, Java and Maestro readiness      |
+| `npm run ios`           | Build or reinstall the iOS development client                       |
+| `npm run dev:ios`       | Open the installed client and start or reuse Metro                  |
+| `npm run test:ios`      | Prepare the simulator, run Maestro and clean up temporary resources |
+| `npm run ios:clean`     | Regenerate the native iOS project and run it                        |
 
 For browser tests, install the browsers once with `npx playwright install chromium webkit`,
 then run `npm run check` followed by `npm run test:web`. CI installs the browser dependencies
 and runs both. The tests use mock forecasts and block external network requests.
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for the local iOS preflight, resource
-constraints, EAS fallback and [visual references](./docs/visual-references/README.md).
+constraints and EAS fallback.
 
 ## Project structure
 

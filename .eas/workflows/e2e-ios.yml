@@ -1,5 +1,5 @@
 # Runs the Maestro flows (.maestro/) against a Release simulator build on EAS,
-# so a release doesn't need `npm run e2e:ios` on the laptop. The flows run
+# so a release doesn't need `npm run test:ios` on the laptop. The flows run
 # inside the `e2e` build itself (see .eas/build/e2e-ios.yml).
 #
 # Manual only, never on push:
