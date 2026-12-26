@@ -53,7 +53,7 @@ const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
     'Trainer weather',
     'Hard pass',
     'Wax your chain',
-    'Pet the cat',
+    'Keep it parked',
     'The sky has a flat',
     'The bike can wait',
   ],
