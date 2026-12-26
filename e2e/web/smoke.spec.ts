@@ -400,3 +400,30 @@ test('the rider pauses offscreen and responds to live reduced-motion changes', a
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await moving();
 });
+
+test('a ninth pin is refused with a message and keeps the others', async ({ page }) => {
+  await page.addInitScript(() => {
+    const pins = Array.from({ length: 8 }, (_, i) => ({
+      lat: 30 + i,
+      lon: -90,
+      label: `Pin ${i}`,
+    }));
+    localStorage.setItem('ww_pinned_locations', JSON.stringify(pins));
+    localStorage.setItem(
+      'ww_recent_locations',
+      JSON.stringify([{ lat: 45, lon: -90, label: 'Raleigh, NC' }]),
+    );
+  });
+  await page.goto('/location');
+  const unpin = page.getByRole('button', { name: 'Unpin location' });
+  const full = page.getByText('All 8 pins are taken. Unpin a place to make room.');
+  await expect(unpin).toHaveCount(8);
+  await page.getByRole('button', { name: 'Pin location', exact: true }).click();
+  await expect(full).toBeVisible();
+  await expect(unpin).toHaveCount(8);
+
+  await unpin.first().click();
+  await expect(full).toHaveCount(0);
+  await page.getByRole('button', { name: 'Pin location', exact: true }).first().click();
+  await expect(unpin).toHaveCount(8);
+});

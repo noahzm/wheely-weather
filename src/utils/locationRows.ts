@@ -112,6 +112,17 @@ export function placeKey(item: RowItem): string {
   return item._kind ?? item._completionId ?? `${item.lat}-${item.lon}`;
 }
 
+/** The section to show the "pins are full" note under: the one with the place just refused. */
+export function pinsFullSection(
+  sections: readonly LocationSection[],
+  refusedKey: string | null,
+): LocationSection['id'] | null {
+  if (refusedKey === null) return null;
+  return (
+    sections.find(({ data }) => data.some((item) => placeKey(item) === refusedKey))?.id ?? null
+  );
+}
+
 /** What the rider changed in the saved lists since a forecast load began. */
 export interface PlaceEdits {
   /** The pins after the last toggle, or null when none were toggled. */

@@ -8,7 +8,8 @@ import { Check, House, Navigation, Pin, X } from './icons';
 import { ThemedText } from '@/components/themed-text';
 import { useWheelyColors } from '@/hooks/use-theme';
 import { Fonts, Radius, Spacing, Type, FontWeightSemibold } from '@/constants/theme';
-import { CLIMATE_MESSAGES } from '@/domain';
+import { CLIMATE_MESSAGES, PIN_MESSAGES } from '@/domain';
+import { PINS_MAX } from '@/services/locationStorage';
 import { withAlpha } from '@/utils/colors';
 
 import { HapticPressable, PlatformIcon, PressedOpacity } from './primitives';
@@ -209,6 +210,7 @@ export function LocationSearchList({
   message,
   deviceMessage,
   recentMessage,
+  pinsFullIn,
   isLoading,
   isSearching,
   resultsCount: _resultsCount,
@@ -294,6 +296,14 @@ export function LocationSearchList({
                 accessibilityLiveRegion="polite"
               >
                 {deviceMessage}
+              </ThemedText>
+            )}
+            {section.id === pinsFullIn && (
+              <ThemedText
+                style={[styles.deviceMessage, { color: c.mutedInk }]}
+                accessibilityLiveRegion="polite"
+              >
+                {PIN_MESSAGES.FULL(PINS_MAX)}
               </ThemedText>
             )}
             {section.id === houseNoteId && (

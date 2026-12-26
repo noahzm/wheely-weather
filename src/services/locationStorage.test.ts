@@ -221,12 +221,12 @@ describe('recent locations', () => {
 });
 
 describe('pinned locations', () => {
-  it('adds to the front, moves an existing pin forward, and caps at eight', async () => {
+  it('adds to the front, moves an existing pin forward, and refuses a ninth', async () => {
     for (const lat of [1, 2, 3, 4, 5, 6, 7, 8, 9]) await addPinnedLocation(place(lat));
     const pins = await addPinnedLocation(place(5));
 
     expect(pins).toHaveLength(8);
-    expect(pins.map((p) => p.lat)).toEqual([5, 9, 8, 7, 6, 4, 3, 2]);
+    expect(pins.map((p) => p.lat)).toEqual([5, 8, 7, 6, 4, 3, 2, 1]);
   });
 
   it('removes a pin by coordinates', async () => {

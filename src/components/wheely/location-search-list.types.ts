@@ -9,6 +9,8 @@ export interface LocationSearchListProps {
   /** Why "Use Current Location" failed, shown under that row; empty when it didn't. */
   deviceMessage: string;
   recentMessage: string;
+  /** The section where a pin was just refused because all are taken, or null. */
+  pinsFullIn: LocationSection['id'] | null;
   isLoading: boolean;
   isSearching: boolean;
   resultsCount: number;

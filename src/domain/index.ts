@@ -2,6 +2,7 @@ export { CONDITION_DISPLAY, THRESHOLDS } from './constants';
 export { describeClimateAdjustment, resolveThresholds } from './acclimatization';
 export {
   CLIMATE_MESSAGES,
+  PIN_MESSAGES,
   KIT_ZONE_LABELS,
   RIDE_LENGTH_MESSAGES,
   formatIssuesAsSentence,
