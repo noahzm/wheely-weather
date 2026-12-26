@@ -31,7 +31,7 @@ export function getCachedPlaceVerdict(
   const { weather, location, acclimatization } = cached.snapshot;
   const verdict = getRideVerdict(weather, acclimatization.thresholds, tempUnit);
   return {
-    label: getRideVerdictLabel(verdict, location),
+    label: getRideVerdictLabel(verdict, location, acclimatization.thresholds),
     condition: verdict.condition,
     waiting: verdict.when === 'wait',
   };

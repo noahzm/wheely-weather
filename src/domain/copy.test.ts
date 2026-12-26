@@ -32,7 +32,7 @@ describe('verdict labels', () => {
     const seen = { yes: new Set<string>(), maybe: new Set<string>() };
     for (let i = 0; i < 200; i++) {
       for (const status of ['yes', 'maybe'] as const) {
-        const label = getVerdictLabel(status, `Place ${i}`, '2 PM');
+        const label = getVerdictLabel(status, `Place ${i}`, { waitFrom: '2 PM' });
         expect(label).toMatch(/ 2 PM$/);
         seen[status].add(label);
       }
@@ -44,7 +44,7 @@ describe('verdict labels', () => {
 
   it('ignores the wait time on a no-go day', () => {
     vi.setSystemTime(new Date(2026, 8, 24, 9, 0, 0));
-    expect(getVerdictLabel('no', 'A', '2 PM')).toBe(getVerdictLabel('no', 'A'));
+    expect(getVerdictLabel('no', 'A', { waitFrom: '2 PM' })).toBe(getVerdictLabel('no', 'A'));
   });
 
   it('returns a stable label for the same status and location seed', () => {
@@ -72,9 +72,7 @@ describe('verdict labels', () => {
     const labelsOn = (date: Date, daysAhead: number) => {
       vi.setSystemTime(date);
       return new Set(
-        Array.from({ length: 200 }, (_, i) =>
-          getVerdictLabel('yes', `Place ${i}`, null, daysAhead),
-        ),
+        Array.from({ length: 200 }, (_, i) => getVerdictLabel('yes', `Place ${i}`, { daysAhead })),
       );
     };
     const friday = new Date(2026, 6, 3, 9);

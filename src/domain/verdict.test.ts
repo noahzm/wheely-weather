@@ -377,6 +377,34 @@ describe('getRideKitTitle', () => {
   });
 });
 
+describe('getRideVerdictLabel on a no-go day', () => {
+  const rated = getRideVerdict(rainyMorning([day({}, window(14, 17))]), THRESHOLDS).rated;
+  const labels = (fields: Partial<Weather>) => {
+    const verdict: RideVerdict = {
+      ...getRideVerdict(rainyMorning([day({}, window(14, 17))]), THRESHOLDS),
+      status: 'no',
+      when: 'now',
+      condition: 'poor',
+      rated: { ...rated, ...fields },
+    };
+    return new Set(
+      Array.from({ length: 200 }, (_, i) => getRideVerdictLabel(verdict, `Place ${i}`)),
+    );
+  };
+
+  it.each<[string, Partial<Weather>]>([
+    ['ice', { weatherCode: 66 }],
+    ['storms', { hasThunderstorms: true, weatherCode: 95 }],
+    ['heat', { temperature: 92 }],
+  ])('drops the jokes for %s', (_, fields) => {
+    expect(labels(fields)).toEqual(new Set(['Not today', 'Keep it parked', 'Hard pass']));
+  });
+
+  it('keeps them when the day is only unpleasant', () => {
+    expect(labels({ windSpeed: 27 })).toContain('Couch miles');
+  });
+});
+
 describe('getVerdictDetail', () => {
   const verdict = (overrides: Partial<RideVerdict>): RideVerdict => ({
     ...getRideVerdict(rainyMorning([day({}, window(14, 17))]), THRESHOLDS),

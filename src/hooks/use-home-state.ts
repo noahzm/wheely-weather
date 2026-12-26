@@ -50,7 +50,7 @@ export function deriveHomeState(
       getNextGoodRide(weather.daily, verdict) ??
       (verdict.when === 'current' ? verdict.message.timing : null),
     forTomorrow: verdict.when === 'tomorrow',
-    label: getRideVerdictLabel(verdict, location),
+    label: getRideVerdictLabel(verdict, location, thresholds),
     verdictWeatherCode: verdict.weatherCode,
     waiting: verdict.when === 'wait',
     dark: isVerdictDark(verdict, weather),
