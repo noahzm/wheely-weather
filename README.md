@@ -14,12 +14,10 @@ A cyclist-first weather app for iOS, Android, and the web. Live at [wheelyweathe
 </a>
 
 <p>
-  <img src="./assets/images/screenshot-ideal.png" alt="Home screen, ideal ride conditions" width="45%" />
-  <img src="./assets/images/screenshot-poor.png" alt="Home screen, poor ride conditions" width="45%" />
+  <img src="./assets/images/readme-hero.png" alt="Three home screens: a five-star ride day, a thunderstorm with a severe weather warning, and a clear night in dark mode" width="100%" />
 </p>
 <p>
-  <img src="./assets/images/screenshot-week.png" alt="Week ahead with daily ride ratings" width="45%" />
-  <img src="./assets/images/screenshot-dark.png" alt="Home screen in dark mode" width="45%" />
+  <img src="./assets/images/readme-features.png" alt="Close-ups of the hourly ride ratings, what to wear on a cold day, and the week ahead with its best ride day" width="100%" />
 </p>
 
 ## Features
