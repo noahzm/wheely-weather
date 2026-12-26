@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyPlaceEdits,
   noPlaceEdits,
+  pinsFullSection,
   CURRENT_PILL_ID,
   buildSections,
   homeAccessibilityLabel,
@@ -257,5 +258,19 @@ describe('applyPlaceEdits', () => {
       pinnedLocations: [],
       recentLocations: [austin],
     });
+  });
+});
+
+describe('pinsFullSection', () => {
+  const austin = { lat: 30.27, lon: -97.74, label: 'Austin, TX' };
+  const sections = buildSections(false, [], [], [austin]);
+
+  it('finds the list holding the refused place', () => {
+    expect(pinsFullSection(sections, placeKey(austin))).toBe('recent');
+  });
+
+  it('is null when nothing was refused or the place is no longer listed', () => {
+    expect(pinsFullSection(sections, null)).toBeNull();
+    expect(pinsFullSection([], placeKey(austin))).toBeNull();
   });
 });

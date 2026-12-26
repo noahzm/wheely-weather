@@ -39,7 +39,7 @@ const TEMP_UNIT_KEY = 'ww_temp_unit';
 const RIDE_DURATION_KEY = 'ww_ride_duration';
 const NIGHT_RIDING_KEY = 'ww_night_riding';
 const RECENTS_MAX = 4;
-const PINS_MAX = 8;
+export const PINS_MAX = 8;
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -273,16 +273,19 @@ async function readPinnedLocations(): Promise<RecentLocation[]> {
   }
 }
 
-/** Adds a location to the pinned locations list, moving it to front if already present. */
+/**
+ * Adds a location to the pinned locations list, moving it to front if already
+ * present. A full list is left as it is: a new pin never pushes out an old one.
+ */
 export async function addPinnedLocation(place: RecentLocation): Promise<RecentLocation[]> {
   const normalized = normalizeRecentLocation(place);
   if (!normalized) return [];
-  const next = await updatePinnedLocations((current) =>
-    [
-      normalized,
-      ...current.filter((saved) => saved.lat !== normalized.lat || saved.lon !== normalized.lon),
-    ].slice(0, PINS_MAX),
-  );
+  const next = await updatePinnedLocations((current) => {
+    const others = current.filter(
+      (saved) => saved.lat !== normalized.lat || saved.lon !== normalized.lon,
+    );
+    return others.length < PINS_MAX ? [normalized, ...others] : current;
+  });
   return repairListLabels(next);
 }
 

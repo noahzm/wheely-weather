@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  PIN_MESSAGES,
   CLIMATE_MESSAGES,
   ALERT_MESSAGES,
   ISSUE_PHRASES,
@@ -271,5 +272,11 @@ describe('kit card copy', () => {
     expect(RIDE_LENGTH_MESSAGES.FOOTER()).toContain('every daylight hour');
     expect(RIDE_LENGTH_MESSAGES.FOOTER(false)).toContain('after dark');
     expect(RIDE_LENGTH_MESSAGES.FOOTER(true)).toContain('front and rear lights');
+  });
+});
+
+describe('PIN_MESSAGES', () => {
+  it('says how many pins there are and what to do', () => {
+    expect(PIN_MESSAGES.FULL(8)).toBe('All 8 pins are taken. Unpin a place to make room.');
   });
 });

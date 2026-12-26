@@ -668,6 +668,10 @@ export function formatKitTiming(timing: KitTiming): string {
  * Home climate settings copy, shared by the iOS and web forms so they can't
  * drift apart. Ranges are the temperatures that still rate a ride day.
  */
+export const PIN_MESSAGES = {
+  FULL: (max: number) => `All ${max} pins are taken. Unpin a place to make room.`,
+};
+
 export const CLIMATE_MESSAGES = {
   // The section is titled "Home climate", so rows don't repeat "home".
   TOGGLE: 'Adapt ratings',

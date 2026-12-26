@@ -4,7 +4,10 @@ import { useRouter } from 'expo-router';
 
 import {
   buildSections,
+  isPinned,
   isSavablePlace,
+  pinsFullSection,
+  placeKey,
   resolveSuggestedPlace,
   type RowItem,
 } from '@/utils/locationRows';
@@ -25,7 +28,7 @@ import {
 import { getMemoryCacheVersion, subscribeMemoryCache } from '@/services/forecastCache';
 import { REQUEST_TIMEOUT_ERROR } from '@/services/http';
 import { resolveSuggestion } from '@/services/locationSearch';
-import type { RecentLocation } from '@/services/locationStorage';
+import { PINS_MAX, type RecentLocation } from '@/services/locationStorage';
 import { captureError } from '@/services/telemetry';
 import { getCachedPlaceVerdict } from '@/services/placeVerdict';
 
@@ -42,6 +45,25 @@ function selectionErrorMessage(error: unknown): { message: string; report: boole
     return { message: 'Couldn’t load that place. Try again.', report: false };
   }
   return { message: 'Couldn’t load that place. Try again.', report: true };
+}
+
+/** Pins and unpins, refusing a new pin while every one is taken. */
+function usePinToggle({
+  pinnedLocations,
+  togglePin,
+}: Pick<ReturnType<typeof useForecast>, 'pinnedLocations' | 'togglePin'>) {
+  // The place last refused, so the list can say why beside it.
+  const [refusedPin, setRefusedPin] = useState<string | null>(null);
+  const handleTogglePin = (item: RowItem) => {
+    if (!isSavablePlace(item)) return;
+    if (pinnedLocations.length >= PINS_MAX && !isPinned(item, pinnedLocations)) {
+      setRefusedPin(placeKey(item));
+      return;
+    }
+    setRefusedPin(null);
+    void togglePin(item);
+  };
+  return { handleTogglePin, refusedPin };
 }
 
 /**
@@ -115,10 +137,7 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
     else setDeviceMessage(outcome.message);
   };
 
-  const handleTogglePin = (item: RowItem) => {
-    if (!isSavablePlace(item)) return;
-    void forecast.togglePin(item);
-  };
+  const { handleTogglePin, refusedPin } = usePinToggle(forecast);
 
   const { removeRecent } = forecast;
   const handleRemoveRecent =
@@ -171,6 +190,7 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
     message: selectionMessage || message,
     deviceMessage,
     recentMessage,
+    pinsFullIn: pinsFullSection(sections, refusedPin),
     isLoading,
     isSearching,
     resultsCount: results.length,
