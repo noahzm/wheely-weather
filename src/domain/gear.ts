@@ -1,5 +1,6 @@
 import {
   RAIN_AMOUNT_MM,
+  SNOW_BELOW_TEMP,
   THRESHOLDS,
   UV_GEAR,
   WET_ROADS_THRESHOLD,
@@ -7,6 +8,7 @@ import {
 } from './constants';
 import { GEAR_TIPS } from './copy';
 import { ALL_DAY_RIDE_HOURS } from './ride-window';
+import { isRainCode, isSnowy } from './weather-codes';
 
 import type {
   DailyWeather,
@@ -22,7 +24,13 @@ export interface RideWindow {
   minTemp: number;
   maxTemp: number;
   maxWind: number;
+  /** Strongest gust, or null when no hour has one. */
+  maxGust: number | null;
   maxRain: number;
+  /** Whatever falls in the wettest hour falls as snow. */
+  snowy: boolean;
+  /** Some hour's weather code says rain, whatever its chance. */
+  rainy: boolean;
   /** Heaviest expected hourly amount (mm); null if any hour lacks one. */
   maxPrecip: number | null;
   maxDewpoint: number;
@@ -61,8 +69,9 @@ export interface KitEntry {
 const RIDE_WINDOW_HOURS = 3;
 // Above this, the coolest hour already rates short sleeves without arm warmers
 // (the NEUTRAL band), and a wind layer only overheats a rider working into the
-// wind: it's relief, not a reason to pack a windbreaker.
-const WINDBREAKER_MAX_TEMP = 65;
+// wind: it's relief, not a reason to pack a windbreaker. A day that only gets
+// hotter from there needs no layer to take off either.
+const OUTER_LAYER_MAX_TEMP = 65;
 // How far the kit's cold bands follow a cold-adapted rider. The rating's cold
 // shift reaches 18°F because kit does most of the cold adapting
 // (deriveAcclimatization); following it fully put bib shorts and knee warmers
@@ -208,6 +217,20 @@ function maxPrecipitation(hours: { precipitation?: number | null }[]): number | 
   return amounts.every((amount): amount is number => amount != null) ? Math.max(...amounts) : null;
 }
 
+function maxGustOf(hours: { windGust: number | null }[]): number | null {
+  const gusts = hours.map((h) => h.windGust).filter((gust): gust is number => gust != null);
+  return gusts.length > 0 ? Math.max(...gusts) : null;
+}
+
+function wettestIsSnowy(
+  hours: Pick<HourlyWeather, 'rainChance' | 'temperature' | 'weatherCode'>[],
+): boolean {
+  const wettest = Math.max(...hours.map((h) => h.rainChance));
+  return hours
+    .filter((h) => h.rainChance === wettest)
+    .every((h) => isSnowy(h.temperature, h.weatherCode));
+}
+
 export function getRideWindow(
   weather: Weather,
   rideHours: RideHours | null,
@@ -232,6 +255,9 @@ export function getRideWindow(
       upcoming.length > 0
         ? Math.max(...upcoming.map((h) => h.rainChance))
         : startConditions.rainChance,
+    maxGust: maxGustOf(upcoming.length > 0 ? upcoming : [startConditions]),
+    snowy: wettestIsSnowy(upcoming.length > 0 ? upcoming : [startConditions]),
+    rainy: upcoming.some((h) => isRainCode(h.weatherCode)),
     maxPrecip: maxPrecipitation(upcoming.length > 0 ? upcoming : [startConditions]),
     maxDewpoint:
       upcoming.length > 0
@@ -266,6 +292,8 @@ function getTemperatureTips(w: RideWindow, thresholds: Thresholds = THRESHOLDS):
 
 function hasWetRoads(weather: Weather, w: RideWindow, before: BeforeRide): boolean {
   if (w.maxRain > 30) return false;
+  // Frozen roads don't spray; the verdict calls them icy.
+  if (w.maxTemp <= SNOW_BELOW_TEMP) return false;
   const code = weather.weatherCode;
   // Rain falling now only wets a ride that starts within the lookback.
   const isWetCode =
@@ -276,7 +304,7 @@ function hasWetRoads(weather: Weather, w: RideWindow, before: BeforeRide): boole
   // hours, plus the forecast hours ahead of a later window (rain now, dry ride
   // at noon).
   const recentRain = before.hours.some((hour) => rainedInHour(hour));
-  return isWetCode || recentRain;
+  return w.rainy || isWetCode || recentRain;
 }
 
 /**
@@ -288,6 +316,10 @@ function rainedInHour(hour: HourlyWeather): boolean {
   if (hour.precipitation != null) return hour.precipitation >= RAIN_AMOUNT_MM.TRACE;
   return hour.rainChance >= WET_ROADS_THRESHOLD.RECENT_RAIN_CHANCE;
 }
+
+/** Gusts call for a wind layer where they rate at least iffy, however light the wind between them. */
+export const isGustyRide = ({ maxGust }: RideWindow): boolean =>
+  maxGust != null && maxGust > THRESHOLDS.WIND_GUST.MARGINAL;
 
 /** Builds the weather-driven add-on tips (rain, wet roads, wind, UV, temp swing, mugginess). */
 function buildSupportingTips(
@@ -307,8 +339,11 @@ function buildSupportingTips(
 
   // Wind before the temperature swing: a kit takes one outer layer
   // (mergeTipItems), and a wind layer also covers a cool start.
-  if (w.maxWind > 15 && w.minTemp <= WINDBREAKER_MAX_TEMP) tips.push('WINDY');
-  if (w.maxTemp - w.minTemp >= 15) tips.push('TEMP_SWING');
+  const takesLayer = w.minTemp <= OUTER_LAYER_MAX_TEMP;
+  if (takesLayer && (w.maxWind > THRESHOLDS.WIND_SPEED.MARGINAL || isGustyRide(w))) {
+    tips.push('WINDY');
+  }
+  if (takesLayer && w.maxTemp - w.minTemp >= 15) tips.push('TEMP_SWING');
   if (w.maxUv >= UV_GEAR.SUNGLASSES) tips.push('UV_EXTREME');
   else if (w.maxUv >= UV_GEAR.SUNSCREEN) tips.push('UV_HIGH');
   if (w.maxDewpoint >= thresholds.DEWPOINT.MARGINAL) tips.push('MUGGY');
@@ -412,7 +447,10 @@ export function getDayGearSuggestion(
     minTemp,
     maxTemp,
     maxWind: day.windSpeed,
+    maxGust: day.windGust,
     maxRain: day.rainChance,
+    snowy: isSnowy(maxTemp, day.weatherCode),
+    rainy: isRainCode(day.weatherCode),
     maxPrecip: day.precipitation ?? null,
     maxDewpoint: day.dewpoint ?? 0,
     maxUv: day.uvMax ?? 0,

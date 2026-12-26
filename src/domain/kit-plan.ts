@@ -3,10 +3,12 @@
 // the same tips as getGearSuggestion, so the two never disagree about what to
 // wear; the timing comes from dressing each ride hour on its own.
 import { THRESHOLDS, type Thresholds } from './constants';
+import { isRainCode, isSnowy } from './weather-codes';
 import { GEAR_TIPS } from './copy';
 import {
   buildKitEntries,
   getRideWindow,
+  isGustyRide,
   selectHoursBeforeRide,
   selectRideHours,
   type GearTipKey,
@@ -27,9 +29,9 @@ export const KIT_ZONES: readonly KitZone[] = ['head', 'torso', 'arms', 'hands', 
 export type KitReason =
   | { kind: 'cold'; temperature: number; when: 'start' | 'finish' | 'low' }
   | { kind: 'swing'; degrees: number }
-  | { kind: 'rain'; chance: number }
+  | { kind: 'rain'; chance: number; snow?: boolean }
   | { kind: 'wetRoads' }
-  | { kind: 'wind'; speed: number }
+  | { kind: 'wind'; speed: number; gusts?: boolean }
   | { kind: 'uv'; index: number }
   | { kind: 'muggy'; dewpoint: number };
 
@@ -123,9 +125,12 @@ function zoneOf(item: GearTipItem): KitZone {
   return ZONE_BY_ICON.get(item.icon) ?? 'torso';
 }
 
-/** Warmers, gloves, caps and outer layers come off; tops and bottoms stay on. */
+// Worn or not worn all ride: nobody waits for UV 8 to put sunglasses on.
+const EYEWEAR_ICONS: ReadonlySet<string> = new Set(['Glasses', 'CyclingGlasses']);
+
+/** Warmers, gloves, caps and outer layers come off; tops, bottoms and glasses stay on. */
 function isRemovable(item: GearTipItem): boolean {
-  return !item.slot && !BASE_ICONS.has(item.icon);
+  return !item.slot && !BASE_ICONS.has(item.icon) && !EYEWEAR_ICONS.has(item.icon);
 }
 
 /** What an item does on the road. A kit's one outer layer is one job, gilet or jacket. */
@@ -138,7 +143,10 @@ function hourWindow(hour: HourlyWeather): RideWindow {
     minTemp: hour.temperature,
     maxTemp: hour.temperature,
     maxWind: hour.windSpeed,
+    maxGust: hour.windGust,
     maxRain: hour.rainChance,
+    snowy: isSnowy(hour.temperature, hour.weatherCode),
+    rainy: isRainCode(hour.weatherCode),
     maxPrecip: hour.precipitation ?? null,
     maxDewpoint: hour.dewpoint ?? 0,
     maxUv: hour.uv ?? 0,
@@ -153,13 +161,25 @@ function coldestWhen(hours: HourlyWeather[]): 'start' | 'finish' | 'low' {
   return coldest === hours.length - 1 ? 'finish' : 'low';
 }
 
+const rainReason = (w: RideWindow): KitReason => ({
+  kind: 'rain',
+  chance: w.maxRain,
+  ...(w.snowy && { snow: true }),
+});
+
+/** Names the gusts when they, not the steady wind, call for the layer. */
+const windReason = (w: RideWindow): KitReason =>
+  w.maxGust != null && isGustyRide(w) && w.maxWind <= THRESHOLDS.WIND_SPEED.MARGINAL
+    ? { kind: 'wind', speed: w.maxGust, gusts: true }
+    : { kind: 'wind', speed: w.maxWind };
+
 // The add-on tips, each with the reading that triggered it.
 const ADD_ON_REASONS: Partial<Record<GearTipKey, (w: RideWindow) => KitReason>> = {
   TEMP_SWING: (w) => ({ kind: 'swing', degrees: w.maxTemp - w.minTemp }),
-  RAIN_HIGH: (w) => ({ kind: 'rain', chance: w.maxRain }),
-  RAIN_POSSIBLE: (w) => ({ kind: 'rain', chance: w.maxRain }),
+  RAIN_HIGH: rainReason,
+  RAIN_POSSIBLE: rainReason,
   WET_ROADS: () => ({ kind: 'wetRoads' }),
-  WINDY: (w) => ({ kind: 'wind', speed: w.maxWind }),
+  WINDY: windReason,
   UV_EXTREME: (w) => ({ kind: 'uv', index: w.maxUv }),
   UV_HIGH: (w) => ({ kind: 'uv', index: w.maxUv }),
   MUGGY: (w) => ({ kind: 'muggy', dewpoint: w.maxDewpoint }),

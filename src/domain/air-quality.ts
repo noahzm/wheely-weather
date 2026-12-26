@@ -1,9 +1,7 @@
 import { THRESHOLDS, type Thresholds } from './constants';
-import { evaluateCondition, RANK } from './scoring';
+import { evaluateCondition, worseCondition as worse } from './scoring';
 
-import type { Condition, HourlyWeather, Weather } from '@/types/weather';
-
-const worse = (a: Condition, b: Condition): Condition => (RANK[a] <= RANK[b] ? a : b);
+import type { HourlyWeather, Weather } from '@/types/weather';
 
 /** Number of leading hours that are still today (the list is contiguous, so the hour wraps at midnight). */
 function countTodayHours(hourly: HourlyWeather[]): number {

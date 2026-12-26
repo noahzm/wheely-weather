@@ -3,15 +3,18 @@ import {
   isThunderstorm,
   getHourlyCondition,
   getDailyCondition,
+  isLightRainCode,
+  isRefrozen,
 } from '../domain/weather';
 import { heatIndex } from '../domain/heat-index';
 import {
+  applyRideWindow,
   hoursFromDaylight,
   selectBestRideWindows,
   type DailyRideWindow,
   type RideWindowHour,
 } from '../domain/ride-window';
-import type { Thresholds } from '../domain/constants';
+import { ROAD_ICE, type Thresholds } from '../domain/constants';
 import { normalizePercent } from '../utils/percent';
 
 import type { DailyWeather, DaylightHour, HourlyWeather, Weather } from '@/types/weather';
@@ -125,6 +128,20 @@ function currentHourStrForLocation(data: OpenMeteoData): string {
   return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}:00`;
 }
 
+/** Whether earlier rain has frozen on the road by the hour at `idx`. */
+function isIcyHour({ hourly }: OpenMeteoData, idx: number): boolean {
+  const temp = hourly.temperature_2m[idx];
+  if (temp == null) return false;
+  const from = Math.max(0, idx - ROAD_ICE.LASTS_HOURS);
+  const before = Array.from({ length: idx - from }, (_, i) => ({
+    temp: hourly.temperature_2m[from + i],
+    rainChance: normalizeRainChance(hourly.precipitation_probability[from + i]),
+    precip: hourly.precipitation?.[from + i] ?? null,
+    code: hourly.weather_code[from + i] ?? null,
+  }));
+  return isRefrozen(temp, before);
+}
+
 /** Builds a normalized hour record from one row of Open-Meteo hourly arrays. */
 function buildHourRecord(
   data: OpenMeteoData,
@@ -143,6 +160,7 @@ function buildHourRecord(
   const code = data.hourly.weather_code[idx] ?? null;
   const dewpoint = data.hourly.dewpoint_2m[idx] ?? null;
   const uv = data.hourly.uv_index?.[idx] ?? 0;
+  const icy = isIcyHour(data, idx);
   return {
     hour: Number.parseInt(t.slice(11, 13), 10),
     temperature,
@@ -155,8 +173,9 @@ function buildHourRecord(
     dewpoint,
     weatherCode: code,
     uv,
+    ...(icy && { icy }),
     condition: getHourlyCondition(
-      { temperature, wind, gust, rain, precip, code, dewpoint },
+      { temperature, wind, gust, rain, precip, code, dewpoint, icy },
       thresholds,
     ),
   };
@@ -227,6 +246,19 @@ function roundClockHour(iso: string): number {
 }
 
 /**
+ * A day's sun times as clock hours. In a far-north summer the sun sets after
+ * midnight (Reykjavik in June: up 2:55 AM, down 12:03 AM), so that day is light
+ * to its end; read as hour 0, the sunset left it no daylight at all. Equal times
+ * are a provider's stand-in for no sunrise or sunset, and stay equal.
+ */
+function toDaylightHours(sunrise: string, sunset: string): DaylightHours {
+  const sunriseHour = roundClockHour(sunrise);
+  const setsAfterMidnight =
+    sunset.slice(0, 10) > sunrise.slice(0, 10) || sunset.slice(11, 16) < sunrise.slice(11, 16);
+  return { sunriseHour, sunsetHour: setsAfterMidnight ? 24 : roundClockHour(sunset) };
+}
+
+/**
  * Per-date daylight window (sunrise/sunset hours) so temperature can be rated on
  * ridable hours only, ignoring overnight lows nobody would ride in.
  */
@@ -235,12 +267,7 @@ function buildDaylightByDate(data: OpenMeteoData): Record<string, DaylightHours>
   for (const [i, dateStr] of data.daily.time.entries()) {
     const sr = data.daily.sunrise?.[i];
     const ss = data.daily.sunset?.[i];
-    if (sr && ss) {
-      daylightByDate[dateStr] = {
-        sunriseHour: roundClockHour(sr),
-        sunsetHour: roundClockHour(ss),
-      };
-    }
+    if (sr && ss) daylightByDate[dateStr] = toDaylightHours(sr, ss);
   }
   return daylightByDate;
 }
@@ -338,6 +365,10 @@ function buildBestRideWindows(
 ): Record<string, DailyRideWindow> {
   const hoursByDate: Record<string, RideWindowHour[]> = {};
   const currentHourKey = toHourlyTimeKey(data.current?.time) ?? currentHourStrForLocation(data);
+  // Light rain falling now lasts until the first hour without it.
+  const nowIdx = resolveCurrentHourIndex(data.hourly.time, currentHourKey);
+  let rainEnds = Math.max(nowIdx, 0);
+  while (nowIdx !== -1 && isLightRainCode(data.hourly.weather_code[rainEnds])) rainEnds++;
 
   for (const [i, time] of data.hourly.time.entries()) {
     if (time < currentHourKey) continue;
@@ -366,6 +397,8 @@ function buildBestRideWindows(
       weatherCode: data.hourly.weather_code[i] ?? null,
       uv: data.hourly.uv_index?.[i] ?? null,
       ...(darkness ? { darkness } : {}),
+      icy: isIcyHour(data, i),
+      inRain: i < rainEnds,
     });
     hoursByDate[date] = dateHours;
   }
@@ -426,27 +459,6 @@ function buildFallbackDailyWeather(
     rainChance: fallbackRainChance,
     weatherCode: code,
     condition: fallbackCondition,
-  };
-}
-
-function applyRideWindow(day: DailyWeather, window: DailyRideWindow): DailyWeather {
-  return {
-    ...day,
-    rideWindow: {
-      startHour: window.startHour,
-      endHour: window.endHour,
-      tempLow: window.tempLow,
-      tempHigh: window.tempHigh,
-    },
-    dewpoint: window.dewpoint,
-    windSpeed: window.windSpeed,
-    windGust: window.windGust,
-    rainChance: window.rainChance,
-    precipitation: window.precipitation,
-    uvMax: window.uvMax,
-    heatIndexMax: window.heatIndexMax,
-    weatherCode: window.weatherCode,
-    condition: window.condition,
   };
 }
 
@@ -535,10 +547,7 @@ function parseDaylightHours(data: OpenMeteoData): DaylightHours | null {
   // Open-Meteo (timezone=auto) returns these as naive strings in the forecast
   // location's timezone. Parse the hour from the string directly so the value
   // matches hourly.time hours rather than shifting by the browser's TZ offset.
-  return {
-    sunriseHour: roundClockHour(sunrise),
-    sunsetHour: roundClockHour(sunset),
-  };
+  return toDaylightHours(sunrise, sunset);
 }
 
 /**
@@ -666,6 +675,7 @@ export function buildWeatherFromData(
     hourIdx === -1 ? 0 : normalizeRainChance(data.hourly.precipitation_probability[hourIdx]);
 
   const observedData = mergeNowObservation(data, data.current, hourIdx);
+  const asOf = Date.parse(`${currentHourStr}:00Z`) - (data.utc_offset_seconds ?? 0) * 1000;
 
   return {
     temperature: data.current.temperature_2m,
@@ -677,6 +687,8 @@ export function buildWeatherFromData(
     precipitation: hourIdx === -1 ? null : (data.hourly.precipitation?.[hourIdx] ?? null),
     weatherCode: data.current.weather_code,
     hasThunderstorms: isThunderstorm(data.current.weather_code),
+    icy: hourIdx !== -1 && isIcyHour(observedData, hourIdx),
+    ...(data.utc_offset_seconds != null && Number.isFinite(asOf) && { asOf }),
     condition: getWeatherDescription(data.current.weather_code),
     dewpoint: data.current.dewpoint_2m,
     aqi: null,

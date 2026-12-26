@@ -12,6 +12,7 @@ import {
 } from '@/domain';
 import { resolveKitIcon } from '@/components/wheely/kit-icon-keys';
 import { applyAirQualityToToday } from '@/domain/air-quality';
+import { applyExtremeAlerts } from '@/domain/extreme-alerts';
 import type { Thresholds } from '@/domain/constants';
 import { getVerdictSky } from '@/domain/verdict-sky';
 import type { Sky } from '@/domain/weather-codes';
@@ -322,7 +323,8 @@ function buildVerdict(weather: Weather, options: BuildVerdictOptions): WidgetVer
     windowSpan: formatWindowSpan(verdict),
     windowStart,
     windowEnd,
-    kit: buildWidgetKit(weather, verdict, options),
+    // Dressed from the rated window's conditions, like the home card's kit.
+    kit: buildWidgetKit(verdict.rated, verdict, options),
   };
 }
 
@@ -362,11 +364,14 @@ export function upcomingForecasts(
     if (!later) break;
     const sameDay = fetchedDate != null && later.current?.time?.slice(0, 10) === fetchedDate;
     const weather = applyAirQualityToToday(
-      {
-        ...buildWeatherFromData(later, thresholds, windowHours, nightRiding),
-        aqi: sameDay ? aqi : null,
-        nwsAlerts,
-      },
+      applyExtremeAlerts(
+        {
+          ...buildWeatherFromData(later, thresholds, windowHours, nightRiding),
+          aqi: sameDay ? aqi : null,
+          nwsAlerts,
+        },
+        thresholds,
+      ),
       thresholds,
     );
     const fallbackAt = new Date(topOfHour.getTime() + k * HOUR_MS);
