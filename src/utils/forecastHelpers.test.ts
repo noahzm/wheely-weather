@@ -97,24 +97,33 @@ describe('getBestDayInfo', () => {
     expect(getBestDayInfo(daily).index).toBe(1);
   });
 
-  it('caps the best-day search to the next 5 rideable days', () => {
+  it('favors the next 5 rideable days over an equally rated later day', () => {
     const fair = day({ condition: 'fair', windSpeed: 12, rainChance: 15 });
-    const ideal = day({ condition: 'good', windSpeed: 3, rainChance: 0 });
-    // Day 6 (index 5) is ideal, but beyond the 5-day horizon when Today is rideable.
-    const todayOpen = [fair, fair, fair, fair, fair, ideal, ideal, ideal];
-    expect(getBestDayInfo(todayOpen).index).toBe(0);
+    const calm = day({ condition: 'fair', windSpeed: 0, rainChance: 0 });
+    // Day 6 (index 5) scores higher, but its calm is too far out to trust.
+    expect(getBestDayInfo([fair, fair, fair, fair, fair, calm]).index).toBe(0);
 
-    // When Today is done, the 5-day horizon covers Tomorrow through index 5 (not 6+).
-    const todayDone = [
-      day({ condition: 'good', rideWindowUnavailable: true }),
-      fair,
-      fair,
-      fair,
-      fair,
-      ideal,
-      day({ condition: 'good', windSpeed: 0, rainChance: 0 }),
-    ];
-    expect(getBestDayInfo(todayDone).index).toBe(5);
+    // When Today is done, the 5 days run from Tomorrow through index 5.
+    const todayDone = day({ condition: 'good', rideWindowUnavailable: true });
+    expect(getBestDayInfo([todayDone, fair, fair, fair, fair, calm, calm]).index).toBe(5);
+  });
+
+  it('gives the pick to the soonest later day with a better rating', () => {
+    const fair = day({ condition: 'fair', windSpeed: 3, rainChance: 0 });
+    const good = day({ condition: 'good', windSpeed: 12, rainChance: 15 });
+    const calmGood = day({ condition: 'good', windSpeed: 0, rainChance: 0 });
+    expect(getBestDayInfo([fair, fair, fair, fair, fair, fair, good, calmGood]).index).toBe(6);
+
+    // The highest rating wins, even after a smaller step up.
+    const iffy = day({ condition: 'marginal' });
+    expect(getBestDayInfo([iffy, iffy, iffy, iffy, iffy, fair, good]).index).toBe(6);
+  });
+
+  it('keeps the near pick when it already has the top rating', () => {
+    const fair = day({ condition: 'fair' });
+    const good = day({ condition: 'good', windSpeed: 12, rainChance: 15 });
+    const calmGood = day({ condition: 'good', windSpeed: 0, rainChance: 0 });
+    expect(getBestDayInfo([fair, fair, good, fair, fair, fair, calmGood]).index).toBe(2);
   });
 
   // Each row isolates one rationale branch for the single (best) day.

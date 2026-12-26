@@ -89,12 +89,13 @@ function bestDayRationale(
   return 'Solid riding weather';
 }
 
-// Cap the "Best bet" highlight to the next 5 rideable days: far-out model
+// Favor the next 5 rideable days for the "Best bet" highlight: far-out model
 // runs smooth wind gusts and rain peaks, so days 6–8 can look artificially
-// calm and steal the pick from a higher-confidence near-term day.
-const BEST_DAY_MAX_DAYS = 5;
+// calm. A later day takes the pick only with a better rating, since a "Fair"
+// best bet above a "Good" day reads as a contradiction.
+const BEST_DAY_NEAR_DAYS = 5;
 
-/** Finds the index and rationale of the single best day for cycling in the near-term forecast. */
+/** Finds the index and rationale of the single best day for cycling in the forecast. */
 export function getBestDayInfo(
   daily: DailyWeather[] | null | undefined,
   tempUnit: TempUnit = 'fahrenheit',
@@ -106,11 +107,11 @@ export function getBestDayInfo(
   if (!daily || daily.length === 0) return { index: -1, rationale: '' };
 
   const start = daily[0]?.rideWindowUnavailable ? 1 : 0;
-  const end = Math.min(daily.length, start + BEST_DAY_MAX_DAYS);
+  const nearEnd = Math.min(daily.length, start + BEST_DAY_NEAR_DAYS);
   let bestIdx = -1;
   let bestScore = -Infinity;
 
-  for (let i = start; i < end; i++) {
+  for (let i = start; i < nearEnd; i++) {
     const day = daily[i];
     if (!day) continue;
     const s = scoreDay(day);
@@ -118,6 +119,13 @@ export function getBestDayInfo(
       bestScore = s;
       bestIdx = i;
     }
+  }
+
+  for (let i = nearEnd; i < daily.length; i++) {
+    const day = daily[i];
+    if (!day || day.rideWindowUnavailable) continue;
+    const best = daily[bestIdx];
+    if (!best || RANK[day.condition] > RANK[best.condition]) bestIdx = i;
   }
 
   if (bestIdx === -1) return { index: -1, rationale: '' };
