@@ -304,7 +304,7 @@ function buildVerdict(weather: Weather, options: BuildVerdictOptions): WidgetVer
   return {
     status: verdict.status,
     condition: verdict.condition,
-    headline: getRideVerdictLabel(verdict, options.location),
+    headline: getRideVerdictLabel(verdict, options.location, options.thresholds),
     detail: widgetDetail(verdict),
     shortDetail: widgetShortDetail(verdict),
     stars: scoreToStars(verdict.score),

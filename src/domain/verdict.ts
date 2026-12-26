@@ -316,11 +316,16 @@ export function getNextGoodRide(
 }
 
 /** The verdict's headline; in the wait state it names when to head out ("Coffee till 2 PM"). */
-export function getRideVerdictLabel(verdict: RideVerdict, location = ''): string {
+export function getRideVerdictLabel(
+  verdict: RideVerdict,
+  location = '',
+  thresholds: Thresholds = THRESHOLDS,
+): string {
   const waitFrom =
     verdict.when === 'wait' && verdict.window ? fullHourLabel(verdict.window.startHour) : null;
   const daysAhead = verdict.when === 'tomorrow' ? 1 : 0;
-  return getVerdictLabel(verdict.status, location, waitFrom, daysAhead);
+  const hazardous = verdict.status === 'no' && isHazardous(verdict, thresholds);
+  return getVerdictLabel(verdict.status, location, { waitFrom, daysAhead, hazardous });
 }
 
 /**

@@ -30,10 +30,10 @@ const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
     'Free miles',
     'Call in sick',
     'Take the long way',
-    'No notes',
+    'Perfect, no notes',
     'Skip the meeting',
     'Go the pretty way',
-    'Bring a sandwich',
+    'Pack a sandwich and go',
   ],
   maybe: [
     'Character building',
@@ -41,7 +41,7 @@ const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
     'For the devoted',
     'Flip a coin',
     'Type 2 fun',
-    'Could be a story',
+    'Rideable, kinda',
     'It’s fine, kinda',
     'Definitely optional',
   ],
@@ -52,12 +52,15 @@ const VERDICT_LABELS: Record<RideStatus, readonly string[]> = {
     'Wrench day',
     'Trainer weather',
     'Hard pass',
-    'Wax your chain',
+    'Stay in, wax your chain',
     'Keep it parked',
-    'The sky has a flat',
+    'Not today',
     'The bike can wait',
   ],
 };
+
+/** The no-go headlines for dangerous days: ice, a storm or serious heat is no time for a joke. */
+const HAZARD_LABELS: readonly string[] = ['Not today', 'Keep it parked', 'Hard pass'];
 
 /** Headlines that only make sense on a workday, left out when the rated day is a weekend. */
 const WEEKDAY_LABELS: ReadonlySet<string> = new Set(['Skip the meeting']);
@@ -89,13 +92,16 @@ const WAIT_LABELS: Record<Exclude<RideStatus, 'no'>, readonly ((time: string) =>
  * the home screen widget (which keeps the label it was written with) out of
  * step with the app after the hour rolled over. `daysAhead` is how far off the
  * rated day is (1 when the verdict is for tomorrow), so a workday joke can skip
- * the weekend.
+ * the weekend. `hazardous` keeps a dangerous no-go to the plain headlines.
  */
 export function getVerdictLabel(
   status: RideStatus,
   location = '',
-  waitFrom: string | null = null,
-  daysAhead = 0,
+  {
+    waitFrom = null,
+    daysAhead = 0,
+    hazardous = false,
+  }: Readonly<{ waitFrom?: string | null; daysAhead?: number; hazardous?: boolean }> = {},
 ): string {
   const now = new Date();
   const day = Math.floor((now.getTime() - new Date(now.getFullYear(), 0, 1).getTime()) / 864e5);
@@ -103,6 +109,9 @@ export function getVerdictLabel(
   if (waitFrom && status !== 'no') {
     const waitPool = WAIT_LABELS[status];
     return waitPool[seededHash(seed) % waitPool.length]?.(waitFrom) ?? '';
+  }
+  if (status === 'no' && hazardous) {
+    return HAZARD_LABELS[seededHash(seed) % HAZARD_LABELS.length] ?? '';
   }
   const weekday = (now.getDay() + daysAhead) % 7;
   const isWeekend = weekday === 0 || weekday === 6;
