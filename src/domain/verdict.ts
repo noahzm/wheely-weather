@@ -15,8 +15,10 @@ import {
   evaluateCondition,
   getCurrentCondition,
   getOverallCondition,
+  getWeatherColdRain,
   getWeatherHeatIndex,
   RANK,
+  worseCondition,
 } from './scoring';
 import {
   getWeatherCodeCondition,
@@ -71,7 +73,8 @@ const hasWindow = (day: DailyWeather | undefined): day is DayWithWindow => day?.
  * The window's worst-case conditions as a `Weather`, so the existing rating,
  * scoring and copy apply unchanged. Temperature takes whichever end of the
  * window rates worse (the warm end on a tie, which reads naturally in "68°F,
- * sunny"). Cold rain also counts at the low end, so a warmer finish cannot
+ * sunny"). Cold rain and ice come from the window's own hours; an older cache
+ * without them counts cold rain at the low end, so a warmer finish cannot
  * erase its hazard. Today's AQI carries over; tomorrow has no reading.
  */
 function windowWeather(
@@ -81,10 +84,18 @@ function windowWeather(
   thresholds: Thresholds,
 ): Weather {
   const { tempLow, tempHigh } = day.rideWindow;
-  const coldRain = evaluateColdRainHazard(
-    { temp: tempLow, rainChance: day.rainChance, precip: day.precipitation, code: day.weatherCode },
-    thresholds,
-  );
+  const coldRain =
+    day.coldRain === undefined
+      ? evaluateColdRainHazard(
+          {
+            temp: tempLow,
+            rainChance: day.rainChance,
+            precip: day.precipitation,
+            code: day.weatherCode,
+          },
+          thresholds,
+        )
+      : null;
   const lowRank = Math.min(
     RANK[evaluateCondition(tempLow, 'temperature', thresholds)],
     coldRain ? RANK[coldRain] : RANK.good,
@@ -102,6 +113,8 @@ function windowWeather(
     dewpoint: day.dewpoint ?? weather.dewpoint,
     // The window's hourly peak, not its temperature and dew point paired.
     heatIndex: day.heatIndexMax,
+    coldRain: day.coldRain,
+    icy: day.icy,
     weatherCode: day.weatherCode,
     hasThunderstorms: isThunderstorm(day.weatherCode),
     condition: day.weatherCode == null ? weather.condition : getWeatherDescription(day.weatherCode),
@@ -144,7 +157,7 @@ function getBetterTomorrowWindow(
   condition: Condition,
   thresholds: Thresholds,
 ): { startHour: number; endHour: number } | null {
-  if (!hasWindow(tomorrow)) return null;
+  if (!hasWindow(tomorrow) || tomorrow.alert) return null;
   const tomorrowCondition = getOverallCondition(
     windowWeather(weather, tomorrow, false, thresholds),
     thresholds,
@@ -152,6 +165,29 @@ function getBetterTomorrowWindow(
   if (RANK[tomorrowCondition] <= RANK[condition]) return null;
   return { startHour: tomorrow.rideWindow.startHour, endHour: tomorrow.rideWindow.endHour };
 }
+
+// The same single star as a thunderstorm.
+const ALERT_SCORE = 1;
+
+/** The window's rating: its conditions, then what they can't show. */
+function rateWindow(rated: Weather, day: DailyWeather, thresholds: Thresholds): Condition {
+  if (day.alert) return 'bad';
+  const condition = getOverallCondition(rated, thresholds);
+  // Setting out into rain that's already falling is never a clear go.
+  return day.startsInRain ? worseCondition(condition, 'marginal') : condition;
+}
+
+/** An extreme alert's verdict names the alert alone, on the home card and the widget. */
+const alertMessage = (event: string): VerdictMessage => ({
+  lead: MSG.EXTREME_ALERT(event),
+  issues: [],
+  timing: null,
+  now: null,
+});
+
+/** Why to wait: an extreme alert that ends before the window, else the conditions outside. */
+const describeWait = (weather: Weather, thresholds: Thresholds, tempUnit: TempUnit): string =>
+  weather.hourly[0]?.alert ? MSG.EXTREME_ALERT_NOW : describeNow(weather, thresholds, tempUnit);
 
 /** The home scene for one hour of the chart: its sky, and whether the cat sits it out. */
 export function getHourScene(
@@ -182,7 +218,8 @@ export function getRideVerdict(
   if (hasWindow(today)) target = today;
   else if (hasWindow(tomorrow)) target = tomorrow;
 
-  const nowRating = getCurrentCondition(weather, thresholds);
+  const alertNow = weather.hourly[0]?.alert;
+  const nowRating = alertNow ? 'bad' : getCurrentCondition(weather, thresholds);
   const nowCondition = isDarkHour(weather.hourly[0]?.hour, weather.daylight) ? null : nowRating;
 
   if (!target) {
@@ -191,8 +228,10 @@ export function getRideVerdict(
     return {
       status,
       condition,
-      score: calculateRideScore(weather, thresholds, status),
-      message: getMessage(weather, status, thresholds, tempUnit),
+      score: alertNow ? ALERT_SCORE : calculateRideScore(weather, thresholds, status),
+      message: alertNow
+        ? alertMessage(alertNow)
+        : getMessage(weather, status, thresholds, tempUnit),
       when: 'current',
       window: null,
       rated: weather,
@@ -210,33 +249,31 @@ export function getRideVerdict(
   if (isToday) when = window.startHour === weather.hourly[0]?.hour ? 'now' : 'later';
 
   const rated = windowWeather(weather, target, isToday, thresholds);
-  const condition = getOverallCondition(rated, thresholds);
+  const condition = rateWindow(rated, target, thresholds);
   const status = conditionToStatus(condition);
   // A good later window while it's pouring now reads as "go ride" to anyone
   // looking out the window, so the verdict says to wait and names why.
-  const nowStatus = conditionToStatus(nowRating);
-  if (when === 'later' && status !== 'no' && nowStatus === 'no') {
-    when = 'wait';
-  }
-  const message = getMessage(rated, status, thresholds, tempUnit);
+  if (when === 'later' && status !== 'no' && conditionToStatus(nowRating) === 'no') when = 'wait';
+  const { alert } = target;
+  // The window replaces "improves around…" timing, which described the
+  // current hour's trajectory rather than the stretch being rated.
+  const windowMessage = (): VerdictMessage => ({
+    ...getMessage(rated, status, thresholds, tempUnit),
+    timing: windowTiming(
+      when,
+      condition,
+      window,
+      when === 'later' && condition === 'bad'
+        ? getBetterTomorrowWindow(weather, tomorrow, condition, thresholds)
+        : null,
+    ),
+    now: when === 'wait' ? describeWait(weather, thresholds, tempUnit) : null,
+  });
   return {
     status,
     condition,
-    score: calculateRideScore(rated, thresholds),
-    // The window replaces "improves around…" timing, which described the
-    // current hour's trajectory rather than the stretch being rated.
-    message: {
-      ...message,
-      timing: windowTiming(
-        when,
-        condition,
-        window,
-        when === 'later' && condition === 'bad'
-          ? getBetterTomorrowWindow(weather, tomorrow, condition, thresholds)
-          : null,
-      ),
-      now: when === 'wait' ? describeNow(weather, thresholds, tempUnit) : null,
-    },
+    score: alert ? ALERT_SCORE : calculateRideScore(rated, thresholds, status),
+    message: alert ? alertMessage(alert) : windowMessage(),
     when,
     window,
     rated,
@@ -338,15 +375,7 @@ function isHazardous(
     (rated.nwsAlerts?.length ?? 0) > 0 ||
     getWeatherCodeCondition(weatherCode) === 'bad' ||
     isSnowy(temperature, weatherCode) ||
-    evaluateColdRainHazard(
-      {
-        temp: temperature,
-        rainChance: rated.rainChance,
-        precip: rated.precipitation,
-        code: weatherCode,
-      },
-      thresholds,
-    ) != null ||
+    getWeatherColdRain(rated, thresholds) != null ||
     RANK[evaluateCondition(temperature, 'temperature', thresholds)] <= RANK.poor ||
     (getWeatherHeatIndex(rated) ?? 0) >= HEAT_INDEX_HAZARD.WARNING ||
     (aqi != null && RANK[evaluateCondition(aqi, 'aqi', thresholds)] <= RANK.poor)

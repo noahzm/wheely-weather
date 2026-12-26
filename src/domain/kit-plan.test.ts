@@ -180,7 +180,7 @@ describe('getKitPlan', () => {
 
   it('gives the swing layer its reason', () => {
     // Calm and dry, warming 20°: the swing layer is the only outer layer.
-    const weather = makeWeather({ hourly: hoursFrom(8, [66, 76, 86]) });
+    const weather = makeWeather({ hourly: hoursFrom(8, [62, 72, 82]) });
     const plan = getKitPlan(weather, 'casual', { startHour: 8, endHour: 11 });
     expect(item(plan, /^Removable layer/)).toMatchObject({
       reason: { kind: 'swing', degrees: 20 },

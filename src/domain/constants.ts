@@ -138,6 +138,15 @@ export const WET_ROADS_THRESHOLD = {
   RECENT_HOURS: 6,
 };
 
+export const ROAD_ICE = {
+  // How long a wet road can wait for the freeze. Longer than the spray lookback
+  // above, since roads dry slowly in the cold.
+  FREEZES_WITHIN_HOURS: 12,
+  // Once frozen, ice stays until it thaws, or this long after the rain, by when
+  // most roads have been treated or worn clear.
+  LASTS_HOURS: 48,
+};
+
 // Labels map 1:1 to the rating's real meaning. "Fair" remains distinct from
 // "Good" in metric details even though both are comfortably rideable overall.
 export const CONDITION_DISPLAY: Record<Condition, string> = {

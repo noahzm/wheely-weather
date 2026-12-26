@@ -209,6 +209,7 @@ describe('toWeatherAlerts', () => {
       {
         type: 'weatherkit',
         severity: 'extreme',
+        topSeverity: true,
         event: 'Hurricane Warning',
         headline: 'Hurricane Warning',
         description: 'National Weather Service',

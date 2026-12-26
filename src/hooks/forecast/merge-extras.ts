@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 
 import { applyAirQualityToToday } from '@/domain/air-quality';
+import { applyExtremeAlerts } from '@/domain/extreme-alerts';
 import type { ForecastSnapshot } from '@/services/forecastSnapshot';
 import type { ForecastExtras } from '@/types/weather';
 
@@ -16,9 +17,10 @@ export function applyExtras(
 ): ForecastSnapshot | null {
   if (!patch || (patch.aqi === null && patch.nwsAlerts.length === 0)) return null;
   // Rated with the snapshot's own thresholds, like the rest of its hours.
+  const { thresholds } = snapshot.acclimatization;
   const weather = applyAirQualityToToday(
-    { ...snapshot.weather, ...patch },
-    snapshot.acclimatization.thresholds,
+    applyExtremeAlerts({ ...snapshot.weather, ...patch }, thresholds),
+    thresholds,
   );
   return { ...snapshot, weather };
 }

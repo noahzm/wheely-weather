@@ -7,6 +7,8 @@ export {
   getHourlyCondition,
   getOverallStatus,
   isColdTemp,
+  isLightRainCode,
+  isRefrozen,
 } from './scoring';
 export { getWeatherDescription, isThunderstorm } from './weather-codes';
 export {

@@ -1,4 +1,5 @@
 import { applyAirQualityToToday } from '@/domain/air-quality';
+import { applyExtremeAlerts } from '@/domain/extreme-alerts';
 import type { ForecastSnapshot } from './forecastSnapshot';
 import { buildMockWeather } from './mockWeather';
 import { buildWeatherFromData } from './weatherParsing';
@@ -20,7 +21,10 @@ export function previewRideLength(snapshot: ForecastSnapshot, duration: RideDura
     snapshot.nightRiding,
   );
   return applyAirQualityToToday(
-    { ...weather, aqi: snapshot.weather.aqi, nwsAlerts: snapshot.weather.nwsAlerts },
+    applyExtremeAlerts(
+      { ...weather, aqi: snapshot.weather.aqi, nwsAlerts: snapshot.weather.nwsAlerts },
+      thresholds,
+    ),
     thresholds,
   );
 }

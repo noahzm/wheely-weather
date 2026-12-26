@@ -94,6 +94,8 @@ export function weatherAtHour(
     precipitation: hour.precipitation,
     dewpoint: hour.dewpoint ?? weather.dewpoint,
     heatIndex: undefined,
+    coldRain: undefined,
+    icy: hour.icy,
     aqi: otherTime ? (hour.aqi ?? null) : (hour.aqi ?? weather.aqi),
     uvIndex: hour.uv ?? null,
     weatherCode: hour.weatherCode,
