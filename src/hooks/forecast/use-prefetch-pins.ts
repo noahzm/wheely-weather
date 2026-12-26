@@ -15,6 +15,7 @@ import {
 } from '@/types/settings';
 
 import { applyExtras } from './merge-extras';
+import { STALE_REFRESH_MS } from './stale-refresh';
 
 interface PrefetchPinSettings {
   homeLocation: SavedLocation | null;
@@ -70,6 +71,7 @@ export function usePrefetchPins(
           exposureLevel,
           rideDuration,
           nightRiding,
+          maxAgeMs: STALE_REFRESH_MS,
         })
           .then(async ({ snapshot, extras }) => {
             if (isCancelled()) return;

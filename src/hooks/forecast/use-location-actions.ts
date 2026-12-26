@@ -1,4 +1,4 @@
-import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useCallback, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 
 import {
   saveLocation,
@@ -50,6 +50,10 @@ export function useLocationActions({
   cacheSettings,
   mockScenario = null,
 }: LocationActionsOptions) {
+  // The rider's latest request, with its place unless it's for GPS. A GPS fix can
+  // take ten seconds, and a tap on another place in the meantime must win over it.
+  const pickedRef = useRef<{ place: SavedLocation | null }>({ place: null });
+
   const setManualLocation = useCallback(
     async (place: RecentLocation): Promise<boolean> => {
       // Mock previews must never mutate persisted location or recent places.
@@ -60,6 +64,7 @@ export function useLocationActions({
         name: place.label,
         source: 'manual',
       };
+      pickedRef.current = { place: next };
       const cached = getMemoryCachedForecast(next, undefined, cacheSettings);
       needsLocationRef.current = false;
       // Without a cached forecast, show the loading state rather than keeping
@@ -140,6 +145,7 @@ export function useLocationActions({
       setState((current) => ({ ...current, statusMessage: LOCATION_INSECURE_MESSAGE }));
       return { ok: false, message: LOCATION_INSECURE_MESSAGE };
     }
+    pickedRef.current = { place: null };
     const fastFix = getLastKnownDeviceLocation();
     if (fastFix) {
       applyPendingDeviceTarget(fastFix);
@@ -150,6 +156,14 @@ export function useLocationActions({
       result = await requestDeviceLocation();
     } catch {
       result = { kind: 'unavailable' };
+    }
+    const picked = pickedRef.current.place;
+    if (picked) {
+      // The lookup saved its fix as the active place; put the rider's pick back.
+      void saveLocation(picked).catch((error: unknown) => {
+        captureError(error, { where: 'useDeviceLocation:superseded' });
+      });
+      return { ok: true };
     }
     if (result.kind !== 'located') {
       if (!fastFix) {

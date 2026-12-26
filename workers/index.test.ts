@@ -104,7 +104,7 @@ describe('Cloudflare Worker geocode proxy', () => {
       const request = new Request('https://wheelyweather.app/api/geocode/search?q=Boston');
       const response = await worker.fetch(request, apiEnv);
       expect(response.status).toBe(200);
-      expect(response.headers.get('Cache-Control')).toBe('public, max-age=3600');
+      expect(response.headers.get('Cache-Control')).toBe('public, max-age=86400');
       expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://wheelyweather.app');
       expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
       expect(response.headers.get('X-Frame-Options')).toBe('DENY');
@@ -137,18 +137,23 @@ describe('Cloudflare Worker geocode proxy', () => {
           },
         },
       });
-      const proxyFetch = vi.fn(() => Promise.resolve(new Response('[]')));
+      const proxyFetch = vi.fn((_request: Request) => Promise.resolve(new Response('[]')));
       const env = {
         ...apiEnv,
         GEOCODER: { idFromName: (name: string) => name, get: () => ({ fetch: proxyFetch }) },
       };
-      const request = new Request('https://wheelyweather.app/api/geocode/search?q=Boston');
-      const first = await worker.fetch(request, env);
+      const search = (q: string) =>
+        worker.fetch(new Request(`https://wheelyweather.app/api/geocode/search?q=${q}`), env);
+      const first = await search('New%20York');
       expect(first.status).toBe(200);
-      const second = await worker.fetch(request, env);
+      // Case and spacing don't change what Nominatim returns.
+      const second = await search('new%20%20york%20');
       expect(await second.json()).toEqual([]);
       expect(proxyFetch).toHaveBeenCalledTimes(1);
-      expect(second.headers.get('Cache-Control')).toBe('public, max-age=3600');
+      expect(
+        new URL(proxyFetch.mock.calls[0]?.[0].url ?? '').searchParams.get('accept-language'),
+      ).toBe('en');
+      expect(second.headers.get('Cache-Control')).toBe('public, max-age=86400');
     });
 
     it('handles 429 rate limit with no-store', async () => {
@@ -236,7 +241,7 @@ describe('Cloudflare Worker geocode proxy', () => {
       // Rounded to ~100 m before it leaves for Nominatim, and cached for a day.
       const [upstream] = vi.mocked(globalThis.fetch).mock.calls[0] ?? [];
       expect(upstream).toBe(
-        'https://nominatim.openstreetmap.org/reverse?lat=42.360&lon=-71.059&format=json',
+        'https://nominatim.openstreetmap.org/reverse?lat=42.360&lon=-71.059&format=json&accept-language=en',
       );
       const data: unknown = await response.json();
       expect(data).toEqual(mockResult);

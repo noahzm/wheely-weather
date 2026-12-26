@@ -24,7 +24,13 @@ import {
 } from '@/hooks/settings-context';
 import { isSuspendedTimeout } from '@/services/http';
 import { captureError } from '@/services/telemetry';
-import { placeKey, sameCoords } from '@/utils/locationRows';
+import {
+  applyPlaceEdits,
+  noPlaceEdits,
+  placeKey,
+  sameCoords,
+  type PlaceEdits,
+} from '@/utils/locationRows';
 
 import {
   applyForecastSuccess,
@@ -40,34 +46,37 @@ import { useFollowDeviceLocation } from './forecast/use-follow-device-location';
 import { useLocationActions } from './forecast/use-location-actions';
 import { usePrefetchPins } from './forecast/use-prefetch-pins';
 import { useSnapshotCacheHydration } from './forecast/use-snapshot-cache';
+import { STALE_REFRESH_MS } from './forecast/stale-refresh';
 import { useStaleRefresh } from './forecast/use-stale-refresh';
 
 function useTogglePin(
   pinnedLocations: RecentLocation[],
   setState: Dispatch<SetStateAction<ForecastState>>,
+  editsRef: { current: PlaceEdits },
 ) {
   return useCallback(
     async (place: RecentLocation) => {
       try {
         const pins = await togglePinnedLocation(place, pinnedLocations);
+        editsRef.current.pins = pins;
         setState((current) => ({ ...current, pinnedLocations: pins }));
-      } catch {
-        // Best-effort persistence (matches other pin/location storage calls);
-        // on failure the UI just keeps its previous pin state.
+      } catch (error) {
+        // Best-effort persistence: on failure the UI keeps its previous pin state.
+        captureError(error, { where: 'togglePin' });
       }
     },
-    [pinnedLocations, setState],
+    [pinnedLocations, setState, editsRef],
   );
 }
 
 function useRemoveRecent(
   setState: Dispatch<SetStateAction<ForecastState>>,
-  removedRecentsRef: { current: Set<string> },
+  editsRef: { current: PlaceEdits },
 ) {
   return async (place: RecentLocation) => {
     try {
       await removeRecentLocation(place);
-      removedRecentsRef.current.add(placeKey(place));
+      editsRef.current.removedRecents.add(placeKey(place));
       setState((current) => ({
         ...current,
         recentLocations: current.recentLocations.filter((entry) => !sameCoords(entry, place)),
@@ -163,13 +172,13 @@ export function useWeatherForecast(mockScenario: string | null) {
   // Last-initiated-wins sequencing: a slower in-flight load must not overwrite a newer one.
   const loadGenRef = useRef(0);
   const loadingRef = useRef(false);
-  const removedRecentsRef = useRef(new Set<string>());
-  const removeRecent = useRemoveRecent(setState, removedRecentsRef);
+  const editsRef = useRef<PlaceEdits>(noPlaceEdits());
+  const removeRecent = useRemoveRecent(setState, editsRef);
 
   const loadForecast = useCallback(
     async (locationOverride?: SavedLocation | null, refreshOnly = false) => {
       const gen = ++loadGenRef.current;
-      removedRecentsRef.current.clear();
+      editsRef.current = noPlaceEdits();
       loadingRef.current = true;
       const settings = { homeLocation, exposureLevel, rideDuration, nightRiding };
       const cached = peekOverrideCache(locationOverride, refreshOnly, settings);
@@ -182,12 +191,14 @@ export function useWeatherForecast(mockScenario: string | null) {
       }));
 
       try {
-        const result = await loadForecastData(locationOverride, mockScenario, settings);
+        const loaded = await loadForecastData(locationOverride, mockScenario, {
+          ...settings,
+          // Pull to refresh and timed refreshes want a new forecast. A changed
+          // setting or place can use one that isn't due for a refresh yet.
+          maxAgeMs: refreshOnly ? 0 : STALE_REFRESH_MS,
+        });
         if (gen !== loadGenRef.current) return;
-        // This load may have read Recent before a rider removed a row.
-        result.recentLocations = result.recentLocations.filter(
-          (place) => !removedRecentsRef.current.has(placeKey(place)),
-        );
+        const result = applyPlaceEdits(loaded, editsRef.current);
         if (result.kind === 'needsLocation') {
           applyNeedsLocation(result, setState, needsLocationRef);
           return;
@@ -234,12 +245,7 @@ export function useWeatherForecast(mockScenario: string | null) {
   }, [state.savedLocation]);
 
   const cacheHydrated = useSnapshotCacheHydration(setState, mockScenario);
-  const cacheSettings = {
-    homeLocation,
-    exposureLevel,
-    rideDuration,
-    nightRiding,
-  } satisfies ForecastCacheSettings;
+  const cacheSettings = { homeLocation, exposureLevel, rideDuration, nightRiding };
   usePrefetchPins(state.pinnedLocations, cacheSettings, mockScenario);
   const relocation = useForecastRelocation(mockScenario, savedLocationRef);
   useStaleRefresh({
@@ -272,7 +278,7 @@ export function useWeatherForecast(mockScenario: string | null) {
     cacheSettings,
     mockScenario,
   });
-  const togglePin = useTogglePin(state.pinnedLocations, setState);
+  const togglePin = useTogglePin(state.pinnedLocations, setState, editsRef);
 
   return {
     ...state,

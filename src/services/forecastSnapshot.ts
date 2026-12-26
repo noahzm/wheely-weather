@@ -1,10 +1,9 @@
 import {
   REQUEST_TIMEOUT_ERROR,
   buildWeatherFromData,
-  fetchOpenMeteoData,
-  fetchWeatherExtras,
   type OpenMeteoData,
 } from '@/services/weatherService';
+import { getForecastSource } from '@/services/forecastSource';
 import { fetchLocationName } from '@/services/locationGeocoding';
 import { buildMockWeather, getMockLocationLabel } from '@/services/mockWeather';
 import { getHomeBaseline, type HomeBaseline } from '@/services/homeClimate';
@@ -80,20 +79,15 @@ async function fetchSafeLocationName(location: SavedLocation) {
     .catch(() => 'Your Location');
 }
 
-async function fetchSafeExtras(lat: number, lon: number): Promise<ForecastExtras> {
-  try {
-    return await fetchWeatherExtras(lat, lon);
-  } catch {
-    return { aqi: null, nwsAlerts: [] };
-  }
-}
-
 /**
  * Loads a complete forecast snapshot for a location, querying weather data,
  * home-climate baseline, and location reverse geocoding in parallel.
  *
  * Slower enrichments (AQI and NWS/WeatherKit alerts) are returned as an un-awaited
  * promise inside `extras` so they can resolve and merge after initial render.
+ *
+ * `maxAgeMs` lets a load that only re-rates or revisits a place reuse a forecast
+ * downloaded that recently; by default every call downloads a new one.
  */
 export async function getForecastSnapshot({
   savedLocation,
@@ -102,6 +96,7 @@ export async function getForecastSnapshot({
   rideDuration = DEFAULT_RIDE_DURATION,
   nightRiding = DEFAULT_NIGHT_RIDING,
   mockScenario = null,
+  maxAgeMs = 0,
 }: {
   savedLocation: SavedLocation | null;
   homeLocation?: SavedLocation | null;
@@ -109,9 +104,8 @@ export async function getForecastSnapshot({
   rideDuration?: RideDuration;
   nightRiding?: boolean;
   mockScenario?: string | null;
+  maxAgeMs?: number;
 }): Promise<ForecastSnapshotResult> {
-  const lastUpdated = new Date();
-
   if (mockScenario) {
     const weather = buildMockWeather(mockScenario, RIDE_DURATION_HOURS[rideDuration], nightRiding);
     if (!weather) throw new Error(`Unknown mock scenario: ${mockScenario}`);
@@ -119,7 +113,7 @@ export async function getForecastSnapshot({
       snapshot: {
         weather,
         location: getMockLocationLabel(mockScenario) ?? 'Mock location',
-        lastUpdated,
+        lastUpdated: new Date(),
         isManualLocation: false,
         isDeviceLocation: false,
         mockScenario,
@@ -148,9 +142,9 @@ export async function getForecastSnapshot({
   // condition ratings need, the reverse-geocoded name, and the non-critical
   // extras — which are intentionally NOT awaited so they can land after first
   // paint via the returned promise.
-  const extras = fetchSafeExtras(savedLocation.lat, savedLocation.lon);
+  const source = getForecastSource(savedLocation.lat, savedLocation.lon, maxAgeMs);
   const [data, homeBaseline, locationName] = await Promise.all([
-    fetchOpenMeteoData(savedLocation.lat, savedLocation.lon),
+    source.data,
     getHomeBaseline(homeLocation),
     fetchSafeLocationName(savedLocation),
   ]);
@@ -166,7 +160,8 @@ export async function getForecastSnapshot({
     snapshot: {
       weather,
       location: locationName,
-      lastUpdated,
+      // When it was downloaded, so a reused forecast still goes stale on time.
+      lastUpdated: new Date(source.fetchedAt),
       isManualLocation: savedLocation.source === 'manual',
       isDeviceLocation: savedLocation.source === 'device',
       mockScenario,
@@ -182,7 +177,7 @@ export async function getForecastSnapshot({
       utcOffsetSeconds: data.utc_offset_seconds,
       forecastData: data,
     },
-    extras,
+    extras: source.extras,
   };
 }
 

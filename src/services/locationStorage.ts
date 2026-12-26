@@ -152,20 +152,25 @@ async function readRecentLocations() {
   }
 }
 
-// A removal and a new selection can overlap. Finish each read/modify/write
-// before the next one reads, even when an earlier write fails.
-let recentWrites: Promise<unknown> = Promise.resolve();
-
-function updateRecentLocations(update: (current: RecentLocation[]) => RecentLocation[]) {
-  const write = recentWrites.then(async () => {
-    const current = await readRecentLocations();
-    const next = update(current);
-    if (next !== current) await AsyncStorage.setItem(RECENTS_KEY, JSON.stringify(next));
-    return next;
-  });
-  recentWrites = write.catch(() => null);
-  return write;
+// Two edits to one list can overlap (a removal and a new selection, two quick
+// pins). Finish each read/modify/write before the next one reads, even when an
+// earlier write fails.
+function createListUpdater(key: string, read: () => Promise<RecentLocation[]>) {
+  let writes: Promise<unknown> = Promise.resolve();
+  return (update: (current: RecentLocation[]) => RecentLocation[]) => {
+    const write = writes.then(async () => {
+      const current = await read();
+      const next = update(current);
+      if (next !== current) await AsyncStorage.setItem(key, JSON.stringify(next));
+      return next;
+    });
+    writes = write.catch(() => null);
+    return write;
+  };
 }
+
+const updateRecentLocations = createListUpdater(RECENTS_KEY, readRecentLocations);
+const updatePinnedLocations = createListUpdater(PINS_KEY, readPinnedLocations);
 
 /** Prepend a place to the recents list, deduplicating coordinates and capping length. */
 export async function saveRecentLocation(place: RecentLocation) {
@@ -216,7 +221,8 @@ export async function saveNightRiding(value: boolean) {
 /**
  * Loads all persisted settings in a single storage round-trip so the provider
  * can hydrate them in one state commit (no per-setting flicker). Never
- * rejects — any failure falls back to the defaults.
+ * rejects — any failure falls back to the defaults, except that home counts as
+ * chosen: "never set" would let the auto-assign overwrite a home we couldn't read.
  */
 export async function loadAllSettings(): Promise<PersistedSettings> {
   try {
@@ -243,7 +249,7 @@ export async function loadAllSettings(): Promise<PersistedSettings> {
     };
   } catch (error) {
     captureError(error, { where: 'loadAllSettings' });
-    return { ...DEFAULT_SETTINGS };
+    return { ...DEFAULT_SETTINGS, homeLocationChosen: true };
   }
 }
 
@@ -271,19 +277,19 @@ async function readPinnedLocations(): Promise<RecentLocation[]> {
 export async function addPinnedLocation(place: RecentLocation): Promise<RecentLocation[]> {
   const normalized = normalizeRecentLocation(place);
   if (!normalized) return [];
-  const current = await readPinnedLocations();
-  const next = [
-    normalized,
-    ...current.filter((saved) => saved.lat !== normalized.lat || saved.lon !== normalized.lon),
-  ].slice(0, PINS_MAX);
-  await AsyncStorage.setItem(PINS_KEY, JSON.stringify(next));
+  const next = await updatePinnedLocations((current) =>
+    [
+      normalized,
+      ...current.filter((saved) => saved.lat !== normalized.lat || saved.lon !== normalized.lon),
+    ].slice(0, PINS_MAX),
+  );
   return repairListLabels(next);
 }
 
 /** Removes a location from the pinned locations list by coordinates. */
 export async function removePinnedLocation(lat: number, lon: number): Promise<RecentLocation[]> {
-  const current = await readPinnedLocations();
-  const next = current.filter((saved) => saved.lat !== lat || saved.lon !== lon);
-  await AsyncStorage.setItem(PINS_KEY, JSON.stringify(next));
+  const next = await updatePinnedLocations((current) =>
+    current.filter((saved) => saved.lat !== lat || saved.lon !== lon),
+  );
   return repairListLabels(next);
 }

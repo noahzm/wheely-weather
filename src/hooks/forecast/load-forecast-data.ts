@@ -70,6 +70,8 @@ export interface ForecastLoadSettings {
   exposureLevel?: ExposureLevel;
   rideDuration?: RideDuration;
   nightRiding?: boolean;
+  /** Reuse a forecast downloaded this recently; see `getForecastSnapshot`. */
+  maxAgeMs?: number;
 }
 
 /**
@@ -95,6 +97,7 @@ async function loadForecastDataUntraced(
     exposureLevel = DEFAULT_EXPOSURE_LEVEL,
     rideDuration = DEFAULT_RIDE_DURATION,
     nightRiding = DEFAULT_NIGHT_RIDING,
+    maxAgeMs,
   }: ForecastLoadSettings,
 ): Promise<ForecastLoadResult> {
   const [storedLocation, recentLocations, pinnedLocations] = await Promise.all([
@@ -136,6 +139,7 @@ async function loadForecastDataUntraced(
       rideDuration,
       nightRiding,
       mockScenario,
+      maxAgeMs,
     }),
   );
   return { kind: 'loaded', snapshot, extras, savedLocation, recentLocations, pinnedLocations };
@@ -193,7 +197,8 @@ export function applyForecastSuccess(
   isLatestLoad: () => boolean = () => true,
 ): void {
   persistResolvedDeviceName(result);
-  lastLoadedAt.current = Date.now();
+  // The download time: a reused forecast must not put off the next refresh.
+  lastLoadedAt.current = result.snapshot.lastUpdated.getTime();
   needsLocationRef.current = false;
   // Cache here, where the snapshot is known to belong to `savedLocation`. A
   // state-watching effect saw transient pairs (new location, previous place's

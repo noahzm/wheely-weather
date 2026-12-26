@@ -30,6 +30,7 @@ import { ScreenGutter } from '@/components/wheely/content-column';
 import { HapticPressable, PlatformIcon } from '@/components/wheely/primitives';
 import { ThemedText } from '@/components/themed-text';
 import { LocationSearchList } from '@/components/wheely/location-search-list';
+import { MIN_SEARCH_QUERY_LENGTH } from '@/hooks/use-location-search';
 import { useLocationSearchScreen } from '@/hooks/use-location-search-screen';
 import { useWheelyColors } from '@/hooks/use-theme';
 import { Fonts, FontWeightSemibold, Radius, Spacing, TRANSPARENT, Type } from '@/constants/theme';
@@ -38,6 +39,8 @@ import { withAlpha } from '@/utils/colors';
 const isWeb = Platform.OS === 'web';
 const isIOS = Platform.OS === 'ios';
 const SEARCH_FIELD_HEIGHT = 44;
+// The geocoding Worker rejects anything longer.
+const MAX_QUERY_LENGTH = 200;
 
 // MapKit has native autocomplete. Web and Android need a visible submit action.
 function SearchField({
@@ -52,7 +55,7 @@ function SearchField({
   const c = useWheelyColors();
   const inputRef = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
-  const canSearch = query.trim().length >= 2;
+  const canSearch = query.trim().length >= MIN_SEARCH_QUERY_LENGTH;
   return (
     <View style={styles.searchBar}>
       <View
@@ -74,6 +77,7 @@ function SearchField({
             }
           }}
           placeholder="City or place"
+          maxLength={MAX_QUERY_LENGTH}
           placeholderTextColor={c.mutedInk}
           style={[styles.searchInput, { color: c.ink }]}
           autoCapitalize="words"
