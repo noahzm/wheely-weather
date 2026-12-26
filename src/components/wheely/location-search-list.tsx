@@ -1,8 +1,9 @@
 // Default (Android / web) location search list. iOS is shadowed by location-search-list.ios.tsx
 // with a native SwiftUI List.
-import { Fragment } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Fragment, useEffect, useRef } from 'react';
+import { ActivityIndicator, StyleSheet, View, type ViewInstance, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, House, Navigation, Pin, X } from './icons';
 
 import { ThemedText } from '@/components/themed-text';
@@ -12,6 +13,7 @@ import { CLIMATE_MESSAGES, PIN_MESSAGES } from '@/domain';
 import { PINS_MAX } from '@/services/locationStorage';
 import { withAlpha } from '@/utils/colors';
 
+import { bottomNavBarHeight } from './bottom-nav-chrome';
 import { HapticPressable, PlatformIcon, PressedOpacity } from './primitives';
 import { GROUPED_ROW_MIN_HEIGHT, useGroupedListStyles } from './grouped-list';
 import {
@@ -204,6 +206,34 @@ function LocationRow({
   );
 }
 
+/**
+ * Why a pin was just refused (web only; native shows an alert). It sits under the
+ * section, which can be behind the floating nav bar, so it scrolls itself into view.
+ */
+function PinsFullNote() {
+  const c = useWheelyColors();
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
+  const ref = useRef<ViewInstance>(null);
+  useEffect(() => {
+    // On web a View's ref is its DOM element.
+    (ref.current as unknown as HTMLElement | null)?.scrollIntoView({
+      block: 'nearest',
+      behavior: reduceMotion ? 'auto' : 'smooth',
+    });
+  }, [reduceMotion]);
+  return (
+    <View ref={ref} style={{ scrollMarginBottom: bottomNavBarHeight(insets.bottom) } as ViewStyle}>
+      <ThemedText
+        style={[styles.deviceMessage, { color: c.mutedInk }]}
+        accessibilityLiveRegion="polite"
+      >
+        {`${PIN_MESSAGES.FULL_TITLE(PINS_MAX)} ${PIN_MESSAGES.FULL_HINT}`}
+      </ThemedText>
+    </View>
+  );
+}
+
 export function LocationSearchList({
   sections,
   busy,
@@ -211,6 +241,7 @@ export function LocationSearchList({
   deviceMessage,
   recentMessage,
   pinsFullIn,
+  pinsFullAttempt,
   isLoading,
   isSearching,
   resultsCount: _resultsCount,
@@ -298,14 +329,7 @@ export function LocationSearchList({
                 {deviceMessage}
               </ThemedText>
             )}
-            {section.id === pinsFullIn && (
-              <ThemedText
-                style={[styles.deviceMessage, { color: c.mutedInk }]}
-                accessibilityLiveRegion="polite"
-              >
-                {PIN_MESSAGES.FULL(PINS_MAX)}
-              </ThemedText>
-            )}
+            {section.id === pinsFullIn && <PinsFullNote key={pinsFullAttempt} />}
             {section.id === houseNoteId && (
               <ThemedText style={[styles.deviceMessage, { color: c.mutedInk }]}>
                 {CLIMATE_MESSAGES.HOUSE_NOTE}

@@ -330,19 +330,40 @@ struct RectangularVerdictView: View {
   let display: VerdictDisplay
 
   var body: some View {
+    // The largest headline that shows every word. One too long for a line takes
+    // two, and the longest get the temperature's space as well, before any
+    // shrinks. Only the height is tested: a headline that wraps to a third line
+    // is too tall, so there's no line limit until the last resort.
+    ViewThatFits(in: .vertical) {
+      layout(size: 17)
+      layout(size: 16)
+      layout(size: 15)
+      layout(size: 15, temperatureBelow: true)
+      layout(size: 14, temperatureBelow: true)
+      layout(size: 13, temperatureBelow: true)
+      layout(size: 13, temperatureBelow: true, lines: 2)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .combine)
+  }
+
+  private func layout(size: CGFloat, temperatureBelow: Bool = false, lines: Int? = nil) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .firstTextBaseline, spacing: 4) {
         Image(systemName: display.isStale ? "arrow.clockwise" : display.statusSymbol)
           .font(.system(size: 13, weight: .bold))
           .accessibilityHidden(true)
         Text(display.headline)
-          .font(WidgetType.poster(17))
+          .font(WidgetType.poster(size))
           .textCase(.uppercase)
-          .lineLimit(1)
-          .minimumScaleFactor(0.7)
-        Spacer(minLength: 4)
-        Text(display.temperature)
-          .font(WidgetType.posterLight(17))
+          .lineLimit(lines)
+          .minimumScaleFactor(lines == nil ? 1 : 0.7)
+        if !temperatureBelow {
+          Spacer(minLength: 0)
+          Text(display.temperature)
+            .font(WidgetType.posterLight(17))
+            .fixedSize()
+        }
       }
       .opacity(display.isStale ? 0.65 : 1)
       .widgetAccentable()
@@ -350,13 +371,19 @@ struct RectangularVerdictView: View {
         .font(.caption)
         .foregroundStyle(display.isStale ? .secondary : .primary)
         .lineLimit(1)
-      PlaceLineView(display: display, plain: true)
-        .font(.caption2)
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
+      HStack(spacing: 4) {
+        PlaceLineView(display: display, plain: true)
+          .foregroundStyle(.secondary)
+        if temperatureBelow {
+          Spacer(minLength: 0)
+          Text(display.temperature)
+            .fontWeight(.semibold)
+            .fixedSize()
+        }
+      }
+      .font(.caption2)
+      .lineLimit(1)
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .accessibilityElement(children: .combine)
   }
 }
 
