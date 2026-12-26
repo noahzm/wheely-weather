@@ -634,7 +634,9 @@ struct PlaceLineView: View {
         if display.isCurrentLocation {
           locationArrow
         }
+        // A crowded line shortens the place name, never the time.
         styled(Text("· \(display.updatedAt, style: .time)"))
+          .layoutPriority(1)
       } else {
         styled(Text(display.placeName))
         if display.isCurrentLocation {
