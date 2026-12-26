@@ -8,8 +8,7 @@
     <link rel="icon" href="/favicon.ico" />
     <script src="/theme-bootstrap.js"></script>
     <style>
-      /* Mirrors the home screen: colors from WheelyTheme and SceneColors in
-         src/constants/theme.ts, art from scripts/render-privacy-scene.mjs. */
+      /* Mirrors the app's cards and type: colors from WheelyTheme in src/constants/theme.ts. */
       @font-face {
         font-family: 'National Park';
         src: url('/fonts/NationalPark-Bold.woff2') format('woff2');
@@ -23,9 +22,6 @@
         --muted-ink: #545149;
         --border: #1a1a1a;
         --link: #3255a4;
-        --sky: #3255a4;
-        --land: url('/images/privacy-land.png');
-        --cat: url('/images/privacy-cat.png');
       }
       /* Set by theme-bootstrap.js from the app's Appearance setting, or the system's. */
       :root[data-theme='dark'] {
@@ -35,9 +31,6 @@
         --muted-ink: #a8a292;
         --border: #4d4a40;
         --link: #62a8e5;
-        --sky: #2c3270;
-        --land: url('/images/privacy-land-night.png');
-        --cat: url('/images/privacy-cat-night.png');
       }
       * {
         box-sizing: border-box;
@@ -68,58 +61,13 @@
         margin: 0 auto;
         padding: 0 16px;
       }
-      header {
-        position: relative;
-        height: 310px;
-        padding-top: 24px;
-        background: var(--sky);
-        overflow: hidden;
-      }
       h1 {
-        position: relative;
-        z-index: 1;
-        color: #fffdf8;
+        padding-top: 24px;
+        padding-bottom: 16px;
         font-size: 34px;
         line-height: 40px;
       }
-      .land,
-      .cat,
-      header::after {
-        position: absolute;
-        inset: auto 0 0;
-        background-repeat: no-repeat;
-        background-position: center bottom;
-        image-rendering: pixelated;
-      }
-      .land {
-        height: 240px;
-        background-image: var(--land);
-        background-repeat: repeat-x;
-      }
-      .cat {
-        bottom: 40px;
-        height: 168px;
-        background-image: var(--cat);
-      }
-      /* The app's film grain, then the ground fading into the page. */
-      header::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        z-index: 1;
-        background: url('/images/scene-grain.png');
-        opacity: 0.24;
-      }
-      header::after {
-        content: '';
-        z-index: 1;
-        height: 38px;
-        background: linear-gradient(transparent, var(--background));
-      }
       main {
-        position: relative;
-        z-index: 2;
-        margin-top: -28px;
         padding-bottom: max(48px, env(safe-area-inset-bottom));
       }
       h2 {
@@ -189,11 +137,7 @@
     </style>
   </head>
   <body>
-    <header>
-      <h1>Privacy Policy</h1>
-      <div class="land"></div>
-      <div class="cat"></div>
-    </header>
+    <h1>Privacy Policy</h1>
     <main>
       <div class="card">
         <p class="updated">Last updated October 10, 2026</p>
