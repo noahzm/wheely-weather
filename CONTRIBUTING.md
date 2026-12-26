@@ -49,9 +49,9 @@ client needs IPv4. Use Ctrl-C to stop a development session.
 Local tests need Java 17+ and Maestro on PATH or at `~/.maestro/bin/maestro`.
 The runner checks the app and Metro before starting Java. A passing preflight
 doesn't guarantee Maestro's driver will start. Tests stop only the simulator
-and server they started, including after a failure. `npm run e2e:ios` remains
-an alias. For an already installed Release simulator app, use
-`MAESTRO_RELEASE_BUILD=true npm run test:ios` to skip Metro.
+and server they started, including after a failure. For an already
+installed Release simulator app, use `MAESTRO_RELEASE_BUILD=true npm run test:ios`
+to skip Metro.
 
 On an 8 GB Mac, run one heavy task at a time. Finish native builds and Maestro
 before coverage, web exports or browser tests. For UI changes, check iOS first,
@@ -78,14 +78,6 @@ The script deliberately resolves Miniflare through Wrangler so its version
 matches the pinned toolchain. After Wrangler updates, run it to catch runtime or
 adapter changes. It runs in `npm run check` and GitHub CI; Cloudflare's deployment
 gate remains `npm run check:deploy`.
-
-## Visual references
-
-[Mobile web references](docs/visual-references/README.md) cover all six mock
-scenarios in light and dark mode. Regenerate deliberately with
-`npm run build:web` followed by `npm run references:web`; this is separate from
-normal tests and does not silently overwrite reviewed images in CI. Use native
-screenshots to assess native iOS behavior.
 
 ## Before you open a pull request
 
