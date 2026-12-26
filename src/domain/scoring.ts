@@ -2,8 +2,8 @@ import {
   THRESHOLDS,
   COLD_RAIN_HAZARD,
   HEAT_INDEX_HAZARD,
-  ICE_LOOKBACK_HOURS,
   RAIN_AMOUNT_MM,
+  ROAD_ICE,
   SNOW_BELOW_TEMP,
   type Thresholds,
 } from './constants';
@@ -251,12 +251,27 @@ const wetsRoad = ({ temp, rainChance, precip, code }: RoadHour): boolean => {
 };
 
 /**
- * Whether rain that fell in the hours `before` (oldest first) has frozen on the
- * road at `temp`. Fixed for every rider: winter riders' temperature bands reach
- * well below freezing, but nobody acclimatizes to black ice.
+ * Whether rain that fell in the hours `before` (oldest first) is ice on the road
+ * at `temp`: it froze before the road could dry, and hasn't thawed since. Fixed
+ * for every rider: winter riders' temperature bands reach well below freezing,
+ * but nobody acclimatizes to black ice.
  */
-export const isRefrozen = (temp: number, before: readonly RoadHour[]): boolean =>
-  temp <= SNOW_BELOW_TEMP && before.slice(-ICE_LOOKBACK_HOURS).some((hour) => wetsRoad(hour));
+export const isRefrozen = (temp: number, before: readonly RoadHour[]): boolean => {
+  if (temp > SNOW_BELOW_TEMP) return false;
+  // Back through the freeze, then the hours the road had to dry before it.
+  let inFreeze = true;
+  let dryingHours = 0;
+  const oldest = Math.max(0, before.length - ROAD_ICE.LASTS_HOURS);
+  for (let i = before.length - 1; i >= oldest; i--) {
+    const hour = before[i];
+    if (!hour) continue;
+    inFreeze = inFreeze && hour.temp != null && hour.temp <= SNOW_BELOW_TEMP;
+    if (!inFreeze) dryingHours++;
+    if (dryingHours > ROAD_ICE.FREEZES_WITHIN_HOURS) return false;
+    if (wetsRoad(hour)) return true;
+  }
+  return false;
+};
 
 /**
  * The heat-and-humidity hazard: `poor` from a 103°F heat index, else null.

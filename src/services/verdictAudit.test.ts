@@ -114,6 +114,19 @@ describe('verdict audit', () => {
     expect(kit('casual').labels).not.toContain('Splash jacket');
   });
 
+  it('keeps the ice until it thaws, not just for the morning', () => {
+    // Rain until 4 AM, below freezing all day: 5 PM is as icy as 8 AM.
+    const frozenDay = (thaw: number) =>
+      forecast(
+        (h, yesterday) =>
+          yesterday || h < 4 ? { t: 36, chance: 90, mm: 2, code: 63 } : { t: h < thaw ? 30 : 38 },
+        { home: WINTER_HOME },
+      ).verdict;
+    expect(frozenDay(24)).toMatchObject({ status: 'no', condition: 'bad' });
+    expect(frozenDay(13)).toMatchObject({ status: 'yes', when: 'wait' });
+    expect(frozenDay(13).window?.startHour).toBeGreaterThanOrEqual(13);
+  });
+
   it('leaves a dry freeze rideable for a winter rider', () => {
     expect(forecast(() => ({ t: 29 }), { home: WINTER_HOME }).verdict.status).toBe('maybe');
   });

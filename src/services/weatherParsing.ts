@@ -14,7 +14,7 @@ import {
   type DailyRideWindow,
   type RideWindowHour,
 } from '../domain/ride-window';
-import { ICE_LOOKBACK_HOURS, type Thresholds } from '../domain/constants';
+import { ROAD_ICE, type Thresholds } from '../domain/constants';
 import { normalizePercent } from '../utils/percent';
 
 import type { DailyWeather, DaylightHour, HourlyWeather, Weather } from '@/types/weather';
@@ -132,7 +132,7 @@ function currentHourStrForLocation(data: OpenMeteoData): string {
 function isIcyHour({ hourly }: OpenMeteoData, idx: number): boolean {
   const temp = hourly.temperature_2m[idx];
   if (temp == null) return false;
-  const from = Math.max(0, idx - ICE_LOOKBACK_HOURS);
+  const from = Math.max(0, idx - ROAD_ICE.LASTS_HOURS);
   const before = Array.from({ length: idx - from }, (_, i) => ({
     temp: hourly.temperature_2m[from + i],
     rainChance: normalizeRainChance(hourly.precipitation_probability[from + i]),
