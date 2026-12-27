@@ -335,9 +335,9 @@ export default function HomeScreen() {
       ) ??
       (sections.derived.waiting
         ? getVerdictSky(
-            sections.derived.status,
+            'no',
             false,
-            sections.weather.weatherCode ?? sections.derived.verdictWeatherCode,
+            sections.weather.weatherCode,
             sections.weather,
             sections.thresholds,
           )

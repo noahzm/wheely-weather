@@ -13,14 +13,8 @@ function createWidgetTargetConfig(config) {
     bundleIdentifier: '.widget',
     deploymentTarget: '18.0',
     colors: {
-      $accent: '#F1BDF2',
-      $widgetBackground: { light: '#FFFFFF', dark: '#141416' },
-    },
-    images: {
-      sceneGrain: {
-        '1x': '../../assets/images/scene-grain.png',
-        '2x': '../../assets/images/scene-grain@2x.png',
-      },
+      $accent: '#FF48B0',
+      $widgetBackground: { light: '#F9F5EB', dark: '#151513' },
     },
     entitlements: {
       'com.apple.security.application-groups':

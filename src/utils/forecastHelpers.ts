@@ -113,7 +113,7 @@ export function getBestDayInfo(
 
   for (let i = start; i < nearEnd; i++) {
     const day = daily[i];
-    if (!day) continue;
+    if (!day || day.rideWindowUnavailable) continue;
     const s = scoreDay(day);
     if (s > bestScore) {
       bestScore = s;
