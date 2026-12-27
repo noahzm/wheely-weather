@@ -9,7 +9,6 @@ import { useWheelyColors } from '@/hooks/use-theme';
 import { SectionText, Spacing, TRANSPARENT, Type } from '@/constants/theme';
 import { withAlpha } from '@/utils/colors';
 import { contentColumnStyle, screenGutterStyle, webFixedPosition } from './content-column';
-import { GlassChrome } from './glass-chrome';
 import { HapticPressable, PlatformIcon } from './primitives';
 
 const HEADER_SIDE = 36;
@@ -68,10 +67,14 @@ export function WebCompactTitleBar({
         { opacity: visible ? 1 : 0, transition: 'opacity 0.2s ease' } as ViewStyle,
       ]}
     >
-      <GlassChrome
+      <View
         style={[
           compactStyles.glass,
-          { paddingTop: insets.top, borderBottomColor: withAlpha(c.ink, 0.12) },
+          {
+            paddingTop: insets.top,
+            backgroundColor: c.paper,
+            borderBottomColor: withAlpha(c.ink, 0.12),
+          },
         ]}
       >
         <View style={compactStyles.row}>
@@ -79,7 +82,7 @@ export function WebCompactTitleBar({
             {title}
           </Text>
         </View>
-      </GlassChrome>
+      </View>
     </View>
   );
 }

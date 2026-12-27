@@ -154,7 +154,9 @@ export function ConditionChipWidthProbe({
             handleLayout(index, width, height);
           }}
         >
-          <Text style={styles.stampText}>{probeLabel}</Text>
+          <Text numberOfLines={1} ellipsizeMode="clip" style={styles.stampText}>
+            {probeLabel}
+          </Text>
         </View>
       ))}
     </View>
@@ -235,7 +237,12 @@ function AnimatedConditionChipWeb({
         style,
       ]}
     >
-      <Text style={[styles.stampText, { color: appearance.color }]} accessibilityLabel={children}>
+      <Text
+        numberOfLines={1}
+        ellipsizeMode="clip"
+        style={[styles.stampText, { color: appearance.color }]}
+        accessibilityLabel={children}
+      >
         {children}
       </Text>
     </View>
@@ -265,7 +272,12 @@ function AnimatedConditionChipNative({
 
   return (
     <Animated.View style={[styles.stamp, { borderColor: c.border }, containerStyle, style]}>
-      <AnimatedText style={[styles.stampText, labelStyle]} accessibilityLabel={children}>
+      <AnimatedText
+        numberOfLines={1}
+        ellipsizeMode="clip"
+        style={[styles.stampText, labelStyle]}
+        accessibilityLabel={children}
+      >
         {children}
       </AnimatedText>
     </Animated.View>
@@ -281,10 +293,14 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.one,
+    overflow: 'hidden',
   },
   stampText: {
     ...LabelText,
     ...Type.micro,
+    // The measured chip can be a fraction of a pixel narrower than its label, and
+    // an ellipsis then eats two letters ("GO…"). react-native-web ignores ellipsizeMode.
+    ...(Platform.OS === 'web' ? ({ textOverflow: 'clip' } as object) : null),
   },
   widthProbe: {
     position: 'absolute',

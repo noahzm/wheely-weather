@@ -126,6 +126,12 @@ describe('getBestDayInfo', () => {
     expect(getBestDayInfo([fair, fair, good, fair, fair, fair, calmGood]).index).toBe(2);
   });
 
+  it('skips any day whose ride window is unavailable', () => {
+    const fair = day({ condition: 'fair' });
+    const unavailableGood = day({ condition: 'good', rideWindowUnavailable: true });
+    expect(getBestDayInfo([fair, unavailableGood, fair]).index).toBe(0);
+  });
+
   // Each row isolates one rationale branch for the single (best) day.
   it.each([
     ['Dry roads, zero excuses', { rainChance: 5, windSpeed: 6 }],

@@ -104,6 +104,17 @@ describe('buildWidgetSnapshot', () => {
     expect(buildWidgetSnapshot(buildSnapshot('wait'), 'fahrenheit')?.sky).toBe('rain');
   });
 
+  it('falls back to a no-go sky while waiting without a weather code', () => {
+    const { weather } = buildSnapshot('wait');
+    const windy = { weatherCode: null, rainChance: 0, precipitation: 0, windSpeed: 45 };
+    const snapshot = buildSnapshot('wait', { weather: { ...weather, ...windy } });
+    expect(buildWidgetSnapshot(snapshot, 'fahrenheit')).toMatchObject({
+      status: 'yes',
+      waiting: true,
+      sky: 'rain',
+    });
+  });
+
   it('is night when the hour in the scene is dark', () => {
     // The mock's hours count from now, so an evening run would start after dark.
     vi.useFakeTimers({ now: new Date(2026, 8, 23, 12) });

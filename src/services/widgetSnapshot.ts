@@ -313,7 +313,8 @@ function buildVerdict(weather: Weather, options: BuildVerdictOptions): WidgetVer
     symbol: weatherSfSymbol(verdict.weatherCode),
     waiting,
     sky: getVerdictSky(
-      verdict.status,
+      // It's a no-go outside while waiting, whatever the later window rates.
+      waiting ? 'no' : verdict.status,
       false,
       verdict.weatherCode,
       waiting ? weather : verdict.rated,
