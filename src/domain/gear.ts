@@ -6,7 +6,7 @@ import {
   WET_ROADS_THRESHOLD,
   type Thresholds,
 } from './constants';
-import { GEAR_TIPS } from './copy';
+import { GEAR_TIPS } from './kit-copy';
 import { ALL_DAY_RIDE_HOURS } from './ride-window';
 import { isRainCode, isSnowy } from './weather-codes';
 

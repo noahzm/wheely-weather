@@ -1,5 +1,5 @@
 import { Platform, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, type SharedValue } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { CONDITION_DISPLAY } from '@/domain';
@@ -18,7 +18,11 @@ import type { Thresholds } from '@/domain/constants';
 import { getWeatherDescription } from '@/domain/weather-codes';
 import { weatherAtChartHour } from '@/hooks/use-home-state';
 import type { Weather } from '@/types/weather';
-import { AnimatedConditionChip, ConditionChipWidthProbe } from './animated-condition-chip';
+import {
+  AnimatedConditionChip,
+  ConditionChipWidthProbe,
+  type ChartScrollProps,
+} from './animated-condition-chip';
 import { HourlyShortcutButtons } from './hourly-shortcut-buttons';
 import { BrutalCard, CardInnerRadius, HapticPressable, asCondition } from './primitives';
 import { RideSpecs, useRideSpecsState } from './ride-specs';
@@ -40,6 +44,11 @@ import {
   chartY,
 } from '@/utils/hourlyChart';
 import { withAlpha } from '@/utils/colors';
+import {
+  chartAccessibilityText,
+  makeChartAccessibilityAction,
+  makeChartWebKeyDown,
+} from './hourly-chart-accessibility';
 import { useHourlyChipScroll, useHourlyForecastChart } from './use-hourly-forecast-chart';
 
 function makeStyles(c: WheelyPalette) {
@@ -203,18 +212,7 @@ function HourlyReasonFooter({
   selectedReason: string | null;
   condition: string;
   conditionLabel: string;
-  chartScroll: {
-    scrollX: SharedValue<number>;
-    liveScrollX: number;
-    viewportWidth: number;
-    initialScrollX: number;
-    maxIndex: number;
-    conditions: readonly string[];
-    bgColors: readonly string[];
-    inkColors: readonly string[];
-    chipLayoutWidths: readonly number[];
-    chipLayoutHeights: readonly number[];
-  };
+  chartScroll: ChartScrollProps;
 }>) {
   const { styles } = useStyles();
   // What limits the hour, else its sky; the numbers are in the rows below.
@@ -222,7 +220,7 @@ function HourlyReasonFooter({
   const detailText = preventOrphans(selectedReason ?? sky);
   return (
     <View style={styles.conditionSummary}>
-      <AnimatedConditionChip condition={asCondition(condition)} chartScroll={chartScroll} large>
+      <AnimatedConditionChip condition={asCondition(condition)} chartScroll={chartScroll}>
         {conditionLabel}
       </AnimatedConditionChip>
       <View style={styles.reasonWrap}>
@@ -303,7 +301,7 @@ function HourlyForecastBody({
           onSelectIndex={chart.scrollToIndex}
         />
       </View>
-      <ConditionChipWidthProbe labels={conditionLabels} large onLayouts={handleChipLayouts} />
+      <ConditionChipWidthProbe labels={conditionLabels} onLayouts={handleChipLayouts} />
       <HourlyChartShell
         chart={chart}
         data={data}
@@ -325,75 +323,6 @@ function HourlyForecastBody({
       />
     </View>
   );
-}
-
-function nextTargetIndex(actionName: string, selectedIdx: number, maxIndex: number): number {
-  if (actionName === 'increment') return Math.min(selectedIdx + 1, maxIndex);
-  if (actionName === 'decrement') return Math.max(selectedIdx - 1, 0);
-  return selectedIdx;
-}
-
-function makeChartAccessibilityAction(
-  selectedIdx: number,
-  maxIndex: number,
-  scrollToIndex: (idx: number) => void,
-) {
-  return (event: { nativeEvent: { actionName: string } }) => {
-    const targetIdx = nextTargetIndex(event.nativeEvent.actionName, selectedIdx, maxIndex);
-    if (targetIdx !== selectedIdx) {
-      scrollToIndex(targetIdx);
-    }
-  };
-}
-
-interface WebKeyDownEvent {
-  key: string;
-  preventDefault: () => void;
-}
-
-function makeChartWebKeyDown(
-  selectedIdx: number,
-  maxIndex: number,
-  scrollToIndex: (idx: number) => void,
-) {
-  return (event: WebKeyDownEvent) => {
-    let targetIdx: number | null = null;
-    switch (event.key) {
-      case 'ArrowRight':
-      case 'ArrowUp': {
-        targetIdx = Math.min(selectedIdx + 1, maxIndex);
-        break;
-      }
-      case 'ArrowLeft':
-      case 'ArrowDown': {
-        targetIdx = Math.max(selectedIdx - 1, 0);
-        break;
-      }
-      case 'Home': {
-        targetIdx = 0;
-        break;
-      }
-      case 'End': {
-        targetIdx = maxIndex;
-        break;
-      }
-      default: {
-        return;
-      }
-    }
-    event.preventDefault();
-    if (targetIdx !== selectedIdx) scrollToIndex(targetIdx);
-  };
-}
-
-function chartAccessibilityText(
-  hourLabelText: string,
-  conditionLabel: string,
-  selectedReason: string | null,
-): string {
-  return selectedReason
-    ? `${hourLabelText}, ${conditionLabel}, ${selectedReason}`
-    : `${hourLabelText}, ${conditionLabel}`;
 }
 
 function HourlyChartTapOverlay({

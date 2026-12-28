@@ -1,10 +1,11 @@
+import { getHourConditionReasons } from '@/utils/hourlyReasons';
 import { describe, expect, it } from 'vitest';
 
 import { THRESHOLDS } from './constants';
 import { applyExtremeAlerts } from './extreme-alerts';
 import { getRideVerdict, getVerdictDetail } from './verdict';
 import { makeDay, makeHour, makeWeather } from '@/test-utils/weather';
-import { getDayConditionReason, getHourConditionReasons } from '@/utils/forecastHelpers';
+import { getDayConditionReason } from '@/utils/forecastHelpers';
 
 import type { WeatherAlert } from '@/types/weather';
 

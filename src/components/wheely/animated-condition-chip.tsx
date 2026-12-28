@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -22,13 +22,12 @@ const AnimatedText = Animated.createAnimatedComponent(Text);
 
 export type ChipLayoutSize = Readonly<{ width: number; height: number }>;
 
-type ChartScrollProps = Readonly<{
+export type ChartScrollProps = Readonly<{
   scrollX: SharedValue<number>;
   liveScrollX: number;
   viewportWidth: number;
   initialScrollX: number;
   maxIndex: number;
-  conditions: readonly string[];
   bgColors: readonly string[];
   inkColors: readonly string[];
   chipLayoutWidths: readonly number[];
@@ -40,12 +39,8 @@ function linkedChipAppearance(
   fallbackBg: string,
   fallbackInk: string,
 ) {
-  if (chartScroll.viewportWidth <= 0) {
-    return { fill: fallbackBg, color: fallbackInk, width: undefined, height: undefined };
-  }
-
   const centerX = chartCenterXFromClampedScroll(
-    chartScroll.liveScrollX >= 0 ? chartScroll.liveScrollX : chartScroll.initialScrollX,
+    chartScroll.liveScrollX,
     chartScroll.viewportWidth,
     chartScroll.maxIndex,
   );
@@ -73,14 +68,14 @@ function scrollCenterX(chartScroll: ChartScrollProps): number {
 }
 
 function useChartLinkedBadgeStyle(
-  chartScroll: ChartScrollProps | undefined,
+  chartScroll: ChartScrollProps,
   fallbackBg: string,
   fallbackInk: string,
 ) {
   const reduceMotion = useReducedMotion();
 
   const containerStyle = useAnimatedStyle(() => {
-    if (chartScroll == null || reduceMotion || chartScroll.viewportWidth <= 0) {
+    if (reduceMotion || chartScroll.viewportWidth <= 0) {
       return { backgroundColor: fallbackBg };
     }
 
@@ -99,10 +94,10 @@ function useChartLinkedBadgeStyle(
       ...size,
       backgroundColor: interpolateColor(t, [0, 1], [fromBg, toBg]),
     };
-  }, [chartScroll, fallbackBg, reduceMotion]);
+  });
 
   const labelStyle = useAnimatedStyle(() => {
-    if (chartScroll == null || reduceMotion || chartScroll.viewportWidth <= 0) {
+    if (reduceMotion || chartScroll.viewportWidth <= 0) {
       return { color: fallbackInk };
     }
 
@@ -111,7 +106,7 @@ function useChartLinkedBadgeStyle(
     const fromInk = chartScroll.inkColors[i] ?? fallbackInk;
     const toInk = chartScroll.inkColors[i + 1] ?? fromInk;
     return { color: interpolateColor(t, [0, 1], [fromInk, toInk]) };
-  }, [chartScroll, fallbackInk, reduceMotion]);
+  });
 
   return { containerStyle, labelStyle };
 }
@@ -122,7 +117,6 @@ export function ConditionChipWidthProbe({
   onLayouts,
 }: Readonly<{
   labels: readonly string[];
-  large?: boolean;
   onLayouts: (layouts: ChipLayoutSize[]) => void;
 }>) {
   const pendingRef = useRef<Map<number, ChipLayoutSize>>(new Map());
@@ -144,6 +138,8 @@ export function ConditionChipWidthProbe({
         { pointerEvents: 'none' },
       ]}
       accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      aria-hidden
     >
       {labels.map((probeLabel, index) => (
         <View
@@ -163,65 +159,30 @@ export function ConditionChipWidthProbe({
   );
 }
 
-/** Flat ink-stamped condition badge that blends colors smoothly as the hourly chart scrubs. */
-export function AnimatedConditionChip({
-  condition,
-  children,
-  chartScroll,
-  large = true,
-  style,
-}: Readonly<{
+type ConditionChipProps = Readonly<{
   condition: Condition;
   children: string;
-  chartScroll?: ChartScrollProps;
-  large?: boolean;
-  style?: StyleProp<ViewStyle>;
-}>) {
+  chartScroll: ChartScrollProps;
+}>;
+
+/** Flat ink-stamped condition badge that blends colors smoothly as the hourly chart scrubs. */
+export function AnimatedConditionChip(props: ConditionChipProps) {
+  const { chartScroll } = props;
   const reduceMotion = useReducedMotion();
   const useWebLinked =
     Platform.OS === 'web' &&
     !reduceMotion &&
-    chartScroll != null &&
     chartScroll.liveScrollX >= 0 &&
     chartScroll.viewportWidth > 0;
 
-  if (useWebLinked) {
-    return (
-      <AnimatedConditionChipWeb
-        condition={condition}
-        chartScroll={chartScroll}
-        large={large}
-        style={style}
-      >
-        {children}
-      </AnimatedConditionChipWeb>
-    );
-  }
-
-  return (
-    <AnimatedConditionChipNative
-      condition={condition}
-      chartScroll={chartScroll}
-      large={large}
-      style={style}
-    >
-      {children}
-    </AnimatedConditionChipNative>
+  return useWebLinked ? (
+    <AnimatedConditionChipWeb {...props} />
+  ) : (
+    <AnimatedConditionChipNative {...props} />
   );
 }
 
-function AnimatedConditionChipWeb({
-  condition,
-  children,
-  chartScroll,
-  style,
-}: Readonly<{
-  condition: Condition;
-  children: string;
-  chartScroll: ChartScrollProps;
-  large?: boolean;
-  style?: StyleProp<ViewStyle>;
-}>) {
+function AnimatedConditionChipWeb({ condition, children, chartScroll }: ConditionChipProps) {
   const c = useWheelyColors();
   const backgroundColor = c.condition[condition].bg;
   const color = c.condition[condition].ink;
@@ -234,7 +195,6 @@ function AnimatedConditionChipWeb({
         styles.stamp,
         { backgroundColor: appearance.fill, borderColor: c.border },
         hasScrollSize ? { width: appearance.width, height: appearance.height } : null,
-        style,
       ]}
     >
       <Text
@@ -249,18 +209,7 @@ function AnimatedConditionChipWeb({
   );
 }
 
-function AnimatedConditionChipNative({
-  condition,
-  children,
-  chartScroll,
-  style,
-}: Readonly<{
-  condition: Condition;
-  children: string;
-  chartScroll?: ChartScrollProps;
-  large?: boolean;
-  style?: StyleProp<ViewStyle>;
-}>) {
+function AnimatedConditionChipNative({ condition, children, chartScroll }: ConditionChipProps) {
   const c = useWheelyColors();
   const backgroundColor = c.condition[condition].bg;
   const color = c.condition[condition].ink;
@@ -271,7 +220,7 @@ function AnimatedConditionChipNative({
   );
 
   return (
-    <Animated.View style={[styles.stamp, { borderColor: c.border }, containerStyle, style]}>
+    <Animated.View style={[styles.stamp, { borderColor: c.border }, containerStyle]}>
       <AnimatedText
         numberOfLines={1}
         ellipsizeMode="clip"

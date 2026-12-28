@@ -11,12 +11,39 @@ appId: app.wheelyweather
       # typeof keeps an unset variable (every local run) from throwing.
       true: ${typeof MAESTRO_RELEASE_BUILD === 'undefined' || MAESTRO_RELEASE_BUILD !== 'true'}
     commands:
-      # The local runner launches the installed client directly against Metro.
-      # A flow that failed on Search or Settings leaves the app there; the mock
-      # link below brings it home.
+      # Start XCTest before the dev client loads its scenes. Maestro preserves
+      # explicit leading dashes. Expo requires both for --initialUrl.
+      # Keep the running client between scenarios to avoid repeated cold loads.
+      - launchApp:
+          stopApp: false
+          permissions: {}
+          arguments:
+            --initialUrl: 'http://127.0.0.1:8081'
+            EXDevMenuShowsAtLaunch: 'NO'
+            EXDevMenuIsOnboardingFinished: 'YES'
+            EXDevMenuShowFloatingActionButton: 'NO'
+      # Expo's launcher also shows while --initialUrl is still loading, so wait
+      # for the app itself. A cold bundle can take over 90 seconds.
       - extendedWaitUntil:
           visible: 'Hour by hour|Where are we rolling\?|We flatted|Threw a chain|Don.t Allow|Search a city or place|Appearance'
-          timeout: 60000
+          timeout: 120000
+          optional: true
+      # Still at the launcher after that means an interrupted reload left it
+      # there. Opening the URL any sooner would start a second load over the
+      # first. Open only the local Metro URL, even if another server is listed.
+      - runFlow:
+          when:
+            visible: 'Development Build'
+          commands:
+            - openLink: 'exp+wheely-weather://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081'
+            - runFlow:
+                when:
+                  visible: 'Open in .*Wheely Weather.*'
+                commands:
+                  - tapOn: 'Open'
+            - extendedWaitUntil:
+                visible: 'Where are we rolling\?|We flatted|Threw a chain|Hour by hour|Don.t Allow'
+                timeout: 60000
       # A fresh dev client can request location before it receives the mock link.
       - runFlow:
           when:
@@ -41,7 +68,13 @@ appId: app.wheelyweather
       visible: 'Open in .*Wheely Weather.*'
     commands:
       - tapOn: 'Open'
+# The sky loops, so waiting for the whole screen to stop moving can take
+# the full animation timeout. Each flow checks its scenario after this.
 - extendedWaitUntil:
     visible: 'Hour by hour'
     timeout: 30000
-- waitForAnimationToEnd
+# Flows share the running app, so the last one may have left the page scrolled
+# down. Tapping the open tab scrolls it back to the top.
+- tapOn:
+    text: 'Weather'
+    waitToSettleTimeoutMs: 500

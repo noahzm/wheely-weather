@@ -44,10 +44,7 @@ export function useWebTitleCollapse(titleTop = 0) {
   return collapsed;
 }
 
-/**
- * The collapsed navigation bar: a glass strip with a centered title that
- * fades in over the top of the window once the large title scrolls away.
- */
+/** Fades in a centered title once the large title scrolls away. */
 export function WebCompactTitleBar({
   title,
   visible,
@@ -64,24 +61,18 @@ export function WebCompactTitleBar({
       aria-hidden={!visible}
       style={[
         compactStyles.bar,
+        {
+          paddingTop: insets.top,
+          backgroundColor: c.paper,
+          borderBottomColor: withAlpha(c.ink, 0.12),
+        },
         { opacity: visible ? 1 : 0, transition: 'opacity 0.2s ease' } as ViewStyle,
       ]}
     >
-      <View
-        style={[
-          compactStyles.glass,
-          {
-            paddingTop: insets.top,
-            backgroundColor: c.paper,
-            borderBottomColor: withAlpha(c.ink, 0.12),
-          },
-        ]}
-      >
-        <View style={compactStyles.row}>
-          <Text numberOfLines={1} style={[compactStyles.title, { color: c.ink }]}>
-            {title}
-          </Text>
-        </View>
+      <View style={compactStyles.row}>
+        <Text numberOfLines={1} style={[compactStyles.title, { color: c.ink }]}>
+          {title}
+        </Text>
       </View>
     </View>
   );
@@ -95,8 +86,6 @@ const compactStyles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 5,
-  },
-  glass: {
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   row: {

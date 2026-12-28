@@ -9,6 +9,40 @@ name: Ride day
     visible: '(4|4\.5|5) out of 5 stars'
     timeout: 10000
 - assertVisible: 'Hourly ride-condition chart'
+# Home's id says whether a pull fetched the forecast on screen. An earlier run
+# can leave it set, and opening the same scenario again doesn't reload it.
+- runFlow:
+    when:
+      visible:
+        id: 'home-forecast-pulled'
+    commands:
+      - runFlow:
+          file: subflows/open-scenario.yaml
+          env:
+            MOCK: maybe
+      - runFlow:
+          file: subflows/open-scenario.yaml
+          env:
+            MOCK: ride
+- assertVisible:
+    id: 'home-forecast-loaded'
+# Pull from the sky so the chart's horizontal gesture can't intercept it. The
+# pull has to be long and slow: a shorter or quicker one can stop just before
+# the point where iOS refreshes.
+- swipe:
+    start: '50%,22%'
+    end: '50%,95%'
+    duration: 1500
+- extendedWaitUntil:
+    visible:
+      id: 'home-forecast-pulled'
+    timeout: 15000
+# The spinner's title goes away with it, so the page isn't stuck pulled down.
+- extendedWaitUntil:
+    notVisible: 'Updated just now'
+    timeout: 5000
+- assertVisible: '(4|4\.5|5) out of 5 stars'
+- assertVisible: 'Hourly ride-condition chart'
 # The kit section starts below the fold on most phones.
 - scrollUntilVisible:
     element: 'Casual'

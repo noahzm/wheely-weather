@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getHourConditionReasons } from '../../utils/forecastHelpers';
+import { getHourConditionReasons } from '../../utils/hourlyReasons';
 import { makeHour as makeBaseHour } from '@/test-utils/weather';
 import type { HourlyWeather } from '@/types/weather';
 

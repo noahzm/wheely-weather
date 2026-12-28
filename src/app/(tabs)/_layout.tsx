@@ -1,5 +1,5 @@
 import { DynamicColorIOS, Platform } from 'react-native';
-import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { NativeTabs } from 'expo-router/native-tabs';
 
 import { WheelyTheme, Fonts, FontWeightSemibold } from '@/constants/theme';
 import { useWheelyColors } from '@/hooks/use-theme';

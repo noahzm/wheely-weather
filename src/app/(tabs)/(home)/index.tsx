@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   Image,
   Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -13,12 +12,6 @@ import {
 } from 'react-native';
 import grainTexture from '@/assets/images/scene-grain.png';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
 import { Stack, useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Head from 'expo-router/head';
@@ -26,19 +19,15 @@ import { HomeCityHeading, skyInk, WEB_SKY_ROOM } from '@/components/wheely/home-
 
 import {
   CurrentLocationBadge,
-  DailyForecast,
   ErrorState,
-  HourlyForecast,
-  KitGuide,
   LoadingState,
   LocationPromptState,
   PinnedLocationsBar,
-  RideVerdict,
   StaleDataNotice,
-  WeatherAlerts,
   bottomNavBarHeight,
 } from '@/components/wheely';
 import { useSceneLayout } from '@/components/wheely/use-scene-layout';
+import { HomeSections } from '@/components/wheely/home-sections';
 import { HomeBackdrop } from '@/components/wheely/home-backdrop';
 import { HomeEntrance, Stagger } from '@/components/wheely/home-entrance';
 import {
@@ -46,54 +35,27 @@ import {
   WebCompactTitleBar,
   useWebTitleCollapse,
 } from '@/components/wheely/web-screen-header';
-import { SectionTitle } from '@/components/wheely/primitives';
 import { ThemedText } from '@/components/themed-text';
 import { getVerdictSky } from '@/domain/verdict-sky';
-import type { AcclimatizationContext } from '@/services/forecastSnapshot';
 import { useForecast } from '@/hooks/forecast-context';
-import { useGearMode, useResolvedTempUnit } from '@/hooks/settings-context';
-import {
-  deriveHomeState,
-  getShortcutScenes,
-  useSelectedHomeKit,
-  type HomeSectionsData,
-  type HomeState,
-} from '@/hooks/use-home-state';
+import { useResolvedTempUnit } from '@/hooks/settings-context';
+import { deriveHomeState, getShortcutScenes, type HomeSectionsData } from '@/hooks/use-home-state';
 import { useHoliday } from '@/hooks/use-holiday';
 import { useLargeTitleScrollToTop } from '@/hooks/use-large-title-scroll-to-top';
 import { usePullSpinner } from '@/hooks/use-pull-spinner';
-import { useScenePreviewReport, type ScenePreview } from '@/hooks/use-scene-preview';
+import type { ScenePreview } from '@/hooks/use-scene-preview';
 import { useWheelyColors } from '@/hooks/use-theme';
-import { GearStylePicker } from '@/components/wheely/gear-style-picker';
-import { HourlyNoteStickers } from '@/components/wheely/hourly-note-stickers';
 import { homeTitle, resolveHomeCity } from '@/utils/locationTitle';
 import { formatTemperature } from '@/utils/temperature';
 import { formatUpdatedAgo } from '@/utils/timeFormat';
-import type { Weather } from '@/types/weather';
 import { contentColumnStyle, screenGutterStyle } from '@/components/wheely/content-column';
-import {
-  LARGE_TEXT_SCALE,
-  SceneColors,
-  Spacing,
-  TRANSPARENT,
-  Type,
-  type WheelyPalette,
-} from '@/constants/theme';
+import { SceneColors, Spacing, TRANSPARENT, Type, type WheelyPalette } from '@/constants/theme';
 import { isSkyUnderStatusBar, sceneKind, type HomeScene, type SceneKind } from '@/utils/homeScene';
 import { largeTitleStyle } from '@/utils/large-title-stack-options';
 
 const isWeb = Platform.OS === 'web';
 const isIOS = Platform.OS === 'ios';
-const PLACE_FADE_MS = 260;
 const NO_SCENES: HomeScene[] = [];
-
-// Home spacing system: 16 (Spacing.three) from any title to its card's edge —
-// stickers and pills that straddle that edge rise into the gap rather than
-// pushing the card down — and SECTION_GAP between sections, measured from the
-// card edge. Not tighter: the
-// stamps that hang off a card's bottom (the hourly "Poor" burst) need room
-// above the next title.
-const SECTION_GAP = 28;
 
 function HomeSceneChrome({
   scene,
@@ -122,162 +84,6 @@ function useSkyUnderStatusBar() {
       }
     : undefined;
   return { skyUnder, onScroll };
-}
-
-function KitSection({
-  kit,
-  styles,
-}: Readonly<{
-  kit: HomeState['kit'];
-  styles: ReturnType<typeof makeStyles>;
-}>) {
-  const [mode, setMode] = useGearMode();
-  return (
-    <View style={styles.section}>
-      <SectionTitle
-        title={kit.title}
-        rightAccessory={<GearStylePicker mode={mode} onModeChange={setMode} />}
-      />
-      <KitGuide
-        weather={kit.weather}
-        rideHours={kit.rideHours}
-        thresholds={kit.thresholds}
-        mode={mode}
-        rideDuration={kit.rideDuration}
-      />
-    </View>
-  );
-}
-
-function HomeSections({
-  weather,
-  derived,
-  thresholds,
-  refreshing = false,
-  placeKey,
-  utcOffsetSeconds,
-  onScenePreview,
-}: Readonly<{
-  weather: Weather;
-  derived: HomeState;
-  thresholds: AcclimatizationContext['thresholds'];
-  refreshing?: boolean;
-  /** The place the forecast is for; a change fades the new place's sections in. */
-  placeKey: string;
-  /** The place's UTC offset, so alert times read on its clock. */
-  utcOffsetSeconds?: number;
-  /** Called with the picked hour's sky, or null back on the opening hour. */
-  onScenePreview: (preview: ScenePreview | null) => void;
-}>) {
-  const c = useWheelyColors();
-  const styles = makeStyles(c);
-  const reduceMotion = useReducedMotion();
-  const stackNotes = useWindowDimensions().fontScale > LARGE_TEXT_SCALE;
-  const sectionsOpacity = useSharedValue(1);
-  const prevPlaceRef = useRef(placeKey);
-
-  const {
-    activeScene,
-    activeKit,
-    activeDaylightWarning,
-    hourlyChart,
-    selectionKey,
-    selectHour,
-    gliding,
-    glideToHour,
-  } = useSelectedHomeKit(weather, derived, placeKey);
-
-  useScenePreviewReport(activeScene, placeKey, gliding, onScenePreview);
-
-  // Coordinate place-switch fade-in and refresh dimming in one effect so
-  // switching to an uncached place (where `placeKey` and `refreshing` settle
-  // in the same commit) never clobbers the fade-in, with no render side effects.
-  useEffect(() => {
-    const placeChanged = prevPlaceRef.current !== placeKey;
-    prevPlaceRef.current = placeKey;
-    if (reduceMotion) {
-      sectionsOpacity.value = 1;
-      return;
-    }
-    if (placeChanged) {
-      sectionsOpacity.value = 0;
-      sectionsOpacity.value = withTiming(refreshing ? 0.65 : 1, { duration: PLACE_FADE_MS });
-      return;
-    }
-    sectionsOpacity.value = withTiming(refreshing ? 0.65 : 1, { duration: 180 });
-  }, [placeKey, refreshing, reduceMotion, sectionsOpacity]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: sectionsOpacity.value,
-  }));
-
-  const hourlyNotes =
-    weather.hourly.length > 0 ? (
-      <HourlyNoteStickers
-        rainTiming={derived.rainTiming}
-        daylightWarning={activeDaylightWarning}
-        stacked={stackNotes}
-      />
-    ) : null;
-
-  return (
-    <Animated.View style={[styles.sectionsWrap, animatedStyle]}>
-      {/* Alerts belong to the verdict, so they group with it and skip the
-          rhythm that separates the page's sections: a tighter margin of their own. */}
-      <View>
-        <Stagger order={1} variant="slap">
-          <RideVerdict
-            status={derived.status}
-            score={derived.score}
-            detail={derived.detail}
-            note={derived.note}
-            forTomorrow={derived.forTomorrow}
-            label={derived.label}
-            waiting={derived.waiting}
-            condition={derived.condition}
-          />
-        </Stagger>
-        {derived.alerts.length > 0 && (
-          <Stagger order={2}>
-            <View style={styles.alerts}>
-              <WeatherAlerts alerts={derived.alerts} utcOffsetSeconds={utcOffsetSeconds} />
-            </View>
-          </Stagger>
-        )}
-      </View>
-
-      <Stagger order={3}>
-        <View style={styles.section}>
-          {/* The notes ride in the title row (like the kit's style picker) and
-              straddle the card's top edge, so they don't push the card down. Large
-              text leaves no room beside the title, so there they get their own row. */}
-          <View style={styles.overlappingTitle}>
-            <SectionTitle title="Hour by hour" rightAccessory={stackNotes ? null : hourlyNotes} />
-          </View>
-          {stackNotes && hourlyNotes}
-          <HourlyForecast
-            chart={hourlyChart}
-            weather={weather}
-            thresholds={thresholds}
-            selectionKey={selectionKey}
-            onSelectHour={selectHour}
-            onGlideToHour={glideToHour}
-          />
-        </View>
-      </Stagger>
-
-      <Stagger order={4}>
-        <KitSection kit={activeKit} styles={styles} />
-      </Stagger>
-
-      <Stagger order={5}>
-        <View style={styles.section}>
-          <SectionTitle title="The week ahead" />
-          <DailyForecast daily={weather.daily} thresholds={thresholds} />
-        </View>
-      </Stagger>
-    </Animated.View>
-  );
 }
 
 export default function HomeScreen() {
@@ -557,7 +363,11 @@ function HomeContent({
 }>) {
   const c = useWheelyColors();
   const holiday = useHoliday(Boolean(forecast.snapshot?.mockScenario));
-  const { spinning, onPull } = usePullSpinner(forecast.refreshing, forecast.refresh);
+  const { spinning, onPull, fromPull } = usePullSpinner(
+    forecast.refreshing,
+    forecast.refresh,
+    forecast.snapshot?.lastUpdated,
+  );
   const scrollRef = useRef<ScrollViewInstance>(null);
   // A repeat Weather tab tap scrolls past the collapsed title's edge to reopen it.
   const sceneLayout = useSceneLayout(onScroll);
@@ -601,7 +411,11 @@ function HomeContent({
   const scrollHostStyle = isWeb ? styles.scrollHost : undefined;
 
   return (
-    <View style={styles.screen} collapsable={false}>
+    <View
+      testID={fromPull ? 'home-forecast-pulled' : 'home-forecast-loaded'}
+      style={styles.screen}
+      collapsable={false}
+    >
       <HomeEntrance waits={scene != null}>
         <ScrollView
           ref={scrollRef}
@@ -725,19 +539,6 @@ function makeStyles(c: WheelyPalette) {
       gap: Spacing.three,
     },
     sceneRoom: { marginTop: 180 },
-    sectionsWrap: {
-      gap: SECTION_GAP,
-    },
-    alerts: {
-      marginTop: Spacing.three,
-    },
-    section: {
-      gap: Spacing.three,
-    },
-    // Paints the title row's straddling accessory above the card that follows it.
-    overlappingTitle: {
-      zIndex: 1,
-    },
     statusMessage: {
       color: c.mutedInk,
       textAlign: 'center',

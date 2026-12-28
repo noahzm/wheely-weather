@@ -155,7 +155,6 @@ export function useHourlyChipScroll({
     setChipLayouts(layouts);
   };
 
-  const conditions = data.map((hour) => hour.condition);
   const inkColors = data.map((hour) => c.condition[asCondition(hour.condition)].ink);
   const chartScroll = {
     scrollX,
@@ -163,7 +162,6 @@ export function useHourlyChipScroll({
     viewportWidth,
     initialScrollX,
     maxIndex,
-    conditions,
     bgColors,
     inkColors,
     chipLayoutWidths: chipLayouts?.map((layout) => layout.width) ?? [],

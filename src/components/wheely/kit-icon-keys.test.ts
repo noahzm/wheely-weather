@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { GEAR_TIPS } from '@/domain/copy';
+import { GEAR_TIPS } from '@/domain/kit-copy';
 
 import { resolveKitIcon } from './kit-icon-keys';
 

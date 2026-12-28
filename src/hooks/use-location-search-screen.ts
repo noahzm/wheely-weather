@@ -55,6 +55,9 @@ function usePinToggle({
 }: Pick<ReturnType<typeof useForecast>, 'pinnedLocations' | 'togglePin'>) {
   // The place last refused, so the web list can say why beside it.
   const [refusedPin, setRefusedPin] = useState<{ key: string; attempt: number } | null>(null);
+  const clearRefusedPin = () => {
+    setRefusedPin(null);
+  };
   const handleTogglePin = (item: RowItem) => {
     if (!isSavablePlace(item)) return;
     if (pinnedLocations.length >= PINS_MAX && !isPinned(item, pinnedLocations)) {
@@ -67,10 +70,23 @@ function usePinToggle({
       }
       return;
     }
-    setRefusedPin(null);
+    clearRefusedPin();
     void togglePin(item);
   };
-  return { handleTogglePin, refusedPin };
+  return { handleTogglePin, refusedPin, clearRefusedPin };
+}
+
+function useRecentRemoval(removeRecent: ReturnType<typeof useForecast>['removeRecent']) {
+  const [recentMessage, setRecentMessage] = useState('');
+  const handleRemoveRecent =
+    removeRecent &&
+    (async (item: RowItem) => {
+      setRecentMessage('');
+      if (!(await removeRecent(item))) {
+        setRecentMessage('Couldn’t remove that recent place. Try again.');
+      }
+    });
+  return { handleRemoveRecent, recentMessage };
 }
 
 /**
@@ -89,15 +105,19 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
   const tempUnit = useResolvedTempUnit();
   // Re-render when background pin prefetches populate the memory cache.
   useSyncExternalStore(subscribeMemoryCache, getMemoryCacheVersion, getMemoryCacheVersion);
-  const [query, setQuery] = useState('');
+  const { handleTogglePin, refusedPin, clearRefusedPin } = usePinToggle(forecast);
+  const { handleRemoveRecent, recentMessage } = useRecentRemoval(forecast.removeRecent);
+
+  const [query, setQueryText] = useState('');
+  // Otherwise restoring Recent also remounts the old warning and scrolls Search away.
+  const setQuery = (text: string) => {
+    clearRefusedPin();
+    setQueryText(text);
+  };
   const [busy, setBusy] = useState(false);
   // Shown under "Use Current Location" when a fix fails; cleared on the next try.
   const [deviceMessage, setDeviceMessage] = useState('');
-  const [recentMessage, setRecentMessage] = useState('');
-  const [selectionError, setSelectionError] = useState<{ query: string; message: string }>({
-    query: '',
-    message: '',
-  });
+  const [selectionError, setSelectionError] = useState({ query: '', message: '' });
   const selectionMessage = selectionError.query === query ? selectionError.message : '';
   const { results, message, isLoading, submitSearch } = useLocationSearch(query);
 
@@ -144,18 +164,6 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
     else setDeviceMessage(outcome.message);
   };
 
-  const { handleTogglePin, refusedPin } = usePinToggle(forecast);
-
-  const { removeRecent } = forecast;
-  const handleRemoveRecent =
-    removeRecent &&
-    (async (item: RowItem) => {
-      setRecentMessage('');
-      if (!(await removeRecent(item))) {
-        setRecentMessage('Couldn’t remove that recent place. Try again.');
-      }
-    });
-
   const handleSelect = (item: RowItem) => {
     if (item._kind === 'device') void handleUseDevice();
     else void choosePlace(item);
@@ -192,7 +200,10 @@ export function useLocationSearchScreen(onPlaceChosen?: () => void) {
   return {
     query,
     setQuery,
-    submitSearch,
+    submitSearch: () => {
+      clearRefusedPin();
+      submitSearch();
+    },
     busy,
     message: selectionMessage || message,
     deviceMessage,

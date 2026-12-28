@@ -10,25 +10,28 @@ import {
   isColdTemp,
   getLimitingHeatIndex,
   isGustDriven,
-  worseCondition,
   RANK,
 } from '../domain/scoring';
 import { getWeatherCodeCondition, isSnowy } from '../domain/weather-codes';
 import { formatPercent } from './percent';
-import { formatTemperature, formatWindSpeed } from './temperature';
+import { formatTemperature } from './temperature';
 import { formatHourSpan } from './timeFormat';
 
-import type { ColdRainHour, Condition, DailyWeather, HourlyWeather } from '@/types/weather';
+import type { ColdRainHour, Condition, DailyWeather } from '@/types/weather';
 import type { TempUnit } from './temperature';
+
+import {
+  airQualityReason,
+  heatIndexReason,
+  ICY_REASON,
+  weatherCodeReason,
+  windReason,
+  worseTier,
+  type ConditionReason,
+} from './conditionReasons';
 
 const DAY_NAMES_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const CLEAR_CODES = new Set([0, 1]);
-const STORM_CODES = new Set([95, 96, 99]);
-// Freezing fog and freezing drizzle or rain: ice on the road, rated bad.
-const ICE_CODES = new Set([48, 56, 57, 66, 67]);
-const HEAVY_RAIN_CODES = new Set([65, 82]);
-const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86]);
-
 /** Returns "Today" for index 0, otherwise a short label like "Mon 24". */
 export function dayLabel(date: Date | string, index: number): string {
   if (index === 0) return 'Today';
@@ -56,7 +59,6 @@ const CONDITION_SCORE: Record<Condition, number> = {
 
 // Prefer overall ride quality first, then reward calmer, drier, more comfortable days.
 function scoreDay(day: DailyWeather): number {
-  if (day.rideWindowUnavailable) return -Infinity;
   const conditionScore = CONDITION_SCORE[day.condition];
 
   const rainBonus = Math.max(0, 30 - day.rainChance) * 1.5;
@@ -188,44 +190,15 @@ function dayMetrics(day: DailyWeather): DayMetrics {
   };
 }
 
-interface HourReason {
-  text: string;
-  tier: IssueTier;
-}
-
-const ICY_REASON: HourReason = { text: ISSUE_PHRASES.ICY_ROADS, tier: 'bad' };
-
-/** The heat index as a reason, for a limiting index (`getLimitingHeatIndex`); it rates poor. */
-function heatIndexReason(
-  limitingIndex: number | null,
-  label: (index: number) => string,
-): HourReason | null {
-  return limitingIndex == null
-    ? null
-    : { text: ISSUE_PHRASES.HEAT_INDEX(label(limitingIndex)), tier: 'poor' };
-}
-
-/** Names the sky when it limits the ride, at the tier the code itself rates. */
-function weatherCodeReason(entry: { weatherCode: number | null }): HourReason | null {
-  const code = entry.weatherCode;
-  if (code == null) return null;
-  let text: string | null = null;
-  if (STORM_CODES.has(code)) text = 'Storm risk';
-  else if (ICE_CODES.has(code)) text = ISSUE_PHRASES.ICY_ROADS;
-  else if (SNOW_CODES.has(code)) text = 'Wintry roads';
-  else if (HEAVY_RAIN_CODES.has(code)) text = 'Heavy rain risk';
-  const tier = issuePhraseTier(getWeatherCodeCondition(code));
-  return text && tier ? { text, tier } : null;
-}
-
-const worseTier = (tier: IssueTier, other: IssueTier | null): IssueTier =>
-  issuePhraseTier(worseCondition(tier, other ?? 'good')) ?? tier;
-
 function resolveDayPrecipReasons(
   m: DayMetrics,
   tempUnit: TempUnit,
   thresholds: Thresholds,
-): { codeReason: HourReason | null; rainReason: HourReason | null; hasColdRain: boolean } {
+): {
+  codeReason: ConditionReason | null;
+  rainReason: ConditionReason | null;
+  hasColdRain: boolean;
+} {
   const codeReason = weatherCodeReason({ weatherCode: m.code });
   const coldTemp = m.low ?? m.high;
   const coldRain =
@@ -237,7 +210,7 @@ function resolveDayPrecipReasons(
       : m.coldRain;
   const coldRainTier = coldRain ? issuePhraseTier(coldRain.condition) : null;
   const rainTier = issuePhraseTier(evaluateRain(m.rain, m.precip, thresholds));
-  let rainReason: HourReason | null = null;
+  let rainReason: ConditionReason | null = null;
   if (coldRain && coldRainTier) {
     rainReason = {
       text: ISSUE_PHRASES.COLD_RAIN(
@@ -277,7 +250,7 @@ function dayLowReason(
   temp: number | null,
   tempUnit: TempUnit,
   thresholds: Thresholds,
-): HourReason | null {
+): ConditionReason | null {
   if (low == null) return null;
   // Rate the day's low against the shared temperature band so the phrase tier
   // always matches the rating the table produced.
@@ -306,24 +279,16 @@ function dayMetricReasons(
   m: DayMetrics,
   tempUnit: TempUnit = 'fahrenheit',
   thresholds: Thresholds = THRESHOLDS,
-): HourReason[] {
+): ConditionReason[] {
   const { wind, gust, low, temp, dewpoint, aqi, heatIndex: dayHeatIndex } = m;
   const { codeReason, rainReason, hasColdRain } = resolveDayPrecipReasons(m, tempUnit, thresholds);
-  const reasons: HourReason[] = [];
+  const reasons: ConditionReason[] = [];
 
   if (m.icy) reasons.push(ICY_REASON);
   if (codeReason && !(m.icy && codeReason.text === ICY_REASON.text)) reasons.push(codeReason);
 
-  const windTier = issuePhraseTier(evaluateWind(wind, gust, thresholds));
-  if (windTier) {
-    reasons.push({
-      text: isGustDriven(wind, gust)
-        ? ISSUE_PHRASES.GUSTS(formatWindSpeed(gust ?? wind, tempUnit), windTier)
-        : ISSUE_PHRASES.WIND(formatWindSpeed(wind, tempUnit), windTier),
-      tier: windTier,
-    });
-  }
-
+  const windIssue = windReason(wind, gust, tempUnit, thresholds);
+  if (windIssue) reasons.push(windIssue);
   if (rainReason) reasons.push(rainReason);
 
   const heatReason = heatIndexReason(
@@ -354,7 +319,7 @@ function dayMetricReasons(
     }
   }
 
-  const aqiReason = hourAqiReason(aqi, thresholds);
+  const aqiReason = airQualityReason(aqi, thresholds);
   if (aqiReason) reasons.push(aqiReason);
 
   if (!hasColdRain) {
@@ -469,203 +434,6 @@ function idealDayReason(
   if (wind <= 10) return 'Calm and steady';
   if (rain <= 20) return 'Comfortable and dry';
   return 'Prime riding weather';
-}
-
-function hourWindReason(
-  windSpeed: number,
-  windGust: number | null | undefined,
-  tempUnit: TempUnit = 'fahrenheit',
-  thresholds: Thresholds = THRESHOLDS,
-): HourReason | null {
-  const tier = issuePhraseTier(evaluateWind(windSpeed, windGust, thresholds));
-  if (!tier) return null;
-  // Name the metric that actually set the rating, matching the verdict hero
-  // (`ride-factors.ts`) — otherwise a calm-but-gusty hour reads "Very windy
-  // (8 mph)" because it borrows the gust's severity but the sustained number.
-  const text = isGustDriven(windSpeed, windGust)
-    ? ISSUE_PHRASES.GUSTS(formatWindSpeed(windGust ?? windSpeed, tempUnit), tier)
-    : ISSUE_PHRASES.WIND(formatWindSpeed(windSpeed, tempUnit), tier);
-  return { text, tier };
-}
-
-function hourAqiReason(aqi: number | null, thresholds: Thresholds = THRESHOLDS): HourReason | null {
-  if (aqi == null) return null;
-  const tier = issuePhraseTier(evaluateCondition(aqi, 'aqi', thresholds));
-  return tier ? { text: ISSUE_PHRASES.AQI(Math.round(aqi), tier), tier } : null;
-}
-
-function hourRainReason(
-  hour: HourlyWeather,
-  thresholds: Thresholds,
-  snowy: boolean,
-): HourReason | null {
-  const { rainChance: rain, precipitation: precip } = hour;
-  const tier = issuePhraseTier(evaluateRain(rain, precip, thresholds));
-  if (!tier) return null;
-  return { text: rainPhrase(rain, precip, tier, thresholds, snowy), tier };
-}
-
-function hourTempReason(
-  temp: number,
-  tempUnit: TempUnit,
-  thresholds: Thresholds = THRESHOLDS,
-): HourReason | null {
-  const tier = issuePhraseTier(evaluateCondition(temp, 'temperature', thresholds));
-  if (!tier) return null;
-  const label = formatTemperature(temp, tempUnit, {
-    withUnitLabel: true,
-  });
-  const text = isColdTemp(temp) ? ISSUE_PHRASES.COLD(label, tier) : ISSUE_PHRASES.HEAT(label, tier);
-  return { text, tier };
-}
-
-function hourDewReason(
-  dewpoint: number | null,
-  tempUnit: TempUnit,
-  thresholds: Thresholds = THRESHOLDS,
-): HourReason | null {
-  if (dewpoint == null) return null;
-  const tier = issuePhraseTier(evaluateCondition(dewpoint, 'dewpoint', thresholds));
-  if (!tier) return null;
-  const text = ISSUE_PHRASES.HUMIDITY(
-    formatTemperature(dewpoint, tempUnit, { withUnitLabel: true }),
-    tier,
-  );
-  return { text, tier };
-}
-
-// Last-resort phrasing for an hour whose rating comes from something no
-// per-metric reason covers, so the drawer is never blank on a non-good hour.
-const HOUR_REASON_FALLBACK: Record<string, string> = {
-  bad: 'Rough hour to ride',
-  poor: 'Tough riding',
-  marginal: 'Nice out, kinda',
-};
-
-function resolveHourRainReasons(
-  hour: HourlyWeather,
-  tempUnit: TempUnit,
-  thresholds: Thresholds,
-  codeReason: HourReason | null,
-): {
-  codeReason: HourReason | null;
-  rainReason: HourReason | null;
-  tempReason: HourReason | null;
-} {
-  const coldRain = getColdRainHour(
-    {
-      temp: hour.temperature,
-      rainChance: hour.rainChance,
-      precip: hour.precipitation,
-      code: hour.weatherCode,
-    },
-    thresholds,
-  );
-  const coldRainTier = coldRain ? issuePhraseTier(coldRain.condition) : null;
-  const rainTier = issuePhraseTier(evaluateRain(hour.rainChance, hour.precipitation, thresholds));
-  const snowy = isSnowy(hour.temperature, hour.weatherCode);
-  const rainReason = coldRainTier
-    ? {
-        text: ISSUE_PHRASES.COLD_RAIN(
-          formatTemperature(hour.temperature, tempUnit, { withUnitLabel: true }),
-          formatPercent(hour.rainChance),
-          coldRainTier,
-          snowy,
-        ),
-        tier: worseTier(coldRainTier, rainTier),
-      }
-    : hourRainReason(hour, thresholds, snowy);
-
-  const tempReason = coldRainTier ? null : hourTempReason(hour.temperature, tempUnit, thresholds);
-
-  let effectiveCodeReason = codeReason;
-  let effectiveRainReason = rainReason;
-  if (codeReason?.text === 'Heavy rain risk') {
-    if (coldRainTier != null || rainReason?.tier === 'bad' || rainReason?.tier === 'poor') {
-      effectiveCodeReason = null;
-    } else if (rainReason != null) {
-      effectiveRainReason = null;
-    }
-  }
-
-  return {
-    codeReason: effectiveCodeReason,
-    rainReason: effectiveRainReason,
-    tempReason,
-  };
-}
-
-export interface HourReasonOptions {
-  limit?: number;
-}
-
-/**
- * Returns prioritized, human-readable reason strings for an hour's condition rating,
- * ordered from most severe issue to least severe (e.g. ['Very windy (24 mph)', 'Rain likely (60%)']).
- * Drops fair-tier metrics when the hour is already poor or bad to keep focus on the true limiter.
- */
-export function getHourConditionReasons(
-  hour: HourlyWeather,
-  tempUnit: TempUnit = 'fahrenheit',
-  thresholds: Thresholds = THRESHOLDS,
-  options?: HourReasonOptions,
-): string[] {
-  const codeReason = weatherCodeReason(hour);
-  const {
-    codeReason: effectiveCodeReason,
-    rainReason: effectiveRainReason,
-    tempReason,
-  } = resolveHourRainReasons(hour, tempUnit, thresholds, codeReason);
-
-  // A fair-rated metric is not what limits an hour that is already marginal or
-  // worse, so it is dropped there — otherwise a bad hour trails "Warm" and
-  // "Humid" behind the reason it is actually bad. On a fair hour those same
-  // metrics ARE the explanation, so they stay.
-  // Mirrors the verdict hero's inclusion rule (`ride-factors.ts`): a marginal
-  // hour still lists its fair-rated metrics (they are part of why it is only
-  // marginal), but a poor/bad hour drops them so the real limiter is not
-  // trailed by "Warm" and "Humid".
-  const dropFairTier = hour.condition === 'poor' || hour.condition === 'bad';
-
-  const metricReasons = [
-    hour.alert ? { text: hour.alert, tier: 'bad' as const } : null,
-    hour.icy ? ICY_REASON : null,
-    hour.icy && effectiveCodeReason?.text === ICY_REASON.text ? null : effectiveCodeReason,
-    hourWindReason(hour.windSpeed, hour.windGust, tempUnit, thresholds),
-    effectiveRainReason,
-    heatIndexReason(
-      getLimitingHeatIndex(
-        {
-          index: heatIndex(hour.temperature, hour.dewpoint),
-          temp: hour.temperature,
-          dewpoint: hour.dewpoint,
-        },
-        thresholds,
-      ),
-      (index) => formatTemperature(index, tempUnit, { withUnitLabel: true }),
-    ),
-    tempReason,
-    hourDewReason(hour.dewpoint ?? null, tempUnit, thresholds),
-    hourAqiReason(hour.aqi ?? null, thresholds),
-  ].filter((reason): reason is HourReason => reason != null);
-
-  const filtered = metricReasons.filter((r) => !(dropFairTier && r.tier === 'fair'));
-
-  // Worst first: order by severity so the true limiter is always named first.
-  // Stable sort preserves metric priority for ties within a tier.
-  const sorted = [...filtered].sort((a, b) => RANK[a.tier] - RANK[b.tier]);
-
-  // When a limit is specified, cap to the top reasons (e.g. limit: 1 for
-  // the compact hourly drawer); 0 or unset returns all reasons in severity order.
-  const limit = options?.limit ?? 0;
-  const limited = limit > 0 ? sorted.slice(0, limit) : sorted;
-  const reasons = limited.map((r) => r.text);
-
-  if (reasons.length === 0 && hour.condition !== 'good' && hour.condition !== 'fair') {
-    reasons.push(HOUR_REASON_FALLBACK[hour.condition] ?? 'Nice out, kinda');
-  }
-
-  return reasons;
 }
 
 /**

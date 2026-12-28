@@ -335,7 +335,7 @@ function SelectionMarkerAnimated({
       top: y - SELECTION_RING_RADIUS,
       transform: [{ scale: withSpring(isScrollIdle ? 1 : 1.14, { damping: 14, stiffness: 220 }) }],
     };
-  }, [segments, viewportWidth, initialScrollX, reduceMotion, discreteTop, isScrollIdle]);
+  });
 
   return <Animated.View style={[styles.selectionRing, animatedStyle, { pointerEvents: 'none' }]} />;
 }

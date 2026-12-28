@@ -67,15 +67,16 @@ async function waitForMetro(child, signal) {
   throw new Error('Metro did not become ready on 127.0.0.1:8081 within 60 seconds.');
 }
 
-async function launchBundle(device) {
+export async function launchBundle(device, launch = simctl) {
   const app = await readApp();
   // Expo reads --initialUrl at startup. This avoids the iOS scheme prompt
   // and keeps the development menu out of the forecast during tests.
-  // The first launch after a cold boot can take far longer than a warm one.
-  await simctl(
+  // The device state is from before this session. On a cold boot there is
+  // nothing to terminate and SpringBoard can stall handling that extra request.
+  await launch(
     [
       'launch',
-      '--terminate-running-process',
+      ...(device.state === 'Booted' ? ['--terminate-running-process'] : []),
       device.udid,
       app.ios.bundleIdentifier,
       '--initialUrl',
@@ -107,7 +108,6 @@ const operations = {
   start,
   waitForMetro,
   openDevClient,
-  launchBundle,
   async checkClient(device) {
     try {
       await checkApp(runCommand, device, await readApp(), false);
@@ -150,7 +150,9 @@ export async function runSession({ device, mode, args, release, signal }, ops = 
         metro = ops.start(
           'npm',
           ['start', '--', '--dev-client', '--port', '8081', '--max-workers', '1'],
-          mode === 'test' ? { CI: '1' } : {},
+          mode === 'test'
+            ? { CI: '1', EXPO_OFFLINE: '1', EXPO_PACKAGER_PROXY_URL: 'http://127.0.0.1:8081' }
+            : {},
           mode === 'dev',
         );
         await ops.waitForMetro(metro, signal);
@@ -158,7 +160,8 @@ export async function runSession({ device, mode, args, release, signal }, ops = 
     }
     signal.throwIfAborted();
     if (mode === 'test') {
-      if (!release) await ops.launchBundle(device);
+      // Maestro launches the client after its driver is ready. Competing with
+      // the first bundle and image decode can stall XCTest on low-memory Macs.
       return await ops.test(device, args, signal);
     }
     await ops.openDevClient(device);

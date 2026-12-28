@@ -422,6 +422,7 @@ test('a ninth pin is refused with a message and keeps the others', async ({ page
   });
   await page.goto('/location');
   const unpin = page.getByRole('button', { name: 'Unpin location' });
+  const firstPin = page.getByRole('button', { name: 'Pin location', exact: true }).first();
   const full = page.getByText('All 8 pins are taken. Unpin a place to make room.');
   await expect(unpin).toHaveCount(8);
   // On a phone the note lands below the fold, under the floating nav bar.
@@ -430,24 +431,32 @@ test('a ninth pin is refused with a message and keeps the others', async ({ page
       const { left, top, width, height } = note.getBoundingClientRect();
       return document.elementFromPoint(left + width / 2, top + height / 2) === note;
     });
-  await page.getByRole('button', { name: 'Pin location', exact: true }).first().click();
+  await firstPin.click();
   await expect.poll(onTop).toBe(true);
   // Tapping again after scrolling away brings it back.
   await page.evaluate(() => {
     window.scrollTo(0, 0);
   });
   await expect.poll(onTop).toBe(false);
-  await page
-    .getByRole('button', { name: 'Pin location', exact: true })
-    .first()
-    .evaluate((pin: HTMLElement) => {
-      pin.click();
-    });
+  await firstPin.evaluate((pin: HTMLElement) => {
+    pin.click();
+  });
   await expect.poll(onTop).toBe(true);
   await expect(unpin).toHaveCount(8);
 
+  // Restoring Recent must not scroll back to a warning from the previous list.
+  const search = page.getByRole('textbox', { name: 'Search for a location' });
+  await search.fill('Raleigh');
+  await expect(unpin).toHaveCount(0);
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(unpin).toHaveCount(8);
+  await expect(full).toHaveCount(0);
+  await expect(search).toBeInViewport({ ratio: 1 });
+
+  await firstPin.click();
+  await expect.poll(onTop).toBe(true);
   await unpin.first().click();
   await expect(full).toHaveCount(0);
-  await page.getByRole('button', { name: 'Pin location', exact: true }).first().click();
+  await firstPin.click();
   await expect(unpin).toHaveCount(8);
 });

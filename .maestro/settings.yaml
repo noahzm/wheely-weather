@@ -1,0 +1,53 @@
+appId: app.wheelyweather
+name: Units survive relaunch
+onFlowComplete:
+  - runFlow:
+      when:
+        true: ${!!output.originalUnit}
+      commands:
+        - tapOn: 'Settings'
+        - tapOn: '${output.originalUnit}'
+        - assertVisible:
+            text: '${output.originalUnit}'
+            selected: true
+        - tapOn: 'Weather'
+---
+- runFlow:
+    file: subflows/open-scenario.yaml
+    env:
+      MOCK: ride
+- tapOn: 'Settings'
+# Keep the simulator's previous preference, including Auto.
+- assertVisible:
+    text: 'Auto|°F|°C'
+    selected: true
+- evalScript: ${output.originalUnit = 'Auto'}
+- runFlow:
+    when:
+      visible:
+        text: '°F'
+        selected: true
+    commands:
+      - evalScript: ${output.originalUnit = '°F'}
+- runFlow:
+    when:
+      visible:
+        text: '°C'
+        selected: true
+    commands:
+      - evalScript: ${output.originalUnit = '°C'}
+- evalScript: "${output.testUnit = output.originalUnit === '°C' ? '°F' : '°C'}"
+- tapOn: '${output.testUnit}'
+- assertVisible:
+    text: '${output.testUnit}'
+    selected: true
+- tapOn: 'Weather'
+- stopApp
+- runFlow:
+    file: subflows/open-scenario.yaml
+    env:
+      MOCK: ride
+- tapOn: 'Settings'
+- assertVisible:
+    text: '${output.testUnit}'
+    selected: true

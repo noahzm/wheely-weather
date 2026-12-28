@@ -54,7 +54,7 @@ export function HourlyChartDot({
     return {
       r: chartDotRadiusAtCenter(idx, isNow, centerX, count),
     };
-  }, [count, idx, initialScrollX, isNow, maxIndex, scrollX, viewportWidth]);
+  });
 
   if (Platform.OS === 'web') {
     return (

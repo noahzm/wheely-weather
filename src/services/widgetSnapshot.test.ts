@@ -1,3 +1,7 @@
+/// <reference types="node" />
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import { THRESHOLDS, formatIssuesAsSentence, getMessage, getOverallStatus } from '@/domain';
@@ -281,6 +285,39 @@ function snapshotFromForecast(data: OpenMeteoData, aqi: number | null = null): F
 }
 
 describe('upcoming verdicts', () => {
+  it.runIf(process.platform === 'darwin')(
+    'decodes the app payload with the widget’s Swift decoder',
+    () => {
+      const widget = buildWidgetSnapshot(snapshotFromForecast(makeForecastData()), 'fahrenheit');
+      if (!widget) throw new Error('Missing widget fixture');
+      const first = widget.upcoming[0];
+      if (!first) throw new Error('Missing projected hour');
+      const input = ['targets/widget/WidgetPayload.swift', 'scripts/verify-widget.swift']
+        .map((file) => readFileSync(file, 'utf8'))
+        .join('\n');
+      const result = execFileSync('/usr/bin/xcrun', ['swift', '-', JSON.stringify(widget)], {
+        input,
+        encoding: 'utf8',
+        timeout: 30_000,
+      });
+      expect(JSON.parse(result)).toEqual({
+        location: widget.location,
+        device: widget.isCurrentLocation,
+        offset: widget.utcOffsetSeconds,
+        headline: widget.headline,
+        stars: widget.stars,
+        waiting: widget.waiting,
+        kit: widget.kit.map(({ icon }) => icon).filter(Boolean),
+        hours: WIDGET_HOURS_AHEAD,
+        nextAt: Date.parse(first.at) / 1000,
+        nextSky: first.sky,
+        nextCondition: first.hourCondition,
+        nextNight: first.night,
+      });
+    },
+    35_000,
+  );
+
   it('rates each of the next hours, starting at the top of each hour', () => {
     const widget = buildWidgetSnapshot(snapshotFromForecast(makeForecastData()), 'fahrenheit');
     expect(widget?.upcoming).toHaveLength(WIDGET_HOURS_AHEAD);

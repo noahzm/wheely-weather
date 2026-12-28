@@ -4,7 +4,7 @@
 // wear; the timing comes from dressing each ride hour on its own.
 import { THRESHOLDS, type Thresholds } from './constants';
 import { isRainCode, isSnowy } from './weather-codes';
-import { GEAR_TIPS } from './copy';
+import { GEAR_TIPS } from './kit-copy';
 import {
   buildKitEntries,
   getRideWindow,

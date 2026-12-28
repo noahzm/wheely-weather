@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { resolveThresholds } from '@/domain/acclimatization';
 import { THRESHOLDS } from '@/domain/constants';
-import { formatKitReason } from '@/domain/copy';
+import { formatKitReason } from '@/domain/kit-copy';
 import { getKitPlan } from '@/domain/kit-plan';
 import { getRideVerdict, getVerdictDetail } from '@/domain/verdict';
 import type { HomeBaseline } from '@/types/weather';

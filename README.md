@@ -28,7 +28,7 @@ A cyclist-first weather app for iOS, Android, and the web. Live at [wheelyweathe
 - **Home climate**: comfort limits shift if your home runs hot, humid, or cold, more so the more often you ride outdoors
 - **Locations**: search, pinned places, and a current-location mode that follows you
 - **Alerts**: severe weather and air quality warnings
-- **Home Screen widget** (iOS): the verdict plus the next 12 hours, refreshed in the background
+- **Home Screen widget** (iOS): the ride verdict and a six-hour outlook, with up to 18 hours of verdicts prepared ahead
 
 ## Tech stack
 
@@ -57,23 +57,24 @@ Use `npm run check:code` for a quick review and `npm run check` for the full loc
 Both generate Expo route types once, during lint. Standalone `npm run typecheck` also
 generates them.
 
-| Command                 | What it does                                                        |
-| ----------------------- | ------------------------------------------------------------------- |
-| `npm run check:code`    | Check formatting, lint, types and unit test coverage                |
-| `npm run check`         | Run check:code, build and verify web, run Doctor and verify Worker  |
-| `npm run check:deploy`  | Run check:code and verify the existing web export for Cloudflare    |
-| `npm test`              | Run unit tests                                                      |
-| `npm run test:coverage` | Run unit tests with coverage floors                                 |
-| `npm run doctor`        | Check Expo SDK dependencies and project compatibility               |
-| `npm run build:web`     | Export the web app to `dist/`                                       |
-| `npm run verify:web`    | Check exported pages for missing scripts and CSP violations         |
-| `npm run test:web`      | Run Chromium and mobile WebKit smoke tests against `dist/`          |
-| `npm run verify:worker` | Test the Worker runtime, SQLite object and cache with mocked APIs   |
-| `npm run preflight:ios` | Check simulator, dev client, Metro, Java and Maestro readiness      |
-| `npm run ios`           | Build or reinstall the iOS development client                       |
-| `npm run dev:ios`       | Open the installed client and start or reuse Metro                  |
-| `npm run test:ios`      | Prepare the simulator, run Maestro and clean up temporary resources |
-| `npm run ios:clean`     | Regenerate the native iOS project and run it                        |
+| Command                 | What it does                                                              |
+| ----------------------- | ------------------------------------------------------------------------- |
+| `npm run check:code`    | Check formatting, lint, types and unit test coverage                      |
+| `npm run check`         | Run check:code, build and verify web, run Doctor and verify Worker        |
+| `npm run check:deploy`  | Run check:code and verify the existing web export for Cloudflare          |
+| `npm test`              | Run unit tests                                                            |
+| `npm run test:coverage` | Run unit tests with coverage floors                                       |
+| `npm run doctor`        | Check Expo SDK dependencies and project compatibility                     |
+| `npm run build:web`     | Export the web app to `dist/`                                             |
+| `npm run verify:web`    | Check exported pages for missing scripts and CSP violations               |
+| `npm run test:web`      | Run Chromium and mobile WebKit smoke tests against `dist/`                |
+| `npm run measure:web`   | Measure startup, scene changes, JavaScript heap and downloads in Chromium |
+| `npm run verify:worker` | Test the Worker runtime, SQLite object and cache with mocked APIs         |
+| `npm run preflight:ios` | Check simulator, dev client, Metro, Java and Maestro readiness            |
+| `npm run ios`           | Build or reinstall the iOS development client                             |
+| `npm run dev:ios`       | Open the installed client and start or reuse Metro                        |
+| `npm run test:ios`      | Prepare the simulator, run Maestro and clean up temporary resources       |
+| `npm run ios:clean`     | Regenerate the native iOS project and run it                              |
 
 For browser tests, install the browsers once with `npx playwright install chromium webkit`,
 then run `npm run check` followed by `npm run test:web`. CI installs the browser dependencies
@@ -100,7 +101,8 @@ workers/         # Cloudflare Worker (forecast and geocoding API)
 ## Deployment
 
 - **Web**: every push to `main` deploys to Cloudflare.
-- **iOS**: test builds and updates go out with `eas workflow:run .eas/workflows/testflight.yml`; App Store builds use the `production` profile (`npm run eas:build:ios-prod`) after the iOS flows pass.
+- **TestFlight** builds and updates use `eas workflow:run .eas/workflows/testflight.yml`.
+- **App Store** releases use `eas workflow:run .eas/workflows/e2e-ios.yml -F production_build=true`. The workflow starts the `production` build only after the iOS flows pass.
 
 OTA updates use a native fingerprint, including the custom modules and `targets/` widget.
 Changing to this policy requires a new native build: existing App Store binaries keep

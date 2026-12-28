@@ -1,7 +1,7 @@
 import { access, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { buildClient, runSession } from './run-ios.mjs';
+import { buildClient, launchBundle, runSession } from './run-ios.mjs';
 
 function setup(state = 'Shutdown') {
   const controller = new AbortController();
@@ -18,7 +18,6 @@ function setup(state = 'Shutdown') {
     start: vi.fn().mockReturnValue({ stop, done: Promise.resolve({ code: 0 }) }),
     waitForMetro: vi.fn(),
     openDevClient: vi.fn(),
-    launchBundle: vi.fn(),
     checkClient: vi.fn(),
     test: vi.fn().mockResolvedValue(0),
   };
@@ -26,6 +25,15 @@ function setup(state = 'Shutdown') {
 }
 
 describe('local iOS sessions', () => {
+  it('only terminates a previous client on a device that was already booted', async () => {
+    const launch = vi.fn();
+    await launchBundle(setup().session.device, launch);
+    await launchBundle(setup('Booted').session.device, launch);
+    const [[cold], [warm]] = launch.mock.calls;
+    expect(cold.slice(0, 2)).toEqual(['launch', 'test-device']);
+    expect(warm).toEqual(['launch', '--terminate-running-process', ...cold.slice(1)]);
+  });
+
   it('waits for boot and Metro, forwards the flow and cleans up on a failing test', async () => {
     const { session, ops, stop } = setup();
     ops.test.mockResolvedValue(1);
@@ -34,8 +42,17 @@ describe('local iOS sessions', () => {
       ['bootstatus', 'test-device', '-b'],
       ['shutdown', 'test-device'],
     ]);
-    expect(ops.waitForMetro).toHaveBeenCalledBefore(ops.launchBundle);
-    expect(ops.launchBundle).toHaveBeenCalledBefore(ops.test);
+    expect(ops.waitForMetro).toHaveBeenCalledBefore(ops.test);
+    expect(ops.start).toHaveBeenCalledWith(
+      'npm',
+      expect.any(Array),
+      expect.objectContaining({
+        EXPO_OFFLINE: '1',
+        EXPO_PACKAGER_PROXY_URL: 'http://127.0.0.1:8081',
+      }),
+      false,
+    );
+    expect(ops.openDevClient).not.toHaveBeenCalled();
     expect(ops.test).toHaveBeenCalledWith(session.device, session.args, session.signal);
     expect(stop).toHaveBeenCalledOnce();
   });
@@ -70,7 +87,7 @@ describe('local iOS sessions', () => {
     await runSession({ ...session, release: true }, ops);
     expect(ops.metroRunning).not.toHaveBeenCalled();
     expect(ops.checkClient).not.toHaveBeenCalled();
-    expect(ops.launchBundle).not.toHaveBeenCalled();
+    expect(ops.openDevClient).not.toHaveBeenCalled();
     expect(ops.test).toHaveBeenCalledOnce();
   });
 
