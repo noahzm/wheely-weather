@@ -47,7 +47,9 @@ port 8081 or report a conflict. Avoid `--host localhost` here because the dev
 client needs IPv4. Use Ctrl-C to stop a development session.
 
 Local tests need Java 17+ and Maestro on PATH or at `~/.maestro/bin/maestro`.
-The runner checks the app and Metro before starting Java. A passing preflight
+The runner checks the app and Metro before starting Java. Maestro starts XCTest
+before launching the dev client so driver startup does not compete with the
+first bundle and scene decode. A passing preflight
 doesn't guarantee Maestro's driver will start. Tests stop only the simulator
 and server they started, including after a failure. For an already
 installed Release simulator app, use `MAESTRO_RELEASE_BUILD=true npm run test:ios`
@@ -63,6 +65,27 @@ Avoid rebuilding or extending driver timeouts. If a native pass is needed, the
 separate EAS workflow is `eas workflow:run .eas/workflows/e2e-ios.yml`. It
 uploads the working tree and uses one monthly iOS build. Local commands never
 start it. Background widget refresh needs a physical device.
+
+## Measuring the web app
+
+After `npm run build:web`, run `npm run measure:web` with other heavy tasks
+stopped. It serves `dist/` on loopback, blocks external requests and opens three
+fresh Chromium processes in sequence. It uses the same 390 × 844 viewport and
+11 AM wait scenario each time. Compare the medians on the same machine.
+
+- `chartMs` measures navigation to the hourly slider appearing in the DOM.
+- `sceneMs` measures pressing Now through completion of the clear-to-rain wipe,
+  including its intentional 560 ms animation.
+- `jsHeapMiB` is the JavaScript heap in use at initial network idle. Native
+  memory and decoded textures are outside that figure.
+- `initialMiB` includes the page and resources loaded before pressing Now.
+  `scriptMiB` is the JavaScript portion. The local server serves uncompressed
+  bodies. Production compression and caching change real transfers.
+
+For native measurements, use a release build on the same physical device.
+Use Instruments App Launch for terminated launches, Allocations for memory
+and Animation Hitches while switching between Now and Best ride. Keep first
+loads and warm switches separate.
 
 ## Worker runtime verification
 

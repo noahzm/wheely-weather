@@ -7,7 +7,6 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const root = path.resolve('dist');
-const port = 4173;
 const mime = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -73,9 +72,14 @@ async function serve(request, response) {
   }
 }
 
-const server = createServer((request, response) => {
-  void serve(request, response);
-});
-server.listen(port, '127.0.0.1', () => {
-  console.log(`Serving the web export at http://127.0.0.1:${port}`);
-});
+export function exportServer() {
+  return createServer((request, response) => {
+    void serve(request, response);
+  });
+}
+
+if (import.meta.main) {
+  exportServer().listen(4173, '127.0.0.1', () => {
+    console.log('Serving the web export at http://127.0.0.1:4173');
+  });
+}
