@@ -138,16 +138,26 @@ export async function loadRecentLocations() {
 }
 
 async function readRecentLocations() {
-  const raw = await AsyncStorage.getItem(RECENTS_KEY);
+  return readPlaces(RECENTS_KEY, RECENTS_MAX, 'loadRecentLocations');
+}
+
+async function readPinnedLocations() {
+  return readPlaces(PINS_KEY, PINS_MAX, 'loadPinnedLocations');
+}
+
+async function readPlaces(key: string, limit: number, where: string) {
+  // A storage failure must abort a read-modify-write. Only a completed read
+  // can tell us the list is empty or its saved JSON needs replacing.
+  const raw = await AsyncStorage.getItem(key);
   try {
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
     return parsed
       .map((item) => normalizeRecentLocation(item))
       .filter((place): place is RecentLocation => !!place)
-      .slice(0, RECENTS_MAX);
+      .slice(0, limit);
   } catch (error) {
-    captureError(error, { where: 'loadRecentLocations' });
+    captureError(error, { where });
     return [];
   }
 }
@@ -255,18 +265,8 @@ export async function loadAllSettings(): Promise<PersistedSettings> {
 
 /** Reads the list of pinned locations from storage (capped at PINS_MAX). */
 export async function loadPinnedLocations(): Promise<RecentLocation[]> {
-  return repairListLabels(await readPinnedLocations());
-}
-
-async function readPinnedLocations(): Promise<RecentLocation[]> {
   try {
-    const raw = await AsyncStorage.getItem(PINS_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map((item) => normalizeRecentLocation(item))
-      .filter((place): place is RecentLocation => !!place)
-      .slice(0, PINS_MAX);
+    return await repairListLabels(await readPinnedLocations());
   } catch (error) {
     captureError(error, { where: 'loadPinnedLocations' });
     return [];

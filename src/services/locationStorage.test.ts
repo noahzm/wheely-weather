@@ -221,6 +221,25 @@ describe('recent locations', () => {
 });
 
 describe('pinned locations', () => {
+  it('keeps the forecast available if pins cannot be read', async () => {
+    storage.getItem.mockRejectedValueOnce(new Error('storage unavailable'));
+    await expect(loadPinnedLocations()).resolves.toEqual([]);
+    expect(captureError).toHaveBeenCalledWith(expect.anything(), { where: 'loadPinnedLocations' });
+  });
+
+  it('never replaces pins after a failed read and allows the next edit', async () => {
+    await addPinnedLocation(place(1));
+    await addPinnedLocation(place(2));
+    storage.setItem.mockClear();
+    storage.getItem.mockRejectedValueOnce(new Error('read failed'));
+    await expect(addPinnedLocation(place(3))).rejects.toThrow('read failed');
+    storage.getItem.mockRejectedValueOnce(new Error('read failed'));
+    await expect(removePinnedLocation(1, -100)).rejects.toThrow('read failed');
+    expect(storage.setItem).not.toHaveBeenCalled();
+    await expect(loadPinnedLocations()).resolves.toEqual([place(2), place(1)]);
+    await expect(addPinnedLocation(place(3))).resolves.toEqual([place(3), place(2), place(1)]);
+  });
+
   it('adds to the front, moves an existing pin forward, and refuses a ninth', async () => {
     for (const lat of [1, 2, 3, 4, 5, 6, 7, 8, 9]) await addPinnedLocation(place(lat));
     const pins = await addPinnedLocation(place(5));
