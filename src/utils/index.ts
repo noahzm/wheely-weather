@@ -1,4 +1,5 @@
-export { dayLabel, getBestDayInfo, getHourConditionReasons } from './forecastHelpers';
+export { getHourConditionReasons } from './hourlyReasons';
+export { dayLabel, getBestDayInfo } from './forecastHelpers';
 export {
   getAqiLabel,
   getDewpointLabel,

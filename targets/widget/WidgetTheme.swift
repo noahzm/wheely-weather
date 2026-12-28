@@ -22,6 +22,8 @@ struct Palette {
   let paper: Color
   let ink: Color
   let mutedInk: Color
+  /// Lettering on a solid verdict color.
+  let rideInk: Color
   /// Card and sticker outlines.
   let border: Color
   /// Hairlines and empty strip blocks.
@@ -34,6 +36,7 @@ struct Palette {
     paper: Color(hex: 0xFFFDF8),
     ink: Color(hex: 0x1A1A1A),
     mutedInk: Color(hex: 0x545149),
+    rideInk: Color(hex: 0x1A1A1A),
     border: Color(hex: 0x1A1A1A),
     divider: Color(hex: 0xDDD6C5),
     shadow: Color(hex: 0x1A1A1A)
@@ -44,6 +47,7 @@ struct Palette {
     paper: Color(hex: 0x1F1E1A),
     ink: Color(hex: 0xF5EFE0),
     mutedInk: Color(hex: 0xA8A292),
+    rideInk: Color(hex: 0x151513),
     border: Color(hex: 0x4D4A40),
     divider: Color(hex: 0x312F28),
     shadow: Color(hex: 0x4D4A40)
@@ -61,7 +65,6 @@ enum RideColor {
   static let poor = Color(hex: 0xFF6C2F)
   static let bad = Color(hex: 0xF15060)
   static let wait = Color(hex: 0xFF48B0)
-  static let ink = Color(hex: 0x1A1A1A)
 
   /// A rating's color; nil for a rating this build doesn't know.
   static func of(_ condition: String?) -> Color? {

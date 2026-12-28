@@ -73,14 +73,14 @@ export function AnimatedExpand({
       height: measured * progress,
       opacity: progress,
     };
-  }, [contentHeight, openProgress]);
+  });
 
   const innerAnimatedStyle = useAnimatedStyle(() => {
     const progress = openProgress.value;
     return {
       transform: [{ translateY: (1 - progress) * -6 }],
     };
-  }, [openProgress]);
+  });
 
   const onMeasureLayout = (height: number) => {
     if (!hasContent) {

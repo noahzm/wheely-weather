@@ -265,7 +265,8 @@ export function HomeBackdrop({
     reduceMotion,
   );
   // Behind the bottom layer; each scene paints its own sky.
-  const skyColor = SKY_COLORS[layers[0]?.scene.scene ?? kind];
+  const baseScene = layers[0]?.scene.scene ?? kind;
+  const skyColor = SKY_COLORS[baseScene];
 
   const resolvedGround = groundTop ?? DEFAULT_GROUND_TOP;
   const activeOffset = Math.max(0, offset);
@@ -275,7 +276,8 @@ export function HomeBackdrop({
 
   return (
     <View
-      testID={`verdict-scene-${kind}`}
+      // Report the displayed scene only after a switch has completed.
+      testID={showScene && layers.length === 1 ? `verdict-scene-${baseScene}` : undefined}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[

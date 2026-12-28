@@ -120,7 +120,7 @@ export function RNSegmentedPicker<T extends string>({
       left: leftOffset,
       opacity: 1,
     };
-  }, [containerWidth, count]);
+  });
 
   return (
     <View style={styles.container} onLayout={handleLayout} accessibilityRole="radiogroup">

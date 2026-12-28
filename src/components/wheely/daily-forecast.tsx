@@ -321,12 +321,9 @@ function DayRowDetail({
 
 function DayRowChevron({ isExpanded, color }: Readonly<{ isExpanded: boolean; color: string }>) {
   const openProgress = useExpandAnimation(isExpanded);
-  const animatedStyle = useAnimatedStyle(
-    () => ({
-      transform: [{ rotate: `${openProgress.get() * 90}deg` }],
-    }),
-    [openProgress],
-  );
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${openProgress.get() * 90}deg` }],
+  }));
 
   return (
     <Animated.View style={animatedStyle}>

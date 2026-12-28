@@ -118,12 +118,9 @@ function AlertChevron({
   color,
   style,
 }: Readonly<{ openProgress: SharedValue<number>; color: string; style: ViewStyle }>) {
-  const animatedStyle = useAnimatedStyle(
-    () => ({
-      transform: [{ rotate: `${openProgress.value * 180}deg` }],
-    }),
-    [openProgress],
-  );
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${openProgress.value * 180}deg` }],
+  }));
 
   return (
     <Animated.View style={[style, animatedStyle]}>
